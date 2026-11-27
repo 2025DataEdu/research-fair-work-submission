@@ -5,7 +5,8 @@ var RFW_SHEET = {
   REG: '신청', HIST: '변경이력', CONF: '설정', PROG: '프로그램', ALOG: '관리자로그', VISIT: '방문집계'
 };
 var RFW_HEADERS = {
-  '신청': ['접수번호', '신청일시', '수정일시', '상태', '이름', '소속', '휴대전화번호', '참석일', '개인정보동의시각', '언어', '유입경로', '토큰', '소속구분', '이메일', '세부프로그램'],
+  '신청': ['접수번호', '신청일시', '수정일시', '상태', '이름', '세부소속', '휴대전화번호', '참석일', '개인정보동의시각', '언어', '유입경로', '토큰',
+    '소속', '이메일', '세부프로그램', '참여자유형', '확인메일', '리마인드메일'],
   '변경이력': ['일시', '접수번호', '변경자', '구분', '변경 전', '변경 후'],
   '설정': ['항목', '값', '설명'],
   '프로그램': ['날짜', '시간', '국문', '영문', '장소', '장소(영문)', '강조', '연사', 'ID'],
@@ -13,15 +14,22 @@ var RFW_HEADERS = {
   '방문집계': ['날짜', '유입경로', '방문수', '신청수']
 };
 // 글자 서식(@)으로 고정할 열 수 — 전화번호 앞자리 0, 날짜 문자열이 자동 변환되지 않게. 방문집계는 숫자 열 제외.
-var RFW_TEXT_COLS = { '신청': 15, '변경이력': 6, '설정': 3, '프로그램': 9, '관리자로그': 4, '방문집계': 2 };
+// 예전 구조의 머리행. 지금 머리행이 이것(또는 이것의 앞부분)과 같으면 setup 이 머리행 전체를 새 구조로 바꾼다.
+// 피드백 2 의 15열(12열·더 옛 머리행은 이 앞부분). 5열 '소속' → '세부소속', 12열 '소속구분' → '소속'(id 값)로 이름이 바뀌었다.
+var RFW_LEGACY_HEADERS = {
+  '신청': [['접수번호', '신청일시', '수정일시', '상태', '이름', '소속', '휴대전화번호', '참석일', '개인정보동의시각', '언어', '유입경로', '토큰', '소속구분', '이메일', '세부프로그램']]
+};
+var RFW_TEXT_COLS = { '신청': 18, '변경이력': 6, '설정': 3, '프로그램': 9, '관리자로그': 4, '방문집계': 2 };
 var RFW_MIN_ROWS = 3000;
 
 // '신청' 탭 열 위치 (0부터)
 var REG_COL = {
   receiptNo: 0, createdAt: 1, updatedAt: 2, status: 3, name: 4, org: 5, phone: 6, day: 7, consentAt: 8, lang: 9, src: 10, token: 11,
-  affType: 12, email: 13, programs: 14
+  affiliation: 12, email: 13, programs: 14, participantType: 15, mailConfirm: 16, mailReminder: 17
 };
-var REG_WIDTH = 15;
+var REG_WIDTH = 18;
+// 신청 내용을 고쳐 쓸 때(writeReg_·파기)는 메일 칸 앞까지만 쓴다. 메일 칸(확인메일·리마인드메일)은 api 프로젝트의 메일 코드만 쓴다.
+var REG_DATA_WIDTH = REG_COL.mailConfirm;
 var REG_STATUS_KO = { active: '신청', canceled: '취소' };
 
 /* ---------- 스프레드시트 ---------- */
@@ -55,12 +63,18 @@ function setupSheets_(ss) {
       sh.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight('bold');
     } else {
       var cur = sh.getRange(1, 1, 1, headers.length).getValues()[0].map(function (v) { return String(v).trim(); });
-      // 옛 머리행(뒤 열이 빈 채로 앞부분만 같음)이면 새 열 머리를 뒤에 붙인다. 예: 신청 12열 → 15열, 프로그램 8열 → 9열
+      // 옛 머리행(뒤 열이 빈 채로 앞부분만 같음)이면 새 열 머리를 뒤에 붙인다. 예: 프로그램 8열 → 9열
       var n = 0;
       while (n < cur.length && cur[n] !== '') n++;
-      var older = n < headers.length && cur.slice(0, n).join('|') === headers.slice(0, n).join('|') &&
-        cur.slice(n).every(function (v) { return v === ''; });
-      if (older && n > 0) {
+      var restEmpty = cur.slice(n).every(function (v) { return v === ''; });
+      var older = n < headers.length && cur.slice(0, n).join('|') === headers.slice(0, n).join('|') && restEmpty;
+      // 열 이름이 바뀐 예전 구조(신청 15열·12열)면 머리행 전체를 새 구조로 덮어쓴다. 데이터 행은 그대로.
+      var legacy = n > 0 && restEmpty && cur.slice(0, n).join('|') !== headers.slice(0, n).join('|') &&
+        (RFW_LEGACY_HEADERS[name] || []).some(function (h) { return n <= h.length && cur.slice(0, n).join('|') === h.slice(0, n).join('|'); });
+      if (legacy) {
+        sh.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight('bold');
+        made.push(name + ' 탭 머리행을 새 구조로 바꿈');
+      } else if (older && n > 0) {
         sh.getRange(1, n + 1, 1, headers.length - n).setValues([headers.slice(n)]).setFontWeight('bold');
         made.push(name + ' 탭 열 추가(' + headers.slice(n).join(', ') + ')');
       } else if (cur.join('|') !== headers.join('|')) {
@@ -71,17 +85,45 @@ function setupSheets_(ss) {
   });
   var filled = fillProgramSheetIds_(ss);
   if (filled) made.push('프로그램 ID ' + filled + '칸 채움');
-  var conf = sheet_(ss, RFW_SHEET.CONF);
-  if (conf.getLastRow() >= 2 && !dataRows_(conf, 1).some(function (row) { return cellStr_(row[0]).trim() === 'affiliations'; })) {
-    var desc = RFW_CONF_KEYS.filter(function (kd) { return kd[0] === 'affiliations'; })[0][1];
-    conf.getRange(conf.getLastRow() + 1, 1, 1, 3).setValues([['affiliations', JSON.stringify(RFW_DEFAULT_CONFIG.affiliations), desc]]);
-    made.push('설정 affiliations 기본값');
-  }
+  migrateConfigSheet_(ss).forEach(function (m) { made.push(m); });
   if (sheet_(ss, RFW_SHEET.CONF).getLastRow() < 2 && sheet_(ss, RFW_SHEET.PROG).getLastRow() < 2) {
     writeConfig_(ss, clone_(RFW_DEFAULT_CONFIG), true);
     made.push('설정·프로그램 기본값');
   }
   return made;
+}
+
+/** '설정' 탭 이전 (값이 이미 있는 탭만. 빈 탭은 setupSheets_ 가 기본값을 통째로 쓴다). 여러 번 실행해도 안전.
+    - affiliations 가 피드백 2 기본값(id 가 정확히 group,grad,prof,student,external)이면 새 기본값으로 바꾼다
+    - 새 항목(affiliations·participantTypes·benefits·confirmMail·reminderAt·materialsUrl)이 없으면 기본값으로 행을 붙인다
+    한 일을 문장 배열로 돌려준다. */
+function migrateConfigSheet_(ss) {
+  var conf = sheet_(ss, RFW_SHEET.CONF), done = [];
+  if (conf.getLastRow() < 2) return done;
+  var d = RFW_DEFAULT_CONFIG;
+  var rows = dataRows_(conf, 2), at = {};
+  rows.forEach(function (row, i) { var k = cellStr_(row[0]).trim(); if (k && at[k] == null) at[k] = i + 2; });
+  if (at.affiliations != null) {
+    var cur = confCell_(rows[at.affiliations - 2][1]);
+    var ids = Array.isArray(cur) ? cur.map(function (a) { return a && a.id; }).join(',') : '';
+    if (ids === RFW_OLD_AFF_IDS.join(',')) {
+      conf.getRange(at.affiliations, 2, 1, 2).setValues([[confEnc_(d.affiliations), confDesc_('affiliations')]]);
+      done.push('설정 affiliations 새 기본값(전북대학교·외부기관)으로 바꿈');
+    }
+  }
+  var defaults = {
+    affiliations: d.affiliations, participantTypes: d.participantTypes, benefits: d.benefits, confirmMail: d.confirmMail,
+    reminderAt: RFW_ADMIN_DEFAULTS.reminderAt, materialsUrl: RFW_ADMIN_DEFAULTS.materialsUrl
+  };
+  var add = [];
+  Object.keys(defaults).forEach(function (k) {
+    if (at[k] == null) add.push([k, confEnc_(defaults[k]), confDesc_(k)]);
+  });
+  if (add.length) {
+    conf.getRange(conf.getLastRow() + 1, 1, add.length, 3).setValues(add);
+    done.push('설정 항목 추가(' + add.map(function (r) { return r[0]; }).join(', ') + ')');
+  }
+  return done;
 }
 
 /** '프로그램' 탭에서 ID 칸이 빈 행에 그날 안 순서대로 'd1-1', 'd1-2'… 를 채운다(readConfig_ 대체 id 와 같은 값).
@@ -117,9 +159,12 @@ function rowToReg_(row, rowNum) {
     lang: cellStr_(row[REG_COL.lang]) || 'ko',
     src: normSrc_(cellStr_(row[REG_COL.src])),
     token: cellStr_(row[REG_COL.token]),
-    affType: cellStr_(row[REG_COL.affType]).trim(),
+    affiliation: cellStr_(row[REG_COL.affiliation]).trim(),
+    participantType: cellStr_(row[REG_COL.participantType]).trim(),
     email: cellStr_(row[REG_COL.email]).trim(),
-    programs: cellStr_(row[REG_COL.programs]).split(',').map(function (s) { return s.trim(); }).filter(String)
+    programs: cellStr_(row[REG_COL.programs]).split(',').map(function (s) { return s.trim(); }).filter(String),
+    mailConfirm: cellIso_(row[REG_COL.mailConfirm]).trim(),
+    mailReminder: cellIso_(row[REG_COL.mailReminder]).trim()
   };
 }
 function regToRow_(r) {
@@ -131,14 +176,17 @@ function regToRow_(r) {
   row[REG_COL.name] = safeCell_(r.name);
   row[REG_COL.org] = safeCell_(r.org);
   row[REG_COL.phone] = r.phone;
-  row[REG_COL.day] = r.day;
+  row[REG_COL.day] = r.day || '';
   row[REG_COL.consentAt] = r.consentAt;
   row[REG_COL.lang] = r.lang;
   row[REG_COL.src] = r.src;
   row[REG_COL.token] = r.token;
-  row[REG_COL.affType] = safeCell_(r.affType || '');
+  row[REG_COL.affiliation] = safeCell_(r.affiliation || '');
   row[REG_COL.email] = safeCell_(r.email || '');
   row[REG_COL.programs] = safeCell_((r.programs || []).join(','));
+  row[REG_COL.participantType] = safeCell_(r.participantType || '');
+  row[REG_COL.mailConfirm] = safeCell_(r.mailConfirm || '');
+  row[REG_COL.mailReminder] = safeCell_(r.mailReminder || '');
   return row;
 }
 /** 접수번호가 있는 행만. 각 객체의 _row 는 시트 행 번호. */
@@ -159,7 +207,8 @@ function appendReg_(ss, r) {
   r._row = rowNum;
   return r;
 }
-/** 잠금 안에서만 부른다. 그 사이 행이 밀렸으면(사람이 정렬 등) 접수번호로 다시 찾는다. */
+/** 잠금 안에서만 부른다. 그 사이 행이 밀렸으면(사람이 정렬 등) 접수번호로 다시 찾는다.
+    메일 칸은 쓰지 않는다(api 프로젝트 메일 코드가 따로 쓰므로, 읽은 뒤 바뀐 메일 기록을 덮어쓰지 않게). */
 function writeReg_(ss, r) {
   var sh = sheet_(ss, RFW_SHEET.REG);
   var rowNum = r._row;
@@ -169,7 +218,33 @@ function writeReg_(ss, r) {
     if (!found) throw new Error('신청 행을 찾지 못했어요: ' + r.receiptNo);
     rowNum = found._row;
   }
-  sh.getRange(rowNum, 1, 1, REG_WIDTH).setValues([regToRow_(r)]);
+  sh.getRange(rowNum, 1, 1, REG_DATA_WIDTH).setValues([regToRow_(r).slice(0, REG_DATA_WIDTH)]);
+}
+
+/** 메일 결과 기록. updates: [{receiptNo, row, key: 'mailConfirm'|'mailReminder', value}].
+    잠금 안에서만 부른다. 확인메일·리마인드메일 두 칸을 한 번에 읽고 한 번에 쓴다(행이 밀렸으면 접수번호로 다시 찾는다).
+    고친 r 객체에도 값을 넣는다(있으면). 기록한 건수를 돌려준다. */
+function writeMailCells_(ss, updates) {
+  if (!updates.length) return 0;
+  var sh = sheet_(ss, RFW_SHEET.REG);
+  var last = sh.getLastRow();
+  if (last < 2) return 0;
+  var c0 = REG_COL.mailConfirm;
+  var nos = sh.getRange(2, 1, last - 1, 1).getValues();
+  var block = sh.getRange(2, c0 + 1, last - 1, 2).getValues();
+  var byNo = null, n = 0;
+  updates.forEach(function (u) {
+    var i = u.row ? u.row - 2 : -1;
+    if (i < 0 || i >= nos.length || String(nos[i][0]) !== u.receiptNo) {
+      if (!byNo) { byNo = {}; nos.forEach(function (x, j) { byNo[String(x[0])] = j; }); }
+      i = byNo[u.receiptNo] == null ? -1 : byNo[u.receiptNo];
+    }
+    if (i < 0) { console.warn('메일 기록: 신청 행을 찾지 못했어요 ' + u.receiptNo); return; }
+    block[i][REG_COL[u.key] - c0] = safeCell_(u.value);
+    n++;
+  });
+  if (n) sh.getRange(2, c0 + 1, last - 1, 2).setValues(block);
+  return n;
 }
 function findReg_(regs, key, value) {
   if (!value) return null;
@@ -200,9 +275,9 @@ function nextReceiptNo_(regs) {
 function publicRow_(r) {
   return {
     receiptNo: r.receiptNo, createdAt: r.createdAt, updatedAt: r.updatedAt, status: r.status, name: r.name,
-    affType: r.affType, org: r.org, email: r.email,      // 이메일은 자료 발송용이라 관리자에게 원문
+    affiliation: r.affiliation, participantType: r.participantType, org: r.org, email: r.email,   // 이메일은 자료 발송용이라 관리자에게 원문
     phoneMasked: maskPhone_(r.phone), phoneLast4: r.phone.slice(-4), day: r.day, programs: (r.programs || []).slice(),
-    consentAt: r.consentAt, lang: r.lang, src: r.src
+    consentAt: r.consentAt, lang: r.lang, src: r.src, mailConfirm: r.mailConfirm || '', mailReminder: r.mailReminder || ''
   };
 }
 
@@ -224,16 +299,17 @@ function newestFirst_(list) {
     .sort(function (a, b) { return a.x.at < b.x.at ? 1 : a.x.at > b.x.at ? -1 : b.i - a.i; })
     .map(function (o) { return o.x; });
 }
-/** 바뀐 항목만 before/after 로. 전화번호·이메일은 가린 값, 세부 프로그램은 쉼표 문자열로 남긴다(admin/js/api.js 와 같음). */
+/** 바뀐 항목만 before/after 로. 전화번호·이메일은 가린 값, 세부 프로그램은 쉼표 문자열, 참석일 미정은 '미정' 으로 남긴다(admin/js/api.js 와 같음). */
 function diffReg_(r, next) {
   var before = {}, after = {};
   function val(k, v) {
     if (k === 'phone') return maskPhone_(v);
     if (k === 'email') return maskEmail_(v);
     if (k === 'programs') return (v || []).join(',');
+    if (k === 'day') return v ? v : '미정';
     return v == null ? '' : v;
   }
-  ['name', 'affType', 'org', 'phone', 'email', 'day', 'programs'].forEach(function (k) {
+  ['name', 'affiliation', 'participantType', 'org', 'phone', 'email', 'day', 'programs'].forEach(function (k) {
     if (!(k in next)) return;
     var same = k === 'programs' ? val(k, next[k]) === val(k, r[k]) : next[k] === r[k];
     if (!same) { before[k] = val(k, r[k]); after[k] = val(k, next[k]); }

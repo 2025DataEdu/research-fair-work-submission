@@ -339,19 +339,22 @@ input[type="datetime-local"] { color-scheme: dark; }
   #listTable thead th { top: var(--topbar-h); z-index: 2; }
   #listTable .col-no { width: 140px; }
   #listTable .col-created { width: 120px; }
-  #listTable .col-name { width: 20%; }
+  #listTable .col-name { width: 14%; }
+  #listTable .col-ptype { width: 164px; }
   #listTable .col-phone { width: 132px; }
   #listTable .col-day { width: 88px; }
   #listTable .col-status { width: 84px; }
   #listTable .cell-org { max-width: none; }
 }
-@media (min-width: 721px) and (max-width: 1180px) {
+/* 참여자 유형 열이 생겨 신청일시 열은 넓은 화면(1381px~)에서만 (상세에서 볼 수 있다) */
+@media (min-width: 721px) and (max-width: 1380px) {
   #listTable [data-col="created"] { display: none; }
 }
 @media (min-width: 721px) and (max-width: 900px) {
   #listTable thead th { top: calc(var(--topbar-h) + 48px); }
   #listTable th, #listTable td { padding: 0 12px; }
   #listTable .col-no { width: 132px; }
+  #listTable .col-ptype { width: 128px; }
   #listTable .col-phone { width: 124px; }
   #listTable .col-day { width: 80px; }
   #listTable .col-status { width: 76px; }
@@ -566,7 +569,8 @@ input[type="datetime-local"] { color-scheme: dark; }
   #listTable td { display: block; height: auto; padding: 0; border: 0; white-space: normal; }
   #listTable td[data-col="name"] { grid-column: 1; grid-row: 1; font-size: 15px; }
   #listTable td[data-col="status"] { grid-column: 2; grid-row: 1; text-align: right; }
-  #listTable td[data-col="org"] { grid-column: 1 / -1; grid-row: 2; color: var(--text-sub); max-width: none; }
+  #listTable td[data-col="org"] { grid-column: 1; grid-row: 2; color: var(--text-sub); max-width: none; }
+  #listTable td[data-col="ptype"] { grid-column: 2; grid-row: 2; color: var(--text-sub); text-align: right; font-size: 12.5px; }
   #listTable td[data-col="day"] { grid-column: 2; grid-row: 3; text-align: right; }
   #listTable td[data-col="phone"] { grid-column: 1; grid-row: 3; color: var(--text-sub); }
   #listTable td[data-col="no"] { grid-column: 1; grid-row: 4; font-size: 12px; color: var(--text-muted); }
@@ -646,6 +650,13 @@ select { color-scheme: dark; cursor: pointer; }
 .item-meta { grid-column: 1 / -1; font-size: 12px; color: var(--text-muted); }
 .item-meta code { font-size: 11.5px; color: var(--text-sub); }
 .prog-add { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+/* 설정: 리마인드 시각 입력 + 예약 지우기 */
+.input-clear { display: flex; gap: var(--s1); align-items: center; }
+.input-clear input { flex: 1 1 auto; min-width: 0; }
+.input-clear .btn { flex-shrink: 0; }
+/* 현황: 메일 발송 */
+.mail-dl { margin-top: var(--s2); }
+.mail-table td .tag { padding: 0 8px; }
 @media (max-width: 720px) {
   .aff-item__fields { grid-template-columns: minmax(0, 1fr); }
   .hbars--aff .hbar { grid-template-columns: minmax(0, 1fr) auto; }

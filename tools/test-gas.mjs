@@ -102,6 +102,8 @@ function makeProject(name, files, opts) {
   const logs = [];
   const state = { user: '', lockOwned: 0 };
   const triggers = [];
+  // 가짜 MailApp: 보낸 메일을 모으고, 하루 한도를 한 통마다 1 줄인다. fail(opt) 가 참이면 그 메일은 예외.
+  const mail = { quota: 1000, sent: [], fail: null };
   const ctx = {
     console: {
       log: (...a) => logs.push(a.join(' ')), info: (...a) => logs.push(a.join(' ')),
@@ -164,6 +166,18 @@ function makeProject(name, files, opts) {
       base64EncodeWebSafe: (bytes) => Buffer.from(bytes.map((b) => b & 255)).toString('base64').replace(/\+/g, '-').replace(/\//g, '_'),
       sleep: () => {}
     },
+    MailApp: {
+      sendEmail: (opt) => {
+        if (!opt || typeof opt !== 'object' || !opt.to || !opt.subject || typeof opt.body !== 'string' || typeof opt.htmlBody !== 'string') {
+          throw new Error('sendEmail 인자 형식 오류');
+        }
+        if (mail.quota <= 0) throw new Error('Service invoked too many times for one day: email.');
+        if (mail.fail && mail.fail(opt)) throw new Error('Invalid email: ' + opt.to);
+        mail.quota--;
+        mail.sent.push(JSON.parse(JSON.stringify(opt)));
+      },
+      getRemainingDailyQuota: () => mail.quota
+    },
     ScriptApp: {
       getProjectTriggers: () => triggers.slice(),
       deleteTrigger: (t) => { triggers.splice(triggers.indexOf(t), 1); },
@@ -179,7 +193,7 @@ function makeProject(name, files, opts) {
   }
   vm.createContext(ctx);
   for (const f of files) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
-  return { name, ctx, props, cache, logs, state, triggers };
+  return { name, ctx, props, cache, logs, state, triggers, mail };
 }
 
 /* =================== 테스트 도구 =================== */
@@ -243,7 +257,7 @@ const newPhone = () => '0105' + String(phoneSeq++).slice(1);   // 01050000000, 0
 let mailSeq = 0;
 const PROGS = { day1: ['d1-1'], day2: ['d2-1'], both: ['d1-1', 'd2-1'] };   // 참석일마다 고른 세부 프로그램 기본값
 const person = (o = {}) => {
-  const p = Object.assign({ name: '김전북', affType: 'grad', org: '전북대학교 대학원', phone: newPhone(), email: `user${++mailSeq}@example.com`,
+  const p = Object.assign({ name: '김전북', affiliation: 'jbnu', participantType: 'grad', org: '전북대학교 대학원', phone: newPhone(), email: `user${++mailSeq}@example.com`,
     day: 'day1', consent: true, lang: 'ko', src: 'web', hp: '' }, o);
   if (!('programs' in o)) p.programs = (PROGS[p.day] || []).slice();
   return p;
@@ -275,7 +289,15 @@ check('GAS_KEY 생성(32자 이상)', (api.props.get('GAS_KEY') || '').length >=
 for (const n of ['신청', '변경이력', '설정', '프로그램', '관리자로그', '방문집계']) {
   check(`탭 ${n} 머리행·고정`, tab(n) && tab(n).get(1, 1) !== '' && tab(n).frozen === 1);
 }
-check('신청 머리행 15열', deepEq(tab('신청').getRange(1, 1, 1, 15).getValues()[0], ['접수번호', '신청일시', '수정일시', '상태', '이름', '소속', '휴대전화번호', '참석일', '개인정보동의시각', '언어', '유입경로', '토큰', '소속구분', '이메일', '세부프로그램']));
+const REG_HEADER_18 = ['접수번호', '신청일시', '수정일시', '상태', '이름', '세부소속', '휴대전화번호', '참석일', '개인정보동의시각', '언어', '유입경로', '토큰',
+  '소속', '이메일', '세부프로그램', '참여자유형', '확인메일', '리마인드메일'];
+const REG_HEADER_15 = ['접수번호', '신청일시', '수정일시', '상태', '이름', '소속', '휴대전화번호', '참석일', '개인정보동의시각', '언어', '유입경로', '토큰', '소속구분', '이메일', '세부프로그램'];
+check('신청 머리행 18열', deepEq(tab('신청').getRange(1, 1, 1, 18).getValues()[0], REG_HEADER_18));
+check('신청 탭 18열 글자 서식', tab('신청').fmt(2, 18) === '@' && tab('신청').fmt(2, 19) !== '@');
+{
+  const keys = tab('설정').getRange(2, 1, tab('설정').getLastRow() - 1, 1).getValues().map((r) => r[0]);
+  check('설정 새 항목(participantTypes·benefits·confirmMail·reminderAt·materialsUrl)', ['affiliations', 'participantTypes', 'benefits', 'confirmMail', 'reminderAt', 'materialsUrl'].every((k) => keys.includes(k)) && !keys.includes('_mailStatus'), keys);
+}
 check('프로그램 머리행 9열(ID)', deepEq(tab('프로그램').getRange(1, 1, 1, 9).getValues()[0], ['날짜', '시간', '국문', '영문', '장소', '장소(영문)', '강조', '연사', 'ID']));
 check('프로그램 ID 기본값', deepEq(tab('프로그램').getRange(2, 9, 6, 1).getValues().map((r) => r[0]), ['d1-1', 'd1-2', 'd1-3', 'd2-1', 'd2-2', 'd2-3']));
 check('설정 affiliations 항목', tab('설정').getRange(2, 1, tab('설정').getLastRow() - 1, 1).getValues().some((r) => r[0] === 'affiliations'));
@@ -325,14 +347,19 @@ const p1 = person({ name: '  홍길동 ', phone: '010-1234-5678', email: ' Hong.
 const s1 = post({ action: 'submit', ...p1 });
 check('신청 성공', s1.ok === true, s1);
 check('접수번호 RF26-MMDD-0001', s1.data.receiptNo === `RF26-${MMDD}-0001`, s1.data.receiptNo);
-check('응답 모양 {receiptNo,name,affType,org,email,day,programs,token}', deepEq(Object.keys(s1.data).sort(), ['affType', 'day', 'email', 'name', 'org', 'programs', 'receiptNo', 'token']));
+check('응답 모양 {receiptNo,name,affiliation,participantType,org,email,day,programs,token}', deepEq(Object.keys(s1.data).sort(), ['affiliation', 'day', 'email', 'name', 'org', 'participantType', 'programs', 'receiptNo', 'token']));
 check('이메일 trim·소문자', s1.data.email === 'hong.gd@example.com', s1.data.email);
 check('세부 프로그램 중복 제거·설정 순서', deepEq(s1.data.programs, ['d1-1', 'd1-3', 'd2-1']), s1.data.programs);
 check('이름 앞뒤 공백 제거', s1.data.name === '홍길동');
 check('토큰 32자 이상', s1.data.token.length >= 32);
 {
-  const row = tab('신청').getRange(2, 1, 1, 15).getValues()[0];
-  check('시트: 소속구분·이메일·세부프로그램(쉼표)', row[12] === 'grad' && row[13] === 'hong.gd@example.com' && row[14] === 'd1-1,d1-3,d2-1', row.slice(12));
+  const row = tab('신청').getRange(2, 1, 1, 18).getValues()[0];
+  check('시트: 소속·이메일·세부프로그램(쉼표)·참여자유형', row[12] === 'jbnu' && row[13] === 'hong.gd@example.com' && row[14] === 'd1-1,d1-3,d2-1' && row[15] === 'grad', row.slice(12));
+  check('시트: 확인메일 칸 = 보낸 시각, 리마인드메일 칸 빈 값', /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+09:00$/.test(row[16]) && row[17] === '', row.slice(16));
+  const m = api.mail.sent[api.mail.sent.length - 1];
+  check('확인 메일 발송: 받는 사람·제목·보내는 이름', m && m.to === 'hong.gd@example.com' && m.subject === '[2026 JBNU-BK 리서치페어 위크] 참가 신청이 접수됐어요 (' + s1.data.receiptNo + ')' && m.name === '2026 JBNU-BK 리서치페어 위크', m && { to: m.to, subject: m.subject, name: m.name });
+  check('확인 메일: 문의 이메일 없으면 replyTo 없음', m && !('replyTo' in m));
+  check('확인 메일 본문: 접수번호·수정 링크·혜택', m && m.body.includes(s1.data.receiptNo) && m.body.includes('https://rfw.example/?t=' + s1.data.token) && m.body.includes('사전등록 혜택') && m.htmlBody.includes('#0B6E99'));
   check('시트: 번호는 0 으로 시작하는 문자열', row[6] === '01012345678', row[6]);
   check('시트: 상태 신청, 시각 +09:00', row[3] === '신청' && /\+09:00$/.test(row[1]), row);
   const v = tab('방문집계').getRange(2, 1, tab('방문집계').getLastRow() - 1, 4).getValues().find((r) => r[1] === 'sms');
@@ -342,7 +369,7 @@ check('토큰 32자 이상', s1.data.token.length >= 32);
 const s2 = post({ action: 'submit', ...person({ phone: '+82 10-1234-5678' }) });
 check('같은 번호(+82 표기) → DUPLICATE', s2.code === 'DUPLICATE', s2);
 const s3 = post({ action: 'submit', name: '', org: 'x'.repeat(61), phone: '010-12', day: 'day9', consent: false });
-check('검증 → VALIDATION + fields 7개(참석일이 틀리면 프로그램은 보지 않음)', s3.code === 'VALIDATION' && deepEq(s3.fields, { name: true, affType: true, org: true, phone: true, email: true, day: true, consent: true }), s3);
+check('검증 → VALIDATION + fields 8개(참석일이 틀리면 프로그램은 보지 않음)', s3.code === 'VALIDATION' && deepEq(s3.fields, { name: true, affiliation: true, participantType: true, org: true, phone: true, email: true, day: true, consent: true }), s3);
 const s3b = post({ action: 'submit', ...person({ day: 'day1', programs: ['d2-1'] }) });
 check('다른 날 프로그램 → VALIDATION fields.programs', s3b.code === 'VALIDATION' && deepEq(s3b.fields, { programs: true }), s3b);
 check('오류에 한국어 message', typeof s3.message === 'string' && /[가-힣]/.test(s3.message));
@@ -365,18 +392,18 @@ section('lookup · update · cancel');
 {
   const t = s1.data.token;
   const l = post({ action: 'lookup', token: t });
-  check('lookup', l.ok && deepEq(l.data, { receiptNo: s1.data.receiptNo, name: '홍길동', affType: 'grad', org: p1.org, phone: '01012345678', email: 'hong.gd@example.com', day: 'both', programs: ['d1-1', 'd1-3', 'd2-1'], status: 'active' }), l);
+  check('lookup', l.ok && deepEq(l.data, { receiptNo: s1.data.receiptNo, name: '홍길동', affiliation: 'jbnu', participantType: 'grad', org: p1.org, phone: '01012345678', email: 'hong.gd@example.com', day: 'both', programs: ['d1-1', 'd1-3', 'd2-1'], status: 'active' }), l);
   check('lookup 틀린 토큰 → INVALID_TOKEN', post({ action: 'lookup', token: 'x'.repeat(43) }).code === 'INVALID_TOKEN');
   check('lookup 짧은 토큰 → INVALID_TOKEN', post({ action: 'lookup', token: '' }).code === 'INVALID_TOKEN');
-  const u = post({ action: 'update', token: t, name: '홍길동', affType: 'grad', org: '전북대 화학공학과', phone: '01012345678', email: 'hong.gd@example.com', day: 'day2', programs: ['d2-1'] });
-  check('update', u.ok && deepEq(u.data, { receiptNo: s1.data.receiptNo, name: '홍길동', affType: 'grad', org: '전북대 화학공학과', email: 'hong.gd@example.com', day: 'day2', programs: ['d2-1'] }), u);
+  const u = post({ action: 'update', token: t, name: '홍길동', affiliation: 'jbnu', participantType: 'grad', org: '전북대 화학공학과', phone: '01012345678', email: 'hong.gd@example.com', day: 'day2', programs: ['d2-1'] });
+  check('update', u.ok && deepEq(u.data, { receiptNo: s1.data.receiptNo, name: '홍길동', affiliation: 'jbnu', participantType: 'grad', org: '전북대 화학공학과', email: 'hong.gd@example.com', day: 'day2', programs: ['d2-1'] }), u);
   const hist = tab('변경이력').getRange(2, 1, 1, 6).getValues()[0];
   check('변경이력: 본인 수정, 바뀐 항목만(프로그램은 쉼표 문자열)', hist[2] === '본인' && hist[3] === '수정' &&
     deepEq(JSON.parse(hist[4]), { org: p1.org, day: 'both', programs: 'd1-1,d1-3,d2-1' }) &&
     deepEq(JSON.parse(hist[5]), { org: '전북대 화학공학과', day: 'day2', programs: 'd2-1' }), hist);
   const uMiss = post({ action: 'update', token: t, name: '홍길동', org: '전북대 화학공학과', phone: '01012345678', day: 'day2' });
-  check('update 새 칸 빠짐 → VALIDATION affType·email·programs', uMiss.code === 'VALIDATION' && deepEq(uMiss.fields, { affType: true, email: true, programs: true }), uMiss);
-  const uDup = post({ action: 'update', token: t, name: 'a', affType: 'grad', org: 'b', phone: post({ action: 'lookup', token: s4.data.token }).data.phone, email: 'a@b.co', day: 'day2', programs: ['d2-1'] });
+  check('update 새 칸 빠짐 → VALIDATION affiliation·participantType·email (프로그램은 선택)', uMiss.code === 'VALIDATION' && deepEq(uMiss.fields, { affiliation: true, participantType: true, email: true }), uMiss);
+  const uDup = post({ action: 'update', token: t, name: 'a', affiliation: 'jbnu', participantType: 'grad', org: 'b', phone: post({ action: 'lookup', token: s4.data.token }).data.phone, email: 'a@b.co', day: 'day2', programs: ['d2-1'] });
   check('update 다른 신청 번호 → DUPLICATE', uDup.code === 'DUPLICATE', uDup);
   check('update 검증', post({ action: 'update', token: t, name: '', org: 'b', phone: '010', day: 'x' }).code === 'VALIDATION');
   const c = post({ action: 'cancel', token: t });
@@ -438,7 +465,7 @@ const regs = {};
   check('summary ok', s.ok, s);
   const d = s.data;
   // 유효: s4 day1, again day1, a day1, b day2, c both → day1 3, day2 1, both 1
-  check('byDay (취소 제외)', deepEq(d.byDay, { day1: 3, day2: 1, both: 1 }), d.byDay);
+  check('byDay (취소 제외, 미정 none)', deepEq(d.byDay, { day1: 3, day2: 1, both: 1, none: 0 }), d.byDay);
   check('total = 5', d.total === 5);
   check('canceled = 2', d.canceled === 2);
   check('createdTotal = total + canceled', d.createdTotal === d.total + d.canceled && d.createdTotal === 7);
@@ -520,7 +547,7 @@ section('설정 · 정원 · 마감');
   check('23일은 신청 가능', post({ action: 'submit', ...person({ day: 'day2' }) }).ok);
   const pc = post({ action: 'config' }).data;
   check('config remaining: day1 0, both 0 (신청 후 캐시 갱신)', pc.days[0].remaining === 0 && pc.days[2].remaining === 0, pc.days);
-  check('정원 찬 날로 update → DAY_FULL', post({ action: 'update', token: regs.b.token, name: 'a', affType: 'grad', org: 'b', phone: '010-3333-1234', email: 'b@b.co', day: 'both', programs: ['d1-1', 'd2-1'] }).code === 'DAY_FULL');
+  check('정원 찬 날로 update → DAY_FULL', post({ action: 'update', token: regs.b.token, name: 'a', affiliation: 'jbnu', participantType: 'grad', org: 'b', phone: '010-3333-1234', email: 'b@b.co', day: 'both', programs: ['d1-1', 'd2-1'] }).code === 'DAY_FULL');
   check('정원 찬 날 복원 → DAY_FULL', A('adminRestore', regs.d.receiptNo).code === 'DAY_FULL');
 
   const closed = plain(A('adminGetConfig').data); closed.open = false;
@@ -673,7 +700,7 @@ section('방문·신청 전환 (방문집계 → adminGetSummary)');
   check('개인 정보 없음(숫자·날짜만)', !JSON.stringify({ a: d.visits, b: d.visitSubmits, c: d.visitsDaily }).match(/010|@|김전북/));
 }
 
-/* =================== 15-2. 소속 구분 · 이메일 · 세부 프로그램 (피드백 2) =================== */
+/* =================== 15-2. 소속 · 참여자 유형 · 이메일 · 참석일 · 세부 프로그램 (피드백 2·3) =================== */
 const hasOwn = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const regRowOf = (no) => { const sh = tab('신청'); for (let r = 2; r <= sh.getLastRow(); r++) if (sh.get(r, 1) === no) return r; return 0; };
 function setRegCells(no, values) {      // {열번호(1부터): 값} — 사람이 시트를 고친 것처럼
@@ -681,57 +708,77 @@ function setRegCells(no, values) {      // {열번호(1부터): 값} — 사람�
   shared.locksHeld++;
   try { for (const [c, v] of Object.entries(values)) tab('신청').getRange(r, Number(c)).setValue(v); } finally { shared.locksHeld--; }
 }
+const regCell = (no, col) => tab('신청').get(regRowOf(no), col);     // col: 1부터 (17 = 확인메일, 18 = 리마인드메일)
+const ISO_RE = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+09:00$/;
+const D = plain(api.ctx.RFW_DEFAULT_CONFIG);
+const getCfg = () => plain(A('adminGetConfig').data);
 
-section('검증 규칙: 소속 구분 · 이메일 · 세부 프로그램');
+section('검증 규칙: 소속 · 참여자 유형 · 이메일 · 참석일 · 세부 프로그램');
 {
   const c = api.ctx;
   const cfg = plain(c.RFW_DEFAULT_CONFIG);
-  const base = { name: '김', affType: 'grad', org: 'x', phone: '01012345678', email: 'a@example.com', day: 'day1', programs: ['d1-1'], consent: true };
+  const base = { name: '김', affiliation: 'jbnu', participantType: 'grad', org: 'x', phone: '01012345678', email: 'a@example.com', day: 'day1', programs: ['d1-1'], consent: true };
   const v = (o, conf = cfg) => plain(c.validateReg_(Object.assign({}, base, o), true, conf));
   check('기본 통과', v({}) === null, v({}));
-  check('소속 구분 없음 → affType', deepEq(v({ affType: undefined }), { affType: true }));
-  check('소속 구분 빈 값 → affType', deepEq(v({ affType: '' }), { affType: true }));
-  check('설정에 없는 소속 구분 → affType', deepEq(v({ affType: 'alien' }), { affType: true }));
-  check('소속 구분 _other → affType', deepEq(v({ affType: '_other' }), { affType: true }));
+  for (const [x, label] of [[undefined, '없음'], ['', '빈 값'], ['alien', '설정에 없음'], ['_other', '_other'], ['group', '피드백 2 옛 id'], [1, '문자열 아님']]) {
+    check(`소속 ${label} → affiliation`, deepEq(v({ affiliation: x }), { affiliation: true }), v({ affiliation: x }));
+  }
+  for (const [x, label] of [[undefined, '없음'], ['', '빈 값'], ['prof', '설정에 없음'], ['_other', '_other'], [['grad'], '배열']]) {
+    check(`참여자 유형 ${label} → participantType`, deepEq(v({ participantType: x }), { participantType: true }), v({ participantType: x }));
+  }
+  check('affType 만 보내면(옛 모양) → affiliation·participantType', deepEq(v({ affiliation: undefined, participantType: undefined, affType: 'grad' }), { affiliation: true, participantType: true }));
   for (const e of ['', 'no-at', 'a@b', 'a@b.c', 'a b@c.com', 'a@@b.com', 'x'.repeat(95) + '@a.com']) {
     check(`이메일 틀림 ${JSON.stringify(e.slice(0, 20))} → email`, deepEq(v({ email: e }), { email: true }));
   }
   check('이메일 없음 → email', deepEq(v({ email: undefined }), { email: true }));
   check('이메일 앞뒤 공백·대문자 허용', v({ email: '  Kim.JB@JBNU.ac.kr ' }) === null);
   check('이메일 100자 허용', v({ email: 'x'.repeat(94) + '@a.com' }) === null);
-  check('고른 날 프로그램 없음([]) → programs', deepEq(v({ programs: [] }), { programs: true }));
-  check('프로그램 칸 없음 → programs', deepEq(v({ programs: undefined }), { programs: true }));
+  // 참석일: '' = 미정(허용)
+  check('참석일 미정("") + 프로그램 없음 → 통과', v({ day: '', programs: [] }) === null);
+  check('참석일·프로그램 칸 없음 → 통과(미정)', v({ day: undefined, programs: undefined }) === null);
+  check('참석일 null → 통과(미정)', v({ day: null, programs: [] }) === null);
+  check('참석일 미정 + 프로그램 → programs', deepEq(v({ day: '', programs: ['d1-1'] }), { programs: true }));
+  for (const d of ['day9', 'none', 'DAY1', 0]) check(`참석일 ${JSON.stringify(d)} → day`, deepEq(v({ day: d, programs: [] }), { day: true }));
+  // 세부 프로그램: 선택 항목(날마다 최소 1개 규칙 없음), 고른 날 것만
+  check('고른 날 프로그램 없음([]) → 통과', v({ programs: [] }) === null);
+  check('프로그램 칸 없음 → 통과', v({ programs: undefined }) === null);
   check('다른 날 프로그램만 → programs', deepEq(v({ programs: ['d2-1'] }), { programs: true }));
   check('다른 날 프로그램 섞임 → programs', deepEq(v({ programs: ['d1-1', 'd2-1'] }), { programs: true }));
   check('없는 프로그램 id → programs', deepEq(v({ programs: ['d1-1', 'nope'] }), { programs: true }));
   check('배열 아님 → programs', deepEq(v({ programs: 'd1-1' }), { programs: true }));
   check('문자열 아닌 원소 → programs', deepEq(v({ programs: [1] }), { programs: true }));
-  check('양일: 22일 것만 → programs', deepEq(v({ day: 'both', programs: ['d1-1'] }), { programs: true }));
-  check('양일: 23일 것만 → programs', deepEq(v({ day: 'both', programs: ['d2-2'] }), { programs: true }));
+  check('양일: 22일 것만 → 통과', v({ day: 'both', programs: ['d1-1'] }) === null);
+  check('양일: 23일 것만 → 통과', v({ day: 'both', programs: ['d2-2'] }) === null);
+  check('양일: 없음 → 통과', v({ day: 'both', programs: [] }) === null);
   check('양일: 날마다 하나씩 → 통과', v({ day: 'both', programs: ['d1-2', 'd2-3'] }) === null);
   check('23일: 23일 것 여러 개 → 통과', v({ day: 'day2', programs: ['d2-3', 'd2-1'] }) === null);
   const noDay2 = plain(cfg); noDay2.program.day2.items = [];
-  check('항목 없는 날(23일): 빈 선택 통과', v({ day: 'day2', programs: [] }, noDay2) === null);
-  check('항목 없는 날(23일): 프로그램 칸 없어도 통과', v({ day: 'day2', programs: undefined }, noDay2) === null);
   check('항목 없는 날(23일): 지워진 id → programs', deepEq(v({ day: 'day2', programs: ['d2-1'] }, noDay2), { programs: true }));
-  check('양일 + 23일 항목 없음: 22일 것 하나면 통과', v({ day: 'both', programs: ['d1-1'] }, noDay2) === null);
-  check('양일 + 23일 항목 없음: 22일 것도 없으면 → programs', deepEq(v({ day: 'both', programs: [] }, noDay2), { programs: true }));
   check('cleanPrograms_: 중복 제거·설정 순서(22일 먼저)', deepEq(plain(c.cleanPrograms_(['d2-2', 'd1-3', 'd1-1', 'd1-3'], 'both', cfg)), ['d1-1', 'd1-3', 'd2-2']));
+  check('cleanPrograms_: 미정이면 빈 배열만', deepEq(plain(c.cleanPrograms_([], '', cfg)), []) && c.cleanPrograms_(['d1-1'], '', cfg) === null);
   check('maskEmail_', c.maskEmail_('abcd@example.com') === 'ab***@example.com' && c.maskEmail_('a@x.com') === 'a***@x.com' && c.maskEmail_('') === '');
-  const r = post({ action: 'submit', ...person({ day: 'both', programs: [] }) });
-  check('API submit: 양일 프로그램 없음 → VALIDATION programs', r.code === 'VALIDATION' && deepEq(r.fields, { programs: true }), r);
-  const r2 = post({ action: 'submit', ...person({ affType: 'nope', email: 'nope' }) });
-  check('API submit: 소속 구분·이메일 → VALIDATION', r2.code === 'VALIDATION' && deepEq(r2.fields, { affType: true, email: true }), r2);
+  check('htmlEsc_', c.htmlEsc_(`<a href="x">'&'</a>`) === '&lt;a href=&quot;x&quot;&gt;&#39;&amp;&#39;&lt;/a&gt;' && c.htmlEsc_(null) === '');
+  const r = post({ action: 'submit', ...person({ day: '', programs: [] }) });
+  check('API submit: 참석일 미정·프로그램 없음 → 저장', r.ok && r.data.day === '' && deepEq(r.data.programs, []), r);
+  check('API submit: 미정은 시트에 빈 칸', r.ok && regCell(r.data.receiptNo, 8) === '' && regCell(r.data.receiptNo, 15) === '');
+  check('API lookup: 미정 그대로', r.ok && post({ action: 'lookup', token: r.data.token }).data.day === '');
+  const r1 = post({ action: 'submit', ...person({ day: 'both', programs: [] }) });
+  check('API submit: 양일 프로그램 없음 → 저장', r1.ok && deepEq(r1.data.programs, []), r1);
+  const r2 = post({ action: 'submit', ...person({ affiliation: 'nope', participantType: 'nope', email: 'nope' }) });
+  check('API submit: 소속·참여자 유형·이메일 → VALIDATION', r2.code === 'VALIDATION' && deepEq(r2.fields, { affiliation: true, participantType: true, email: true }), r2);
+  const r3 = post({ action: 'submit', ...person({ day: '', programs: ['d1-1'] }) });
+  check('API submit: 미정 + 프로그램 → VALIDATION programs', r3.code === 'VALIDATION' && deepEq(r3.fields, { programs: true }), r3);
 }
 
-section('옛 시트 이전(setup) · 프로그램 ID 대체값 · writeConfig_ id 채움');
+section('옛 시트 이전(setup): 신청 12열·15열 머리행 · 설정 새 항목 · 프로그램 ID · writeConfig_');
 {
   const c = api.ctx;
-  const old = new FakeBook('sheet-old', '옛 시트');
   const put = (sh, r, vals) => vals.forEach((v, j) => sh.set(r, j + 1, v));
+  // (1) 아주 옛 시트: 신청 12열, 프로그램 8열(ID 없음), 설정에 open 만
+  const old = new FakeBook('sheet-old', '옛 시트');
   const reg = old.insertSheet('신청');
   reg.formats.push({ r1: 1, r2: 1000, c1: 1, c2: 12, f: '@' });
-  put(reg, 1, ['접수번호', '신청일시', '수정일시', '상태', '이름', '소속', '휴대전화번호', '참석일', '개인정보동의시각', '언어', '유입경로', '토큰']);
+  put(reg, 1, REG_HEADER_15.slice(0, 12));
   put(reg, 2, ['RF26-1201-0001', '2026-12-01T10:00:00+09:00', '2026-12-01T10:00:00+09:00', '신청', '옛사람', '옛소속', '01077778888', 'day1',
     '2026-12-01T10:00:00+09:00', 'ko', 'web', 'x'.repeat(43)]);
   const prog = old.insertSheet('프로그램');
@@ -748,156 +795,282 @@ section('옛 시트 이전(setup) · 프로그램 ID 대체값 · writeConfig_ i
   const ids = (cfg) => ['day1', 'day2'].map((d) => cfg.program[d].items.map((it) => it.id));
   const before = plain(c.readConfig_(old));
   check('readConfig_: 빈 ID 는 그날 안 순서로 d1-1… (손으로 넣은 ID 는 그대로)', deepEq(ids(before), [['d1-1', 'd1-keep', 'd1-3'], ['d2-1']]), ids(before));
-  check('readConfig_: affiliations 항목 없으면 기본값', deepEq(before.affiliations, plain(c.RFW_DEFAULT_CONFIG.affiliations)));
+  check('readConfig_: 새 항목이 없으면 기본값', deepEq(before.affiliations, D.affiliations) && deepEq(before.participantTypes, D.participantTypes) &&
+    deepEq(before.benefits, D.benefits) && before.confirmMail === true && before.reminderAt === '' && before.materialsUrl === '' && before._mailStatus === null, before);
   const oldReg = plain(c.readRegs_(old))[0];
-  check('옛 신청 행: affType "", email "", programs []', oldReg.affType === '' && oldReg.email === '' && deepEq(oldReg.programs, []) && oldReg.name === '옛사람', oldReg);
+  check('옛 신청 행: 새 칸은 빈 값', oldReg.affiliation === '' && oldReg.participantType === '' && oldReg.email === '' && deepEq(oldReg.programs, []) &&
+    oldReg.mailConfirm === '' && oldReg.mailReminder === '' && oldReg.name === '옛사람', oldReg);
 
   const made = plain(c.setupSheets_(old));
-  check('setup: 신청 머리행 뒤에 3열', deepEq(reg.getRange(1, 1, 1, 15).getValues()[0].slice(11), ['토큰', '소속구분', '이메일', '세부프로그램']), reg.getRange(1, 1, 1, 15).getValues()[0]);
+  check('setup: 신청 12열 머리행 → 새 18열 머리행', deepEq(reg.getRange(1, 1, 1, 18).getValues()[0], REG_HEADER_18), reg.getRange(1, 1, 1, 18).getValues()[0]);
   check('setup: 프로그램 머리행 뒤에 ID', prog.get(1, 9) === 'ID');
   check('setup: 빈 ID 칸 채움(그날 안 순서)', deepEq(prog.getRange(2, 9, 4, 1).getValues().map((r) => r[0]), ['d1-1', 'd1-keep', 'd2-1', 'd1-3']));
-  check('setup: 새 열도 글자 서식', reg.fmt(2, 15) === '@' && prog.fmt(2, 9) === '@');
-  check('setup: 설정에 affiliations 행 추가', conf.get(3, 1) === 'affiliations' && deepEq(JSON.parse(conf.get(3, 2)), plain(c.RFW_DEFAULT_CONFIG.affiliations)));
-  check('setup: 한 일 기록', made.some((m) => /신청 탭 열 추가/.test(m)) && made.some((m) => /프로그램 ID 3칸/.test(m)) && made.some((m) => /affiliations/.test(m)), made);
-  check('setup: 옛 신청 행 데이터 그대로', deepEq(reg.getRange(2, 1, 1, 12).getValues()[0].slice(0, 5), ['RF26-1201-0001', '2026-12-01T10:00:00+09:00', '2026-12-01T10:00:00+09:00', '신청', '옛사람']));
+  check('setup: 새 열도 글자 서식', reg.fmt(2, 18) === '@' && prog.fmt(2, 9) === '@');
+  const confKeys = (sh) => sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues().map((r) => r[0]);
+  check('setup: 설정에 새 항목 행 추가', deepEq(confKeys(conf), ['open', 'affiliations', 'participantTypes', 'benefits', 'confirmMail', 'reminderAt', 'materialsUrl']), confKeys(conf));
+  check('setup: 새 항목 기본값·설명', deepEq(JSON.parse(conf.get(3, 2)), D.affiliations) && deepEq(JSON.parse(conf.get(4, 2)), D.participantTypes) &&
+    deepEq(JSON.parse(conf.get(5, 2)), D.benefits) && conf.get(6, 2) === 'true' && conf.get(7, 2) === '' && conf.get(8, 2) === '' &&
+    conf.get(4, 3) === '참여자 유형 목록 (JSON). id 는 바꾸지 마세요' && conf.get(5, 3) === '사전등록 혜택 문구 (JSON)' &&
+    conf.get(6, 3) === '신청 확인 메일 자동 발송 (true/false)' && conf.get(7, 3) === '리마인드 메일 발송 시각 (예 2026-12-21T10:00:00+09:00, 비우면 예약 없음)' &&
+    conf.get(8, 3) === '리마인드 메일에 넣을 행사 자료 링크 (https://…)');
+  check('setup: 한 일 기록', made.includes('신청 탭 머리행을 새 구조로 바꿈') && made.some((m) => /프로그램 ID 3칸/.test(m)) && made.some((m) => /설정 항목 추가/.test(m)), made);
+  check('setup: 옛 신청 행 데이터 그대로', deepEq(reg.getRange(2, 1, 1, 12).getValues()[0].slice(0, 6), ['RF26-1201-0001', '2026-12-01T10:00:00+09:00', '2026-12-01T10:00:00+09:00', '신청', '옛사람', '옛소속']));
   check('setup: 이전 뒤 id 가 이전 전 대체값과 같음', deepEq(ids(plain(c.readConfig_(old))), ids(before)));
   check('setup: 설정·프로그램 기본값으로 덮어쓰지 않음', prog.get(2, 3) === '가' && conf.get(2, 1) === 'open');
   const snap = JSON.stringify([[...reg.cells], [...prog.cells], [...conf.cells]]);
   const made2 = plain(c.setupSheets_(old));
   check('setup 다시 실행: 바뀌는 것 없음', made2.length === 0 && JSON.stringify([[...reg.cells], [...prog.cells], [...conf.cells]]) === snap, made2);
 
-  // writeConfig_: id 가 빈 항목을 채우고(cfg 도 같이), 9열로 쓴다
+  // writeConfig_: id 가 빈 항목을 채우고(cfg 도 같이), 9열로 쓴다. 새 항목도 쓴다.
   const cfg = c.readConfig_(old);
   cfg.program.day2.items.push({ time: '', ko: '새 항목', en: 'New', place: '', placeEn: '', highlight: false, speaker: '', id: '' });
+  cfg.reminderAt = '2026-12-21T10:00:00+09:00'; cfg.materialsUrl = 'https://drive.example/x'; cfg.confirmMail = false;
   c.writeConfig_(old, cfg, false);
   const newId = cfg.program.day2.items[1].id;
   check('writeConfig_: 빈 id → d2- + base36 4~6자', /^d2-[0-9a-z]{4,6}$/.test(newId), newId);
   const back = plain(c.readConfig_(old));
   check('writeConfig_ → readConfig_: id 유지', deepEq(ids(back), [['d1-1', 'd1-keep', 'd1-3'], ['d2-1', newId]]), ids(back));
+  check('writeConfig_ → readConfig_: 메일 설정', back.reminderAt === '2026-12-21T10:00:00+09:00' && back.materialsUrl === 'https://drive.example/x' && back.confirmMail === false, back);
   const ids2 = {}; for (let i = 0; i < 200; i++) { const x = c.newProgramId_('day1', ids2); ids2[x] = true; }
   check('newProgramId_: 겹치지 않음·형식', Object.keys(ids2).length === 200 && Object.keys(ids2).every((x) => /^d1-[0-9a-z]{4,6}$/.test(x)));
+
+  // (2) 피드백 2 시트: 신청 15열 + 설정 affiliations 가 피드백 2 기본값
+  const OLD_AFFS = [{ id: 'group', ko: '교육연구단', en: 'BK21 Research Group' }, { id: 'grad', ko: '대학원', en: 'Graduate School' },
+    { id: 'prof', ko: '교수', en: 'Faculty' }, { id: 'student', ko: '학생', en: 'Student' }, { id: 'external', ko: '외부참여자', en: 'External Participant' }];
+  const mk2 = (id, affs) => {
+    const b = new FakeBook(id, id);
+    const rg = b.insertSheet('신청');
+    rg.formats.push({ r1: 1, r2: 1000, c1: 1, c2: 15, f: '@' });
+    put(rg, 1, REG_HEADER_15);
+    put(rg, 2, ['RF26-1201-0002', '2026-12-01T10:00:00+09:00', '2026-12-01T10:00:00+09:00', '신청', '피드백2', '화학과', '01077776666', 'both',
+      '2026-12-01T10:00:00+09:00', 'ko', 'qr', 'y'.repeat(43), 'grad', 'fb2@example.com', 'd1-1,d2-1']);
+    const cf = b.insertSheet('설정');
+    put(cf, 1, ['항목', '값', '설명']);
+    put(cf, 2, ['open', 'true', '접수 받기']);
+    put(cf, 3, ['affiliations', JSON.stringify(affs), '소속 구분 목록 (JSON). id 는 바꾸지 마세요']);
+    put(cf, 4, ['dailyNotes', '{}', '메모']);
+    const pg = b.insertSheet('프로그램');
+    put(pg, 1, ['날짜', '시간', '국문', '영문', '장소', '장소(영문)', '강조', '연사', 'ID']);
+    put(pg, 2, ['day1', '', '가', 'A', '', '', 'FALSE', '', 'd1-1']);
+    return { b, rg, cf };
+  };
+  const f2 = mk2('sheet-fb2', OLD_AFFS);
+  const made3 = plain(c.setupSheets_(f2.b));
+  check('setup: 피드백 2 신청 15열 머리행 → 새 18열', deepEq(f2.rg.getRange(1, 1, 1, 18).getValues()[0], REG_HEADER_18) && made3.includes('신청 탭 머리행을 새 구조로 바꿈'), made3);
+  check('setup: 15열 데이터 행 그대로(12열 값은 새 소속 칸으로 읽힘)', f2.rg.get(2, 13) === 'grad' && f2.rg.get(2, 6) === '화학과' && plain(c.readRegs_(f2.b))[0].affiliation === 'grad');
+  check('setup: 피드백 2 기본 소속 → 새 기본값(설명도)', deepEq(JSON.parse(f2.cf.get(3, 2)), D.affiliations) && f2.cf.get(3, 3) === '소속 목록 (JSON). id 는 바꾸지 마세요', [f2.cf.get(3, 2), f2.cf.get(3, 3)]);
+  check('setup: 없는 항목만 추가(affiliations 행은 그대로 한 줄)', deepEq(confKeys(f2.cf), ['open', 'affiliations', 'dailyNotes', 'participantTypes', 'benefits', 'confirmMail', 'reminderAt', 'materialsUrl']), confKeys(f2.cf));
+  const snap2 = JSON.stringify([[...f2.rg.cells], [...f2.cf.cells]]);
+  check('setup 다시 실행(15열 → 18열 뒤): 바뀌는 것 없음', plain(c.setupSheets_(f2.b)).length === 0 && JSON.stringify([[...f2.rg.cells], [...f2.cf.cells]]) === snap2);
+  // (3) 손으로 고친 소속 목록은 그대로
+  const own = [{ id: 'group', ko: '교육연구단', en: '' }, { id: 'inst', ko: '연구기관', en: '' }];
+  const f3 = mk2('sheet-own', own);
+  c.setupSheets_(f3.b);
+  check('setup: 기본값이 아닌 소속 목록은 바꾸지 않음', deepEq(JSON.parse(f3.cf.get(3, 2)), own));
+  // (4) 알 수 없는 머리행은 덮어쓰지 않고 로그만
+  const f4 = new FakeBook('sheet-weird', 'weird');
+  const w = f4.insertSheet('신청'); put(w, 1, ['번호', '이름']);
+  c.setupSheets_(f4);
+  check('setup: 모르는 머리행은 그대로(로그만)', w.get(1, 1) === '번호' && api.logs.some((l) => l.includes("주의: '신청' 탭 머리행이 예상과 달라요")));
 }
 
 section('옛 신청 건 본인 수정: 새 칸을 채워야 저장');
 {
   const leg = post({ action: 'submit', ...person({ day: 'day2', email: 'legacy@example.com' }) }).data;
-  setRegCells(leg.receiptNo, { 13: '', 14: '', 15: '' });
+  setRegCells(leg.receiptNo, { 13: '', 14: '', 15: '', 16: '' });
   const l = post({ action: 'lookup', token: leg.token }).data;
-  check('새 칸이 빈 신청 lookup: "" / []', l.affType === '' && l.email === '' && deepEq(l.programs, []), l);
+  check('새 칸이 빈 신청 lookup: "" / []', l.affiliation === '' && l.participantType === '' && l.email === '' && deepEq(l.programs, []), l);
   const bad = post({ action: 'update', token: leg.token, name: l.name, org: l.org, phone: l.phone, day: 'day2' });
-  check('옛 모양 update → VALIDATION affType·email·programs', bad.code === 'VALIDATION' && deepEq(bad.fields, { affType: true, email: true, programs: true }), bad);
-  const ok = post({ action: 'update', token: leg.token, name: l.name, affType: 'prof', org: l.org, phone: l.phone, email: 'New.Mail@Example.com', day: 'day2', programs: ['d2-2'] });
-  check('채워서 update → 저장', ok.ok && ok.data.affType === 'prof' && ok.data.email === 'new.mail@example.com' && deepEq(ok.data.programs, ['d2-2']), ok);
+  check('옛 모양 update → VALIDATION affiliation·participantType·email', bad.code === 'VALIDATION' && deepEq(bad.fields, { affiliation: true, participantType: true, email: true }), bad);
+  const ok = post({ action: 'update', token: leg.token, name: l.name, affiliation: 'external', participantType: 'researcher', org: l.org, phone: l.phone, email: 'New.Mail@Example.com', day: 'day2', programs: ['d2-2'] });
+  check('채워서 update → 저장', ok.ok && ok.data.affiliation === 'external' && ok.data.participantType === 'researcher' && ok.data.email === 'new.mail@example.com' && deepEq(ok.data.programs, ['d2-2']), ok);
   const h = A('adminHistory', leg.receiptNo).data[0];
-  check('변경이력: 이메일 가림, 프로그램 쉼표 문자열', deepEq(h.before, { affType: '', email: '', programs: '' }) && deepEq(h.after, { affType: 'prof', email: 'ne***@example.com', programs: 'd2-2' }), h);
+  check('변경이력: 소속·참여자 유형, 이메일 가림, 프로그램 쉼표 문자열', deepEq(h.before, { affiliation: '', participantType: '', email: '', programs: '' }) &&
+    deepEq(h.after, { affiliation: 'external', participantType: 'researcher', email: 'ne***@example.com', programs: 'd2-2' }), h);
+  const nd = post({ action: 'update', token: leg.token, name: l.name, affiliation: 'external', participantType: 'researcher', org: l.org, phone: l.phone, email: 'new.mail@example.com', day: '', programs: [] });
+  check('본인 수정: 참석일 미정으로', nd.ok && nd.data.day === '' && deepEq(nd.data.programs, []), nd);
+  const h2 = A('adminHistory', leg.receiptNo).data[0];
+  check('변경이력: 미정은 "미정"', deepEq(h2.before, { day: 'day2', programs: 'd2-2' }) && deepEq(h2.after, { day: '미정', programs: '' }), h2);
 }
 
-section('adminGetSummary byAff · byProgram, adminList aff · program · 이메일 검색');
+section('adminGetSummary byAff · byType · byDay.none · byProgram, adminList 필터');
 {
   const cfg = A('adminGetConfig').data;
   const expect = (rows) => {
-    const aff = { _other: 0 }; cfg.affiliations.forEach((a) => { aff[a.id] = 0; });
-    const pc = {};
+    const aff = { _other: 0 }, type = { _other: 0 }, byDay = { day1: 0, day2: 0, both: 0, none: 0 }, pc = {};
+    cfg.affiliations.forEach((a) => { aff[a.id] = 0; });
+    cfg.participantTypes.forEach((a) => { type[a.id] = 0; });
     rows.forEach((r) => {
-      const k = r.affType && hasOwn(aff, r.affType) && r.affType !== '_other' ? r.affType : '_other';
-      aff[k]++;
+      aff[r.affiliation && hasOwn(aff, r.affiliation) && r.affiliation !== '_other' ? r.affiliation : '_other']++;
+      type[r.participantType && hasOwn(type, r.participantType) && r.participantType !== '_other' ? r.participantType : '_other']++;
+      byDay[r.day || 'none']++;
       r.programs.forEach((id) => { pc[id] = (pc[id] || 0) + 1; });
     });
     const prog = [];
     ['day1', 'day2'].forEach((d) => cfg.program[d].items.forEach((it) => prog.push({ id: it.id, day: d, ko: it.ko, en: it.en, count: pc[it.id] || 0 })));
-    return { aff, prog };
+    return { aff, type, byDay, prog };
   };
   const s0 = A('adminGetSummary').data;
   const e0 = expect(A('adminList', {}).data.rows);
-  check('byAff = 유효 신청 소속 구분별(설정 구분 0 포함, _other)', deepEq(s0.byAff, e0.aff), { got: s0.byAff, want: e0.aff });
+  check('byAff = 유효 신청 소속별(설정 항목 0 포함, _other)', deepEq(s0.byAff, e0.aff), { got: s0.byAff, want: e0.aff });
+  check('byType = 유효 신청 참여자 유형별(설정 항목 0 포함, _other)', deepEq(s0.byType, e0.type), { got: s0.byType, want: e0.type });
+  check('byDay = day1·day2·both·none', deepEq(s0.byDay, e0.byDay) && s0.byDay.none >= 1, { got: s0.byDay, want: e0.byDay });
+  check('total = day1 + day2 + both + none', s0.total === s0.byDay.day1 + s0.byDay.day2 + s0.byDay.both + s0.byDay.none);
+  check('perDate 는 미정을 세지 않음', s0.perDate.d22 === s0.byDay.day1 + s0.byDay.both && s0.perDate.d23 === s0.byDay.day2 + s0.byDay.both);
   check('byProgram = 설정 순서·유효 신청 기준', deepEq(s0.byProgram, e0.prog), { got: s0.byProgram, want: e0.prog });
-  check('byProgram 순서 = 설정 순서(22일 먼저)', deepEq(s0.byProgram.map((p) => p.id), ['day1', 'day2'].flatMap((d) => cfg.program[d].items.map((it) => it.id))));
 
   const mk = (o) => post({ action: 'submit', ...person(o) }).data;
-  mk({ affType: 'prof', day: 'day1', programs: ['d1-2', 'd1-3'] });
-  mk({ affType: 'prof', day: 'day1', programs: ['d1-3', 'd1-2'] });
-  const st = mk({ affType: 'student', day: 'both', programs: ['d1-2', 'd2-2'], email: 'Unique.Search@Example.org' });
-  const cx = mk({ affType: 'prof', day: 'day1', programs: ['d1-2'] });
+  mk({ affiliation: 'external', participantType: 'faculty', day: 'day1', programs: ['d1-2', 'd1-3'] });
+  mk({ affiliation: 'external', participantType: 'faculty', day: 'day1', programs: ['d1-3', 'd1-2'] });
+  const st = mk({ affiliation: 'jbnu', participantType: 'undergrad', day: 'both', programs: ['d1-2', 'd2-2'], email: 'Unique.Search@Example.org' });
+  const nd = mk({ affiliation: 'jbnu', participantType: 'postdoc', day: '', programs: [] });
+  mk({ affiliation: 'external', participantType: 'other', day: 'both', programs: [] });
+  const cx = mk({ affiliation: 'external', participantType: 'faculty', day: 'day1', programs: ['d1-2'] });
   post({ action: 'cancel', token: cx.token });
   const s1x = A('adminGetSummary').data;
   const cnt = (s, id) => s.byProgram.find((p) => p.id === id).count;
-  check('byAff: 취소 제외하고 더해짐', s1x.byAff.prof === s0.byAff.prof + 2 && s1x.byAff.student === s0.byAff.student + 1, { before: s0.byAff, after: s1x.byAff });
+  check('byAff: 취소 제외하고 더해짐', s1x.byAff.external === s0.byAff.external + 3 && s1x.byAff.jbnu === s0.byAff.jbnu + 2, { before: s0.byAff, after: s1x.byAff });
+  check('byType: 취소 제외하고 더해짐', s1x.byType.faculty === s0.byType.faculty + 2 && s1x.byType.undergrad === s0.byType.undergrad + 1 &&
+    s1x.byType.postdoc === s0.byType.postdoc + 1 && s1x.byType.other === s0.byType.other + 1, { before: s0.byType, after: s1x.byType });
+  check('byDay: 미정 +1, 22일 +2, 양일 +2', s1x.byDay.none === s0.byDay.none + 1 && s1x.byDay.day1 === s0.byDay.day1 + 2 && s1x.byDay.both === s0.byDay.both + 2 && s1x.total === s0.total + 5, s1x.byDay);
+  check('perDate: 미정은 어느 날에도 안 셈', s1x.perDate.d22 === s0.perDate.d22 + 4 && s1x.perDate.d23 === s0.perDate.d23 + 2, s1x.perDate);
   check('byProgram: 취소 제외하고 더해짐', cnt(s1x, 'd1-2') === cnt(s0, 'd1-2') + 3 && cnt(s1x, 'd1-3') === cnt(s0, 'd1-3') + 2 && cnt(s1x, 'd2-2') === cnt(s0, 'd2-2') + 1);
 
-  // 설정에 없는 소속 구분·빈 값 → _other, 설정에서 지워진 프로그램 id → removed
-  setRegCells(st.receiptNo, { 13: '', 15: 'd1-2,d2-gone,d2-2' });
+  // 설정에 없는 소속·참여자 유형·빈 값 → _other, 설정에서 지워진 프로그램 id → removed
+  setRegCells(st.receiptNo, { 13: '', 16: 'alien', 15: 'd1-2,d2-gone,d2-2' });
   const s2x = A('adminGetSummary').data;
-  check('빈 소속 구분 → _other', s2x.byAff._other === s1x.byAff._other + 1 && s2x.byAff.student === s1x.byAff.student - 1, s2x.byAff);
+  check('빈 소속 → _other', s2x.byAff._other === s1x.byAff._other + 1 && s2x.byAff.jbnu === s1x.byAff.jbnu - 1, s2x.byAff);
+  check('설정에 없는 참여자 유형 → _other', s2x.byType._other === s1x.byType._other + 1 && s2x.byType.undergrad === s1x.byType.undergrad - 1, s2x.byType);
   const last = s2x.byProgram[s2x.byProgram.length - 1];
   check('지워진 프로그램 id → removed 로 뒤에', deepEq(last, { id: 'd2-gone', day: 'day2', ko: 'd2-gone', en: 'd2-gone', count: 1, removed: true }), last);
-  setRegCells(st.receiptNo, { 13: 'student', 15: 'd1-2,d2-2' });
+  setRegCells(st.receiptNo, { 13: 'jbnu', 16: 'undergrad', 15: 'd1-2,d2-2' });
   check('되돌리면 removed 없음', !A('adminGetSummary').data.byProgram.some((p) => p.removed));
 
   const L = (f) => A('adminList', f).data;
-  check('adminList aff 필터', L({ aff: 'prof' }).total === s1x.byAff.prof && L({ aff: 'prof' }).rows.every((r) => r.affType === 'prof'));
-  check('adminList aff + 상태 전체 = 신청 + 취소', L({ aff: 'prof', status: 'all' }).total === L({ aff: 'prof' }).total + L({ aff: 'prof', status: 'canceled' }).total && L({ aff: 'prof', status: 'canceled' }).total >= 1);
+  check('adminList day=none (미정만)', L({ day: 'none' }).total === s1x.byDay.none && L({ day: 'none' }).rows.every((r) => r.day === ''));
+  check('adminList d22 = day1+both (미정 제외)', L({ day: 'd22' }).total === s1x.perDate.d22 && !L({ day: 'd22' }).rows.some((r) => r.day === ''));
+  check('adminList d23 = day2+both (미정 제외)', L({ day: 'd23' }).total === s1x.perDate.d23 && !L({ day: 'd23' }).rows.some((r) => r.day === ''));
+  check('adminList aff 필터', L({ aff: 'external' }).total === s1x.byAff.external && L({ aff: 'external' }).rows.every((r) => r.affiliation === 'external'));
+  check('adminList ptype 필터', L({ ptype: 'faculty' }).total === s1x.byType.faculty && L({ ptype: 'faculty' }).rows.every((r) => r.participantType === 'faculty'));
+  check('adminList aff + ptype + 상태 전체 = 신청 + 취소', L({ aff: 'external', ptype: 'faculty', status: 'all' }).total ===
+    L({ aff: 'external', ptype: 'faculty' }).total + L({ aff: 'external', ptype: 'faculty', status: 'canceled' }).total && L({ aff: 'external', ptype: 'faculty', status: 'canceled' }).total >= 1);
   check('adminList program 필터', L({ program: 'd1-2' }).total === cnt(s1x, 'd1-2') && L({ program: 'd1-2' }).rows.every((r) => r.programs.includes('d1-2')));
-  check('adminList aff + program', deepEq(L({ aff: 'student', program: 'd2-2' }).rows.map((r) => r.receiptNo).filter((n) => n === st.receiptNo), [st.receiptNo]));
-  check('adminList 빈 필터 = 전체', L({ aff: '', program: '' }).total === L({}).total);
+  check('adminList aff + program', deepEq(L({ aff: 'jbnu', program: 'd2-2' }).rows.map((r) => r.receiptNo).filter((n) => n === st.receiptNo), [st.receiptNo]));
+  check('adminList 빈 필터 = 전체', L({ aff: '', ptype: '', program: '' }).total === L({}).total);
   check('adminList 이메일 검색(대소문자 무시)', L({ q: 'UNIQUE.SEARCH@' }).total === 1 && L({ q: 'unique.search' }).rows[0].receiptNo === st.receiptNo);
+  const byDayAsc = L({ sort: 'day:asc' }).rows;
+  check('참석일 정렬: 미정은 맨 뒤', byDayAsc[byDayAsc.length - 1].day === '' && byDayAsc[0].day === 'day1');
   const row = L({ q: st.receiptNo }).rows[0];
-  check('목록 행: 이메일 원문·programs 배열·affType', row.email === 'unique.search@example.org' && deepEq(row.programs, ['d1-2', 'd2-2']) && row.affType === 'student', row);
+  check('목록 행: affiliation·participantType·이메일 원문·programs·메일 칸', row.email === 'unique.search@example.org' && deepEq(row.programs, ['d1-2', 'd2-2']) &&
+    row.affiliation === 'jbnu' && row.participantType === 'undergrad' && ISO_RE.test(row.mailConfirm) && row.mailReminder === '' && !('affType' in row), row);
   const x = A('adminLogExport', 'csv', { q: st.receiptNo }).data.rows[0];
-  check('내보내기 행: affType·email·programs', x.affType === 'student' && x.email === 'unique.search@example.org' && deepEq(x.programs, ['d1-2', 'd2-2']) && /^010-/.test(x.phone), x);
+  check('내보내기 행: affiliation·participantType·email·programs·메일 칸', x.affiliation === 'jbnu' && x.participantType === 'undergrad' && x.email === 'unique.search@example.org' &&
+    deepEq(x.programs, ['d1-2', 'd2-2']) && /^010-/.test(x.phone) && ISO_RE.test(x.mailConfirm) && x.mailReminder === '', x);
+
+  // 정원: 미정은 어느 날 정원에도 걸리지 않는다
+  const pd = A('adminGetSummary').data.perDate;
+  const capCfg = getCfg(); capCfg.days[0].capacity = pd.d22; capCfg.days[1].capacity = pd.d23;
+  check('정원 = 지금 인원으로 저장', A('adminSaveConfig', capCfg).ok);
+  check('정원이 찬 뒤에도 참석일 미정 신청은 받음', post({ action: 'submit', ...person({ day: '', programs: [] }) }).ok);
+  check('정원이 찬 날 → DAY_FULL', post({ action: 'submit', ...person({ day: 'day1' }) }).code === 'DAY_FULL');
+  A('adminCancel', nd.receiptNo);
+  check('정원이 차도 미정 신청 복원', A('adminRestore', nd.receiptNo).ok);
+  const ndl = post({ action: 'lookup', token: nd.token }).data;
+  check('미정 → 정원 찬 날로 본인 수정 → DAY_FULL', post({ action: 'update', token: nd.token, ...ndl, day: 'day2', programs: [] }).code === 'DAY_FULL');
+  const capOff = getCfg(); capOff.days[0].capacity = null; capOff.days[1].capacity = null;
+  A('adminSaveConfig', capOff);
 }
 
-section('adminUpdate: 소속 구분 · 이메일 · 세부 프로그램');
+section('adminUpdate: 소속 · 참여자 유형 · 이메일 · 참석일 미정 · 세부 프로그램');
 {
   const t = post({ action: 'submit', ...person({ day: 'day1', programs: ['d1-1'], email: 'abcd@example.com' }) }).data;
   const U = (patch) => A('adminUpdate', t.receiptNo, patch);
   const fieldsOf = (r) => r.code === 'VALIDATION' ? r.fields : r;
-  check('affType 틀림 → fields.affType', deepEq(fieldsOf(U({ affType: 'alien' })), { affType: true }));
+  check('affiliation 틀림 → fields.affiliation', deepEq(fieldsOf(U({ affiliation: 'alien' })), { affiliation: true }));
+  check('affiliation 옛 id(grad) → fields.affiliation', deepEq(fieldsOf(U({ affiliation: 'grad' })), { affiliation: true }));
+  check('participantType 틀림 → fields.participantType', deepEq(fieldsOf(U({ participantType: 'prof' })), { participantType: true }));
   check('email 틀림 → fields.email', deepEq(fieldsOf(U({ email: 'bad' })), { email: true }));
   check('programs 다른 날 → fields.programs', deepEq(fieldsOf(U({ programs: ['d2-1'] })), { programs: true }));
-  check('programs 빈 배열 → fields.programs', deepEq(fieldsOf(U({ programs: [] })), { programs: true }));
-  check('참석일만 바꿔 기존 프로그램이 안 맞음 → fields.programs', deepEq(fieldsOf(U({ day: 'day2' })), { programs: true }));
+  const empty = U({ programs: [] });
+  check('programs 빈 배열 → 저장(선택 항목)', empty.ok && deepEq(empty.data.programs, []), empty);
+  U({ programs: ['d1-1'] });
+  const dOnly = U({ day: 'day2' });
+  check('참석일만 바꾸면 기존 프로그램 중 새 날에 맞는 것만 남김(없으면 빈 배열)', dOnly.ok && dOnly.data.day === 'day2' && deepEq(dOnly.data.programs, []), dOnly);
+  U({ day: 'day1', programs: ['d1-1'] });
   check('참석일 틀리면 프로그램은 보지 않음', deepEq(fieldsOf(U({ day: 'day9', programs: ['x'] })), { day: true }));
+  check('참석일 none(필터 값) → fields.day', deepEq(fieldsOf(U({ day: 'none' })), { day: true }));
   const n = U({ name: '새이름' });
-  check('patch 에 없는 새 칸은 기존 값 유지', n.ok && n.data.affType === 'grad' && n.data.email === 'abcd@example.com' && deepEq(n.data.programs, ['d1-1']), n);
-  const u = U({ affType: 'prof', email: ' NEW.Mail@Example.com ', programs: ['d1-3', 'd1-1'] });
-  check('관리자 수정: 소속 구분·이메일(소문자)·프로그램(정렬)', u.ok && u.data.affType === 'prof' && u.data.email === 'new.mail@example.com' && deepEq(u.data.programs, ['d1-1', 'd1-3']), u);
+  check('patch 에 없는 칸은 기존 값 유지', n.ok && n.data.affiliation === 'jbnu' && n.data.participantType === 'grad' && n.data.email === 'abcd@example.com' && deepEq(n.data.programs, ['d1-1']), n);
+  const u = U({ affiliation: 'external', participantType: 'faculty', email: ' NEW.Mail@Example.com ', programs: ['d1-3', 'd1-1'] });
+  check('관리자 수정: 소속·참여자 유형·이메일(소문자)·프로그램(정렬)', u.ok && u.data.affiliation === 'external' && u.data.participantType === 'faculty' &&
+    u.data.email === 'new.mail@example.com' && deepEq(u.data.programs, ['d1-1', 'd1-3']), u);
   const h = A('adminHistory', t.receiptNo).data[0];
-  check('변경이력: 이메일 가림·프로그램 쉼표', deepEq(h.before, { affType: 'grad', email: 'ab***@example.com', programs: 'd1-1' }) &&
-    deepEq(h.after, { affType: 'prof', email: 'ne***@example.com', programs: 'd1-1,d1-3' }), h);
+  check('변경이력: 소속·참여자 유형, 이메일 가림·프로그램 쉼표', deepEq(h.before, { affiliation: 'jbnu', participantType: 'grad', email: 'ab***@example.com', programs: 'd1-1' }) &&
+    deepEq(h.after, { affiliation: 'external', participantType: 'faculty', email: 'ne***@example.com', programs: 'd1-1,d1-3' }), h);
   const histText = JSON.stringify(tab('변경이력').getRange(2, 1, tab('변경이력').getLastRow() - 1, 6).getValues());
-  check('변경이력 시트에 이메일 원문 없음', !histText.includes('abcd@example.com') && !histText.includes('new.mail@example.com'));
+  check('변경이력 시트에 이메일 원문 없음·affType 없음', !histText.includes('abcd@example.com') && !histText.includes('new.mail@example.com') && !histText.includes('affType'));
   check('참석일 + 프로그램 같이 바꾸기', U({ day: 'both', programs: ['d2-3', 'd1-1'] }).data.day === 'both');
-  check('양일 → 22일, 프로그램에 23일 것이 남으면 → fields.programs', deepEq(fieldsOf(U({ day: 'day1' })), { programs: true }));
-  const d1 = U({ day: 'day1', programs: ['d1-1'] });
-  check('22일 + 22일 프로그램 → 저장', d1.ok && d1.data.day === 'day1' && deepEq(d1.data.programs, ['d1-1']), d1);
+  const d1 = U({ day: 'day1' });
+  check('양일 → 22일만 바꾸면 22일 프로그램만 남김', d1.ok && d1.data.day === 'day1' && deepEq(d1.data.programs, ['d1-1']), d1);
+  check('22일 + 23일 프로그램을 같이 보내면 → fields.programs', deepEq(fieldsOf(U({ day: 'day1', programs: ['d2-3'] })), { programs: true }));
   const nHist = A('adminHistory', t.receiptNo).data.length;
   check('같은 값(프로그램 순서만 다름)이면 이력 안 남김', U({ programs: ['d1-1', 'd1-1'] }).ok && A('adminHistory', t.receiptNo).data.length === nHist);
+  // 참석일 미정
+  const nd = U({ day: '' });
+  check('참석일 미정으로 바꾸면 프로그램도 비움', nd.ok && nd.data.day === '' && deepEq(nd.data.programs, []), nd);
+  const hn = A('adminHistory', t.receiptNo).data[0];
+  check('변경이력: 미정은 "미정"', deepEq(hn.before, { day: 'day1', programs: 'd1-1' }) && deepEq(hn.after, { day: '미정', programs: '' }), hn);
+  check('미정인데 프로그램 → fields.programs', deepEq(fieldsOf(U({ programs: ['d1-1'] })), { programs: true }));
+  check('미정 + 프로그램 같이 → fields.programs', deepEq(fieldsOf(U({ day: '', programs: ['d1-1'] })), { programs: true }));
+  const back = U({ day: 'day2' });
+  check('미정 → 23일 (프로그램 없음)', back.ok && back.data.day === 'day2' && deepEq(back.data.programs, []), back);
 }
 
-section('설정: 소속 구분 · 세부 프로그램 ID (adminSaveConfig)');
+section('설정: 소속 · 참여자 유형 · 혜택 · 메일 설정 (adminSaveConfig) · 공개/관리자 설정 구분');
 {
-  const g = () => plain(A('adminGetConfig').data);
+  const g = getCfg;
   const cur = g();
-  check('adminGetConfig: 소속 구분 기본값', deepEq(cur.affiliations, plain(api.ctx.RFW_DEFAULT_CONFIG.affiliations)));
+  check('adminGetConfig: 소속·참여자 유형·혜택·확인 메일 기본값', deepEq(cur.affiliations, D.affiliations) && deepEq(cur.participantTypes, D.participantTypes) &&
+    deepEq(cur.benefits, D.benefits) && cur.confirmMail === true, cur);
+  check('adminGetConfig: 관리자 전용 reminderAt·materialsUrl 있음, _mailStatus·_dailyNotes 없음', cur.reminderAt === '' && cur.materialsUrl === '' && !('_mailStatus' in cur) && !('_dailyNotes' in cur), Object.keys(cur));
   check('adminGetConfig: 모든 항목에 id', ['day1', 'day2'].every((d) => cur.program[d].items.every((it) => it.id)));
+  api.cache.clear();
+  const pub = post({ action: 'config' }).data;
+  check('공개 config: reminderAt·materialsUrl·_mailStatus·_dailyNotes 없음', !['reminderAt', 'materialsUrl', '_mailStatus', '_dailyNotes'].some((k) => k in pub), Object.keys(pub));
+  check('공개 config: affiliations·participantTypes·benefits·confirmMail', deepEq(pub.affiliations, D.affiliations) && deepEq(pub.participantTypes, D.participantTypes) && deepEq(pub.benefits, D.benefits) && pub.confirmMail === true);
+  check('설정 캐시 키 cfg:public:v3', api.ctx.API_CONFIG_CACHE_KEY === 'cfg:public:v3' && api.cache.has('cfg:public:v3') && !api.cache.has('cfg:public:v2'));
+
   const nLog = A('adminConfigLog').data.length;
-  const affBad = (affs, label) => {
-    const c = g(); c.affiliations = affs;
+  const bad = (key, value, label) => {
+    const c = g(); c[key] = value;
     const r = A('adminSaveConfig', c);
-    check('소속 구분 검증: ' + label, r.code === 'VALIDATION' && deepEq(r.fields, { affiliations: true }) && /[가-힣]/.test(r.message), r);
+    check(`${key} 검증: ${label}`, r.code === 'VALIDATION' && deepEq(r.fields, { [key]: true }) && /[가-힣]/.test(r.message), r);
   };
   const A1 = (o) => Object.assign({ id: 'a', ko: '가', en: 'A' }, o);
-  affBad('x', '배열 아님');
-  affBad([], '0개');
-  affBad(Array.from({ length: 21 }, (_, i) => A1({ id: 'a' + i })), '21개');
-  affBad([A1({ id: 'Bad ID' })], 'id 형식');
-  affBad([A1({ id: 'x'.repeat(21) })], 'id 21자');
-  affBad([A1({ id: '_other' })], 'id _other(집계용 예약)');
-  affBad([A1(), A1({ ko: '나' })], 'id 중복');
-  affBad([A1({ ko: '  ' })], '국문 이름 빈 값');
-  affBad([A1({ ko: '가'.repeat(31) })], '국문 이름 31자');
-  affBad([A1({ en: 'e'.repeat(41) })], '영문 이름 41자');
-  affBad([null], '항목이 객체 아님');
+  for (const key of ['affiliations', 'participantTypes']) {
+    bad(key, 'x', '배열 아님');
+    bad(key, [], '0개');
+    bad(key, Array.from({ length: 21 }, (_, i) => A1({ id: 'a' + i })), '21개');
+    bad(key, [A1({ id: 'Bad ID' })], 'id 형식');
+    bad(key, [A1({ id: 'x'.repeat(21) })], 'id 21자');
+    bad(key, [A1({ id: '_other' })], 'id _other(집계용 예약)');
+    bad(key, [A1(), A1({ ko: '나' })], 'id 중복');
+    bad(key, [A1({ ko: '  ' })], '국문 이름 빈 값');
+    bad(key, [A1({ ko: '가'.repeat(31) })], '국문 이름 31자');
+    bad(key, [A1({ en: 'e'.repeat(61) })], '영문 이름 61자');
+    bad(key, [null], '항목이 객체 아님');
+  }
+  bad('benefits', 'x', '배열 아님');
+  bad('benefits', Array.from({ length: 6 }, () => ({ ko: '가', en: '' })), '6개');
+  bad('benefits', [{ ko: ' ', en: 'x' }], '국문 빈 값');
+  bad('benefits', [{ ko: '가'.repeat(81), en: '' }], '국문 81자');
+  bad('benefits', [{ ko: '가', en: 'e'.repeat(161) }], '영문 161자');
+  bad('benefits', [null], '항목이 객체 아님');
+  bad('confirmMail', 'yes', 'boolean 아님');
+  bad('reminderAt', '다음 주쯤', '날짜 아님');
+  bad('materialsUrl', 'http://drive.example/x', 'https 아님');
+  bad('materialsUrl', 'javascript:alert(1)', 'javascript:');
+  bad('materialsUrl', 'https://x.example/' + 'a'.repeat(490), '500자 넘음');
   {
     const c = g(); c.program.day2.items[0].id = 'd1-1';
     const r = A('adminSaveConfig', c);
@@ -906,51 +1079,247 @@ section('설정: 소속 구분 · 세부 프로그램 ID (adminSaveConfig)');
     check('프로그램 id 에 쉼표 → VALIDATION', A('adminSaveConfig', c2).code === 'VALIDATION');
   }
   check('실패한 저장은 기록 없음', A('adminConfigLog').data.length === nLog);
-  check('20개·영문 빈 값은 허용', (() => { const c = g(); c.affiliations = Array.from({ length: 20 }, (_, i) => A1({ id: 'a' + i, en: '' })); const r = A('adminSaveConfig', c); A('adminSaveConfig', cur); return r.ok && r.data.affiliations.length === 20; })());
+  check('20개·영문 빈 값·영문 60자·혜택 0개 허용', (() => {
+    const c = g();
+    c.affiliations = Array.from({ length: 20 }, (_, i) => A1({ id: 'a' + i, en: '' }));
+    c.participantTypes = [A1({ en: 'e'.repeat(60) })];
+    c.benefits = [];
+    const r = A('adminSaveConfig', c);
+    A('adminSaveConfig', cur);
+    return r.ok && r.data.affiliations.length === 20 && r.data.participantTypes[0].en.length === 60 && deepEq(r.data.benefits, []);
+  })());
   const nLog2 = A('adminConfigLog').data.length;
 
   const c = g();
-  c.affiliations.push({ id: 'staff', ko: ' 직원 ', en: 'Staff' });
-  c.affiliations.find((a) => a.id === 'student').ko = '학부생';
+  c.affiliations.push({ id: 'inst', ko: ' 연구기관 ', en: 'Institute' });
+  c.affiliations.find((a) => a.id === 'external').ko = '외부 기관';
+  c.participantTypes = c.participantTypes.filter((a) => a.id !== 'other');
   c.program.day1.items.push({ time: '', ko: '새 세션', en: 'New Session', place: '진수당', placeEn: 'Jinsudang', highlight: false, speaker: '' });
   c.program.day1.items[1].ko = '컨퍼런스 세션';
+  c.benefits = [{ ko: ' 기념품 ', en: 'Souvenir' }];
+  c.confirmMail = false;
+  c.reminderAt = '2026-12-21T01:00:00Z';                 // 날짜로 읽히면 +09:00 ISO 로 맞춰 저장
+  c.materialsUrl = ' https://drive.example/rfw ';
   const s = A('adminSaveConfig', c);
-  check('저장: 소속 구분 6개(앞뒤 공백 정리)', s.ok && s.data.affiliations.length === 6 && s.data.affiliations[5].ko === '직원', s);
+  check('저장: 소속 3개(앞뒤 공백 정리)·참여자 유형 5개', s.ok && s.data.affiliations.length === 3 && s.data.affiliations[2].ko === '연구기관' && s.data.participantTypes.length === 5, s);
+  check('저장: 혜택·확인 메일·리마인드 예약(+09:00)·자료 링크', s.ok && deepEq(s.data.benefits, [{ ko: '기념품', en: 'Souvenir' }]) && s.data.confirmMail === false &&
+    s.data.reminderAt === '2026-12-21T10:00:00+09:00' && s.data.materialsUrl === 'https://drive.example/rfw', s.data);
   const newId = s.data.program.day1.items[3].id;
   check('저장: 새 항목 id 채움(d1- + base36)', /^d1-[0-9a-z]{4,6}$/.test(newId), newId);
   check('저장: 이름 바꾼 항목 id 유지', s.data.program.day1.items[1].id === 'd1-2' && s.data.program.day1.items[1].ko === '컨퍼런스 세션');
   check('저장: 시트 프로그램 탭 ID 열', tab('프로그램').getRange(2, 9, 4, 1).getValues().map((r) => r[0]).join() === ['d1-1', 'd1-2', 'd1-3', newId].join());
   const log = A('adminConfigLog').data;
-  check('설정변경 기록: 소속 구분 요약(정원 다음, 세부 프로그램 앞)', log.length === nLog2 + 1 &&
-    deepEq(log[0].changes, ['소속 구분: 추가 직원 · 이름 수정 학생 → 학부생', '세부 프로그램(22일): 항목 3개 → 4개']), log[0]);
+  check('설정변경 기록: 소속·참여자 유형·프로그램·혜택·확인 메일·리마인드·자료 링크 요약', log.length === nLog2 + 1 &&
+    deepEq(log[0].changes, ['소속: 추가 연구기관 · 이름 수정 외부기관 → 외부 기관', '참여자 유형: 삭제 기타', '세부 프로그램(22일): 항목 3개 → 4개',
+      '사전등록 혜택 문구: 2개 → 1개', '신청 확인 메일: 켜짐 → 꺼짐', '리마인드 메일 예약: 없음 → 2026.12.21 10:00', '행사 자료 링크: 없음 → 넣음']), log[0]);
   api.cache.clear();
   const pc = post({ action: 'config' }).data;
-  check('참가자 config: 소속 구분·새 프로그램 id 반영', pc.affiliations.length === 6 && pc.affiliations[5].id === 'staff' && pc.program.day1.items[3].id === newId, pc.affiliations);
-  const sub = post({ action: 'submit', ...person({ affType: 'staff', day: 'day1', programs: [newId] }) });
-  check('새 소속 구분·새 프로그램으로 신청', sub.ok && sub.data.affType === 'staff' && deepEq(sub.data.programs, [newId]), sub);
+  check('참가자 config: 새 설정 반영, 관리자 전용 항목은 없음', pc.affiliations.length === 3 && pc.affiliations[2].id === 'inst' && pc.participantTypes.length === 5 &&
+    pc.confirmMail === false && pc.benefits.length === 1 && pc.program.day1.items[3].id === newId && !('reminderAt' in pc) && !('materialsUrl' in pc), pc);
+  const nMail = api.mail.sent.length;
+  const sub = post({ action: 'submit', ...person({ affiliation: 'inst', participantType: 'postdoc', day: 'day1', programs: [newId] }) });
+  check('새 소속·새 프로그램으로 신청', sub.ok && sub.data.affiliation === 'inst' && deepEq(sub.data.programs, [newId]), sub);
+  check('확인 메일 꺼짐 → 보내지 않고 확인메일 칸 SKIP', sub.ok && api.mail.sent.length === nMail && regCell(sub.data.receiptNo, 17) === 'SKIP');
+  check('participantType 지운 값(other)으로 신청 → VALIDATION', post({ action: 'submit', ...person({ participantType: 'other' }) }).code === 'VALIDATION');
 
   const c3 = g(); c3.affiliations = [c3.affiliations[1], c3.affiliations[0]].concat(c3.affiliations.slice(2));
   A('adminSaveConfig', c3);
-  check('설정변경 기록: 순서 변경', deepEq(A('adminConfigLog').data[0].changes, ['소속 구분: 순서 변경']), A('adminConfigLog').data[0]);
-  const c4 = g(); c4.affiliations = c4.affiliations.filter((a) => a.id !== 'staff'); c4.affiliations.find((a) => a.id === 'prof').en = 'Professor';
+  check('설정변경 기록: 순서 변경', deepEq(A('adminConfigLog').data[0].changes, ['소속: 순서 변경']), A('adminConfigLog').data[0]);
+  const c4 = g(); c4.affiliations = c4.affiliations.filter((a) => a.id !== 'inst'); c4.affiliations.find((a) => a.id === 'jbnu').en = 'JBNU';
+  c4.benefits[0].ko = '기념품 증정'; c4.materialsUrl = 'https://drive.example/rfw2'; c4.reminderAt = '';
   A('adminSaveConfig', c4);
-  check('설정변경 기록: 삭제 · 영문 이름 수정', deepEq(A('adminConfigLog').data[0].changes, ['소속 구분: 삭제 직원 · 이름 수정 교수(영문)']), A('adminConfigLog').data[0]);
+  check('설정변경 기록: 삭제·영문 이름 수정·혜택 문구·예약 해제·링크 수정', deepEq(A('adminConfigLog').data[0].changes,
+    ['소속: 삭제 연구기관 · 이름 수정 전북대학교(영문)', '사전등록 혜택 문구: 내용 수정', '리마인드 메일 예약: 2026.12.21 10:00 → 없음', '행사 자료 링크: 수정']), A('adminConfigLog').data[0]);
   const sum = A('adminGetSummary').data;
-  check('지운 소속 구분으로 신청한 건 → _other', !('staff' in sum.byAff) && sum.byAff._other >= 1, sum.byAff);
-  const c5 = g(); delete c5.affiliations;
+  check('지운 소속으로 신청한 건 → _other', !('inst' in sum.byAff) && sum.byAff._other >= 1, sum.byAff);
+  const c5 = g();
+  ['affiliations', 'participantTypes', 'benefits', 'confirmMail', 'reminderAt', 'materialsUrl'].forEach((k) => { delete c5[k]; });
   const r5 = A('adminSaveConfig', c5);
-  check('affiliations 없이 저장하면 지금 값 유지', r5.ok && r5.data.affiliations.length === 5 && r5.data.affiliations[0].id === 'grad');
-  A('adminSaveConfig', Object.assign(g(), { affiliations: cur.affiliations }));
+  check('새 항목을 빼고 저장하면 지금 값 유지', r5.ok && r5.data.affiliations.length === 2 && r5.data.affiliations[0].id === 'external' && r5.data.participantTypes.length === 5 &&
+    r5.data.benefits[0].ko === '기념품 증정' && r5.data.confirmMail === false && r5.data.reminderAt === '' && r5.data.materialsUrl === 'https://drive.example/rfw2', r5.data);
+  const c6 = g(); c6.materialsUrl = '';
+  A('adminSaveConfig', c6);
+  check('설정변경 기록: 링크 삭제', deepEq(A('adminConfigLog').data[0].changes, ['행사 자료 링크: 지움']), A('adminConfigLog').data[0]);
+  A('adminSaveConfig', Object.assign(g(), { affiliations: cur.affiliations, participantTypes: cur.participantTypes, benefits: cur.benefits, confirmMail: true, reminderAt: '', materialsUrl: '' }));
+  check('설정 되돌림', deepEq(g().affiliations, D.affiliations) && g().confirmMail === true);
+}
+
+/* =================== 15-3. 메일 (피드백 3) =================== */
+section('메일: 확인 메일 내용 · 이스케이프 · 영문 · 회신 주소 · 실패 기록');
+{
+  const M = api.mail;
+  const lastMail = () => M.sent[M.sent.length - 1];
+  const x = post({ action: 'submit', ...person({ name: `<b>김&"'</b>`, org: '<script>alert(1)</script>', email: 'esc@example.com' }) });
+  const m = lastMail();
+  check('이스케이프 신청 저장', x.ok && m.to === 'esc@example.com', x);
+  check('HTML 본문: 사용자 값 태그가 그대로 들어가지 않음', !m.htmlBody.includes('<script>') && !m.htmlBody.includes('<b>김') &&
+    m.htmlBody.includes('&lt;script&gt;alert(1)&lt;/script&gt;') && m.htmlBody.includes('&lt;b&gt;김&amp;&quot;&#39;&lt;/b&gt;'), m.htmlBody);
+  check('HTML 본문: 흰 바탕·강조색·인라인 스타일, 스크립트 없음', /background:#ffffff/.test(m.htmlBody) && m.htmlBody.includes('#0B6E99') && !/<script|<style|class=/.test(m.htmlBody));
+  check('일반 텍스트 본문은 원문', m.body.includes(`<b>김&"'</b>님, 2026 JBNU-BK 리서치페어 위크 참가 신청이 접수됐어요.`));
+  check('본문: 접수번호·소속 · 세부 소속·참여자 유형·참석일·프로그램·일시 장소', m.body.includes('접수번호 ' + x.data.receiptNo) &&
+    m.body.includes('소속: 전북대학교 · <script>alert(1)</script>') && m.body.includes('참여자 유형: 대학원생(석사·박사)') && m.body.includes('참석일: 12. 22.(화)') &&
+    m.body.includes('참석 프로그램: 개막식·기조강연 (13:00~14:05)') && m.body.includes('일시·장소: 2026년 12월 22일(화)~23일(수) · 전북대학교 진수당'), m.body);
+  check('본문: 혜택 목록·수정 링크, 확인 메일에는 자료 링크 없음', m.body.includes('사전등록 혜택\n- ' + D.benefits[0].ko) && m.body.includes('신청 내용 확인·수정·취소: https://rfw.example/?t=' + x.data.token) &&
+    !m.body.includes('행사 자료 보기') && !m.body.includes('문의:'));
+  const nd = post({ action: 'submit', ...person({ day: '', programs: [], email: 'nd@example.com' }) });
+  check('미정·프로그램 없음 문구', nd.ok && lastMail().body.includes('참석일: 미정 — 정해지면 아래 링크에서 고를 수 있어요') && lastMail().body.includes('참석 프로그램: 선택 안 함'), lastMail().body);
+  const en = post({ action: 'submit', ...person({ lang: 'en', email: 'en@example.com', day: 'both', programs: ['d2-1'], participantType: 'faculty' }) });
+  const me = lastMail();
+  check('영문 확인 메일: 제목·보내는 이름', en.ok && me.subject === '[2026 JBNU-BK Research Fair Week] Registration confirmed (' + en.data.receiptNo + ')' && me.name === '2026 JBNU-BK Research Fair Week', me.subject);
+  check('영문 확인 메일: 본문', me.body.startsWith('Dear 김전북, your registration') && me.body.includes('Affiliation: Jeonbuk National University · ') &&
+    me.body.includes('Participant type: Faculty') && me.body.includes('Date: Dec 22-23 (both days)') && me.body.includes('Programs: BK21 Phase 4 Achievement Sharing') &&
+    me.body.includes('Pre-registration benefits\n- ' + D.benefits[0].en), me.body);
+  // 문의처 이메일이 있으면 회신 주소
+  const cc = getCfg(); cc.contact = { phone: '063-270-0000', email: 'Office@Example.ac.kr' };
+  A('adminSaveConfig', cc);
+  post({ action: 'submit', ...person({ email: 'reply@example.com' }) });
+  check('문의처 이메일 → replyTo, 본문에 문의', lastMail().replyTo === 'office@example.ac.kr' && lastMail().body.includes('문의: 063-270-0000 · Office@Example.ac.kr'), lastMail());
+  cc.contact = { phone: '', email: '' }; A('adminSaveConfig', cc);
+  // 실패: 신청은 성공, 확인메일 칸에 ERR + 짧은 이유
+  M.fail = (o) => o.to === 'bounce@example.com';
+  const f = post({ action: 'submit', ...person({ email: 'bounce@example.com' }) });
+  M.fail = null;
+  const fc = regCell(f.data.receiptNo, 17);
+  check('메일 실패해도 신청 성공', f.ok, f);
+  check('확인메일 칸 = ERR + 이유(80자 이내)', /^ERR Invalid email: bounce@example\.com$/.test(fc) && fc.length <= 80, fc);
+  M.fail = () => true;
+  const sendLongFail = api.ctx.sendMail_({ email: 'x'.repeat(90) + '@example.com', receiptNo: 'RF26-0000-0000', name: 'x', lang: 'ko', token: 't', programs: [], day: '' }, plain(api.ctx.RFW_DEFAULT_CONFIG), 'confirm');
+  M.fail = null;
+  check('sendMail_: 이유가 길어도 80자에서 자름', /^ERR /.test(sendLongFail) && sendLongFail.length <= 80);
+  check('sendMail_: 이메일 없으면 SKIP', api.ctx.sendMail_({ email: '' }, D, 'confirm') === 'SKIP');
+  globalThis.__mailF = f.data;
+}
+
+section('메일: mailJobs 확인 메일 재시도 · 리마인드 · 한도 · 시간 제한 · _mailStatus');
+{
+  const M = api.mail;
+  const run = (t) => plain(api.ctx.runMailJobs_(typeof t === 'number' ? t : Date.parse(t)));
+  const f = globalThis.__mailF;
+  const MIN = 60000;
+  // 1) 확인 메일 재시도
+  const n0 = M.sent.length;
+  const r0 = run(Date.now());
+  check('재시도: 10분 안 신청은 건너뜀(신청 처리 중 메일과 겹치지 않게)', r0.confirm === 0 && M.sent.length === n0 && /^ERR/.test(regCell(f.receiptNo, 17)), r0);
+  const r1 = run(Date.now() + 15 * MIN);
+  check('재시도: ERR 칸 다시 보내고 시각으로', r1.confirm === 1 && ISO_RE.test(regCell(f.receiptNo, 17)) && M.sent[M.sent.length - 1].to === 'bounce@example.com', r1);
+  const a = post({ action: 'submit', ...person({ email: 'retry-a@example.com' }) }).data;
+  const b = post({ action: 'submit', ...person({ email: 'retry-b@example.com' }) }).data;
+  const z = post({ action: 'submit', ...person({ email: 'retry-z@example.com' }) }).data;
+  post({ action: 'cancel', token: b.token });
+  setRegCells(a.receiptNo, { 17: '' }); setRegCells(b.receiptNo, { 17: '' }); setRegCells(z.receiptNo, { 14: '', 17: '' });
+  const r2 = run(Date.now() + 15 * MIN);
+  check('재시도: 빈 칸도 보냄, 취소·이메일 없음은 제외', r2.confirm === 1 && ISO_RE.test(regCell(a.receiptNo, 17)) && regCell(b.receiptNo, 17) === '' && regCell(z.receiptNo, 17) === '', r2);
+  setRegCells(a.receiptNo, { 17: 'ERR boom' });
+  check('재시도: 신청일시가 3일 넘으면 안 보냄', run(Date.now() + 4 * 86400000).confirm === 0 && regCell(a.receiptNo, 17) === 'ERR boom');
+  const off = getCfg(); off.confirmMail = false; A('adminSaveConfig', off);
+  check('재시도: 확인 메일이 꺼져 있으면 건너뜀', run(Date.now() + 15 * MIN).confirm === 0 && regCell(a.receiptNo, 17) === 'ERR boom');
+  off.confirmMail = true; A('adminSaveConfig', off);
+  check('재시도: 다시 켜면 보냄', run(Date.now() + 15 * MIN).confirm === 1 && ISO_RE.test(regCell(a.receiptNo, 17)));
+
+  // 2) 리마인드
+  const rc = getCfg(); rc.reminderAt = '2026-12-21T10:00:00+09:00'; rc.materialsUrl = 'https://drive.example/rfw?a=1&b=2'; A('adminSaveConfig', rc);
+  const want = () => A('adminList', {}).data.rows.filter((r) => r.email && r.mailReminder === '').length;
+  const total = want();
+  check('리마인드 대상 있음', total > 5, total);
+  check('리마인드: 예약 시각 전에는 안 보냄', run('2026-12-21T09:59:00+09:00').reminder === 0 && want() === total);
+  M.quota = 3;
+  const q1 = run('2026-12-21T12:00:00+09:00');
+  check('리마인드: 하루 한도가 0 이 되면 멈춤', q1.reminder === 3 && q1.stopped === 'quota' && want() === total - 3 && M.quota === 0, q1);
+  const st1 = plain(api.ctx.readConfig_(book))._mailStatus;
+  check('_mailStatus: 한도 0·멈춘 이유 기록', st1 && st1.quota === 0 && ISO_RE.test(st1.checkedAt) && ISO_RE.test(st1.lastRunAt) && /한도/.test(st1.lastError), st1);
+  const sm1 = A('adminGetSummary').data.mail;
+  check('summary.mail: 한도·마지막 실행·오류', sm1.quota === 0 && sm1.quotaCheckedAt === st1.checkedAt && sm1.lastRunAt === st1.lastRunAt && sm1.lastError === st1.lastError, sm1);
+  M.quota = 1000;
+  api.ctx.MAIL_FLUSH_EVERY = 2;                      // 몇 통마다 몰아 쓰기
+  const q2 = run('2026-12-21T13:00:00+09:00');
+  api.ctx.MAIL_FLUSH_EVERY = 20;
+  check('리마인드: 다음 실행에서 나머지 이어서(몰아 쓰기)', q2.reminder === total - 3 && q2.stopped === '' && want() === 0 && q2.lastError === null, q2);
+  const canceledRows = A('adminList', { status: 'canceled' }).data.rows;
+  check('리마인드: 취소 건은 안 보냄', canceledRows.every((r) => r.mailReminder === ''));
+  check('리마인드: 이메일 없는 건은 안 보냄', regCell(z.receiptNo, 18) === '');
+  const rm = M.sent.filter((x) => x.to === 'esc@example.com').pop();
+  check('리마인드 메일: 제목·자료 링크(이스케이프)·인사', rm.subject === '[2026 JBNU-BK 리서치페어 위크] 행사 안내 — 12월 22일(화)~23일(수) 전북대학교 진수당' &&
+    rm.body.includes('행사 자료 보기: https://drive.example/rfw?a=1&b=2') && rm.htmlBody.includes('href="https://drive.example/rfw?a=1&amp;b=2"') &&
+    rm.body.includes('곧 열려요'), rm.subject);
+  const rmEn = M.sent.filter((x) => x.to === 'en@example.com').pop();
+  check('영문 리마인드 제목', rmEn.subject === '[2026 JBNU-BK Research Fair Week] See you on Dec 22–23 at Jinsudang, JBNU' && rmEn.body.includes('View event materials: https://'), rmEn.subject);
+  const nAll = M.sent.length;
+  check('리마인드: 다시 실행해도 두 번 안 보냄', run('2026-12-21T14:00:00+09:00').reminder === 0 && M.sent.length === nAll);
+  setRegCells(a.receiptNo, { 18: '' });
+  check('리마인드: 행사 끝(12/23 18:00) 뒤에는 안 보냄', run('2026-12-23T18:00:00+09:00').reminder === 0 && regCell(a.receiptNo, 18) === '');
+  api.ctx.MAIL_BUDGET_MS = -1;
+  const tq = run('2026-12-22T09:00:00+09:00');
+  api.ctx.MAIL_BUDGET_MS = 4 * 60000;
+  check('시간 제한이 지나면 멈춤', tq.reminder === 0 && tq.stopped === 'time' && regCell(a.receiptNo, 18) === '', tq);
+  api.cache.set('mail:running', { v: '1', exp: Date.now() + 60000 });
+  check('앞선 작업이 돌고 있으면 건너뜀', api.ctx.runMailJobs_(Date.parse('2026-12-22T09:00:00+09:00')) === null);
+  api.cache.delete('mail:running');
+  // 본인 수정이 메일 칸을 덮어쓰지 않음
+  const pa = post({ action: 'lookup', token: a.token }).data;
+  const sentAt = run('2026-12-22T09:00:00+09:00') && regCell(a.receiptNo, 18);
+  check('리마인드 이어서(남은 1건)', ISO_RE.test(sentAt), sentAt);
+  post({ action: 'update', token: a.token, ...pa, org: '바뀐 소속' });
+  A('adminUpdate', a.receiptNo, { name: '관리자수정' });
+  check('신청 수정(본인·관리자)이 메일 칸을 덮어쓰지 않음', regCell(a.receiptNo, 18) === sentAt && ISO_RE.test(regCell(a.receiptNo, 17)) && regCell(a.receiptNo, 6) === '바뀐 소속');
+
+  // 3) _mailStatus: 설정 탭 그 한 행만 고친다
+  const conf = tab('설정');
+  const confRows = () => conf.getRange(1, 1, conf.getLastRow(), 3).getValues();
+  const before = confRows();
+  run('2026-12-22T10:00:00+09:00');
+  const after = confRows();
+  const ms = after.findIndex((r) => r[0] === '_mailStatus');
+  check('_mailStatus 행은 하나, 다른 행은 그대로', after.filter((r) => r[0] === '_mailStatus').length === 1 && after.length === before.length &&
+    after.every((r, i) => i === ms || deepEq(r, before[i])) && after[ms][2] === '메일 발송 현황 (JSON). 서버가 매시간 기록하니 고치지 마세요');
+  check('_mailStatus 는 관리자 설정 저장으로 지워지지 않음', (() => { A('adminSaveConfig', getCfg()); return confRows().filter((r) => r[0] === '_mailStatus').length === 1 && JSON.parse(confRows()[ms][1]).quota === M.quota; })());
+  api.cache.clear();
+  check('공개 config 에 _mailStatus 없음', !('_mailStatus' in post({ action: 'config' }).data));
+
+  // 4) summary.mail
+  const rows = A('adminList', {}).data.rows;
+  const sm = A('adminGetSummary').data.mail;
+  const exp = {
+    confirmMail: true, reminderAt: '2026-12-21T10:00:00+09:00', materialsUrl: 'https://drive.example/rfw?a=1&b=2',
+    confirmSent: rows.filter((r) => ISO_RE.test(r.mailConfirm)).length,
+    confirmFailed: rows.filter((r) => /^ERR/.test(r.mailConfirm)).length,
+    confirmPending: rows.filter((r) => r.email && r.mailConfirm === '').length,
+    reminderSent: rows.filter((r) => ISO_RE.test(r.mailReminder)).length,
+    reminderPending: rows.filter((r) => r.email && r.mailReminder === '').length,
+    quota: M.quota, quotaCheckedAt: sm.quotaCheckedAt, lastRunAt: sm.lastRunAt, lastError: null
+  };
+  check('summary.mail 키·값', deepEq(sm, exp) && ISO_RE.test(sm.quotaCheckedAt) && ISO_RE.test(sm.lastRunAt) && exp.confirmSent > 0 && exp.reminderSent > 0, { got: sm, want: exp });
+
+  // 5) testMail: 실행한 계정으로 두 통, 신청 탭은 그대로
+  api.state.user = 'runner@example.com';
+  const regSnap = JSON.stringify([...tab('신청').cells]);
+  const nT = M.sent.length;
+  const q = api.ctx.testMail();
+  const two = M.sent.slice(nT);
+  check('testMail: 실행 계정으로 확인·리마인드 예시 두 통', two.length === 2 && two.every((x) => x.to === 'runner@example.com') &&
+    /참가 신청이 접수됐어요 \(RF26-0000-0000\)/.test(two[0].subject) && /행사 안내/.test(two[1].subject) && two[1].body.includes('행사 자료 보기'), two.map((x) => x.subject));
+  check('testMail: 남은 한도 로그·반환', q === M.quota && api.logs.some((l) => l.includes('남은 하루 메일 한도: ' + M.quota + '통')));
+  check('testMail: 신청 탭 그대로', JSON.stringify([...tab('신청').cells]) === regSnap);
+  api.state.user = '';
+  let tmErr = ''; try { api.ctx.testMail(); } catch (e) { tmErr = e.message; }
+  check('testMail: 계정 주소를 못 읽으면 한국어 오류', /이메일 주소를 확인하지 못했어요/.test(tmErr), tmErr);
+  check('setup 은 메일을 보내지 않음', (() => { const n = M.sent.length; api.ctx.setup(); return M.sent.length === n; })());
+
+  const rc2 = getCfg(); rc2.reminderAt = ''; rc2.materialsUrl = ''; A('adminSaveConfig', rc2);
 }
 
 /* =================== 16. 트리거·백업 =================== */
 section('트리거 · 백업');
 {
   api.ctx.installTriggers(); api.ctx.installTriggers();
-  check('트리거 두 번 설치해도 2개', api.triggers.length === 2 && api.triggers.map((t) => t.fn).sort().join() === 'backupSpreadsheet,flushVisits');
+  check('트리거 두 번 설치해도 3개(백업·방문수·메일)', api.triggers.length === 3 && api.triggers.map((t) => t.fn).sort().join() === 'backupSpreadsheet,flushVisits,mailJobs', api.triggers.map((t) => t.fn));
   const n = shared.books.size;
   api.ctx.backupSpreadsheet();
   check('백업 사본 생성', shared.books.size === n + 1);
+  const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'gas/api/appsscript.json'), 'utf8'));
+  check('api appsscript.json: 메일 발송·이메일 확인 권한', manifest.oauthScopes.includes('https://www.googleapis.com/auth/script.send_mail') &&
+    manifest.oauthScopes.includes('https://www.googleapis.com/auth/userinfo.email'));
+  const adminManifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'gas/admin/appsscript.json'), 'utf8'));
+  check('admin appsscript.json: 메일 권한 없음(접속한 사용자로 실행)', !adminManifest.oauthScopes.some((s) => /send_mail|gmail/.test(s)));
 }
 
 /* =================== 17. 개인정보 파기 =================== */
@@ -965,16 +1334,18 @@ section('purgePersonalData');
   check('파기 실행', res.rows === before.createdTotal, res);
   check('PURGE_CONFIRM 자동 삭제', !admin.props.has('PURGE_CONFIRM'));
   const after = A('adminGetSummary').data;
-  check('파기 후 통계 유지', after.total === before.total && after.createdTotal === before.createdTotal && deepEq(after.perDate, before.perDate));
+  check('파기 후 통계 유지', after.total === before.total && after.createdTotal === before.createdTotal && deepEq(after.perDate, before.perDate) &&
+    deepEq(after.byAff, before.byAff) && deepEq(after.byType, before.byType) && deepEq(after.byDay, before.byDay));
   const rows = A('adminList', { status: 'all' }).data.rows;
-  check('파기 후 이름·소속·번호·이메일 비어 있음', rows.every((r) => r.name === '' && r.org === '' && r.phoneMasked === '' && r.email === ''));
-  check('파기 후 소속 구분·세부 프로그램은 통계용으로 남음', rows.some((r) => r.affType && r.programs.length));
+  check('파기 후 이름·세부 소속·번호·이메일 비어 있음', rows.every((r) => r.name === '' && r.org === '' && r.phoneMasked === '' && r.email === ''));
+  check('파기 후 소속·참여자 유형·세부 프로그램·참석일·메일 칸은 남음', rows.some((r) => r.affiliation && r.participantType && r.programs.length && r.day && ISO_RE.test(r.mailConfirm) && ISO_RE.test(r.mailReminder)));
   check('파기 후 토큰 무효', post({ action: 'lookup', token: s4.data.token }).code === 'INVALID_TOKEN');
   const h = A('adminHistory', regs.a.receiptNo).data;
   check('파기 후 이력에서 이름·소속·번호 지움', h.every((x) => !('phone' in x.before) && !('org' in x.after)), h);
   const allHist = tab('변경이력').getRange(2, 1, tab('변경이력').getLastRow() - 1, 6).getValues();
   check('파기 후 이력에서 이메일 지움', allHist.every((row) => !/"email"/.test(row[4]) && !/"email"/.test(row[5])));
   check('파기 기록', A('adminAccessLog').data.length >= 1 && tab('관리자로그').getRange(tab('관리자로그').getLastRow(), 3).getValues()[0][0] === '파기');
+  check('파기 뒤 mailJobs 는 이메일 없는 행에 보내지 않음', (() => { const n = api.mail.sent.length; api.ctx.runMailJobs_(Date.now() + 15 * 60000); return api.mail.sent.length === n; })());
 }
 
 /* =================== 결과 =================== */

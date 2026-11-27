@@ -6,14 +6,16 @@
   var API = window.RFW_API;
   var PHONE_RE = /^01[016789]\d{7,8}$/;
   var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-  var DAYS = ["day1", "day2", "both"];
+  // 참석일 저장값 — '' 은 미정(선택 항목이라 허용). 화면에서는 22일·23일 토글 두 개로 고른다.
+  var DAY_VALUES = ["", "day1", "day2", "both"];
   // 화면 순서 = 오류가 있을 때 포커스가 갈 순서
-  var FIELDS = ["name", "affType", "org", "phone", "email", "day", "programs", "consent"];
+  var FIELDS = ["name", "affiliation", "org", "participantType", "phone", "email", "day", "programs", "consent"];
   // 여러 입력(라디오·체크박스)으로 된 칸 — 오류 표시는 묶음(#f-칸)과 각 입력에 단다
-  var GROUP_FIELDS = { affType: 1, day: 1, programs: 1 };
+  var GROUP_FIELDS = { affiliation: 1, participantType: 1, programs: 1 };
   var ERROR_KEYS = {
-    name: "form.name.error", affType: "form.org.typeError", org: "form.org.error", phone: "form.phone.error",
-    email: "form.email.error", day: "form.day.error", programs: "form.programs.error", consent: "form.consent.error"
+    name: "form.name.error", affiliation: "form.affiliation.error", participantType: "form.participantType.error",
+    org: "form.org.error", phone: "form.phone.error", email: "form.email.error",
+    day: "form.day.error", programs: "form.programs.error", consent: "form.consent.error"
   };
   var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -40,7 +42,7 @@
 
   /* ── 유틸 ── */
   function emptyDraft() {
-    return { name: "", affType: "", org: "", phone: "", email: "", day: "", programs: [], consent: false };
+    return { name: "", affiliation: "", participantType: "", org: "", phone: "", email: "", day: "", programs: [], consent: false };
   }
   function initialLang() {
     var q = params.get("lang");
@@ -105,11 +107,13 @@
     document.title = t("intro.title");
     $all("[data-i18n]").forEach(function (el) { el.textContent = t(el.getAttribute("data-i18n")); });
 
+    // 언어 전환 분할 버튼 — 두 단추의 글자(한국어 / English)는 고정, 현재 언어 쪽만 눌린 상태
     var toggle = $("#lang-toggle");
-    toggle.textContent = t("topbar.toggle");
-    // 접근 가능한 이름이 보이는 글자(EN/한)로 시작하도록 (WCAG 2.5.3 label in name)
-    toggle.setAttribute("aria-label", t("topbar.toggle") + " — " + t("topbar.toggleLabel"));
-    toggle.setAttribute("lang", state.lang === "ko" ? "en" : "ko");
+    toggle.setAttribute("aria-label", t("topbar.langGroup"));
+    $all(".lang__btn", toggle).forEach(function (b) {
+      b.setAttribute("aria-pressed", String(b.getAttribute("data-lang") === state.lang));
+    });
+    syncIntroMore();
 
     var rfw = $("#rfw");
     rfw.setAttribute("aria-label", t("hero.rfwAlt"));
@@ -235,12 +239,12 @@
   }
 
   /* ── 카드 렌더링 ── */
-  function dayOptions() {
-    var cfg = (state.config && state.config.days) || DAYS.map(function (v) { return { value: v }; });
-    return cfg.filter(function (d) { return DAYS.indexOf(d.value) >= 0; });
+  // 날짜별 정원 상태 — 설정 days 의 day1·day2 (both 는 두 날 중 적은 쪽이라 토글에서는 따로 보지 않는다)
+  function dayCfg(k) {
+    return ((state.config && state.config.days) || []).filter(function (d) { return d && d.value === k; })[0] || {};
   }
 
-  // 선택지 문구를 ' · ' 뒤에서만 줄바꿈되게 감싼다 — 글자는 원문 그대로 (textContent 동일)
+  // 참석일 선택지 문구(완료 화면) — ' · ' 뒤에서만 줄바꿈되게 감싼다. 글자는 원문 그대로 (textContent 동일)
   function dayLabel(value) {
     var s = t("days." + value);
     var i = s.indexOf(" · ");
@@ -249,26 +253,42 @@
       '<span class="nowrap">' + esc(s.slice(i + 3)) + "</span>";
   }
 
-  /* ── 소속 구분·세부 프로그램 (피드백 2) ── */
-  function affiliations() {
-    var list = (state.config && state.config.affiliations) || [];
+  /* ── 소속·참여자 유형·세부 프로그램 (피드백 3) ── */
+  // 설정의 선택지 목록(affiliations | participantTypes) — id 없는 항목은 뺀다
+  function optList(key) {
+    var list = (state.config && state.config[key]) || [];
     return list.filter(function (a) { return a && a.id; });
   }
-  function affLabel(id) {
-    var a = affiliations().filter(function (x) { return x.id === id; })[0];
+  function optLabel(key, id) {
+    var a = optList(key).filter(function (x) { return x.id === id; })[0];
     if (!a) return "";
     return state.lang === "en" ? (a.en || a.ko) : a.ko;
   }
-  // 고른 참석일에 속한 날 — day1 → [day1], day2 → [day2], both → 둘 다
+  function safeId(s) { return String(s).replace(/[^a-z0-9_-]/gi, "_"); }
+  // 세부 소속 placeholder — 고른 소속에 따라 바뀐다. 안 골랐거나 문구가 없는 소속이면 비움
+  function orgPlaceholder(aff) {
+    var p = ((I18N[state.lang] || {}).form || {}).org;
+    p = p && p.placeholder;
+    return (p && aff && p[aff]) || "";
+  }
+  // 저장값 ↔ 고른 날 — day1 → [day1], day2 → [day2], both → 둘 다, '' → 없음
   function dayKeys(day) { return day === "both" ? ["day1", "day2"] : (day === "day1" || day === "day2" ? [day] : []); }
+  function dayValue(keys) {
+    var d1 = keys.indexOf("day1") >= 0, d2 = keys.indexOf("day2") >= 0;
+    return d1 && d2 ? "both" : d1 ? "day1" : d2 ? "day2" : "";
+  }
   // 그날 세부 프로그램 — 안내 표와 같은 원본(program.items). id 가 없으면(옛 설정) 그날 순서로 d1-1… 을 쓴다
   function programItems(k) {
     var p = ((state.config && state.config.program) || {})[k];
     return ((p && p.items) || []).map(function (it, i) {
-      return { id: String(it.id || (k === "day1" ? "d1-" : "d2-") + (i + 1)), ko: it.ko || "", en: it.en || "", time: it.time || "" };
+      return {
+        id: String(it.id || (k === "day1" ? "d1-" : "d2-") + (i + 1)), ko: it.ko || "", en: it.en || "", time: it.time || "",
+        place: it.place || "", placeEn: it.placeEn || ""
+      };
     });
   }
   function programName(it) { return state.lang === "en" ? (it.en || it.ko) : it.ko; }
+  function programPlace(it) { return state.lang === "en" ? (it.placeEn || it.place) : it.place; }
   function findProgram(id) {
     var hit = null;
     ["day1", "day2"].forEach(function (k) {
@@ -277,7 +297,7 @@
     return hit;
   }
   // 체크박스 id — 프로그램 id 기준이라 다시 그려도 같다(포커스 복원)
-  function progInputId(id) { return "f-prog-" + String(id).replace(/[^a-z0-9_-]/gi, "_"); }
+  function progInputId(id) { return "f-prog-" + safeId(id); }
   // 고른 날에 속한 것만 남긴다(중복 제거, 설정 순서)
   function keepPrograms(day, list) {
     var out = [];
@@ -287,64 +307,115 @@
     return out;
   }
 
-  function affBlock(d) {
-    var pills = affiliations().map(function (a) {
-      var id = "f-aff-" + String(a.id).replace(/[^a-z0-9_-]/gi, "_");
+  // 칩 라디오 묶음 (소속·참여자 유형) — 기존 '소속 구분' 알약과 같은 부품
+  function chips(field, key, selected) {
+    return optList(key).map(function (a) {
+      var id = "f-" + field + "-" + safeId(a.id);
       return '<label class="pill" for="' + id + '">' +
-        '<input class="pill__input" type="radio" name="affType" id="' + id + '" value="' + esc(a.id) + '"' + (d.affType === a.id ? " checked" : "") + ">" +
+        '<input class="pill__input" type="radio" name="' + field + '" id="' + id + '" value="' + esc(a.id) + '"' + (selected === a.id ? " checked" : "") + ">" +
         '<span class="pill__box"><span class="pill__check">' + icon("check") + "</span>" +
           '<span class="pill__text">' + esc(state.lang === "en" ? (a.en || a.ko) : a.ko) + "</span></span>" +
         "</label>";
     }).join("");
-    return '<fieldset class="field field--org" id="f-org-group">' +
-      '<legend class="field__label"><span class="field__no" aria-hidden="true">2</span>' + esc(t("form.org.label")) + "</legend>" +
-      '<div class="sub" data-field="affType">' +
-        '<p class="sub__label" id="f-affType-label">' + esc(t("form.org.typeLabel")) + "</p>" +
-        '<div class="pills" role="radiogroup" id="f-affType" aria-labelledby="f-affType-label" aria-required="true">' + pills + "</div>" +
-        '<p class="field__error" id="f-affType-err" hidden></p>' +
-      "</div>" +
-      '<div class="sub" data-field="org">' +
-        '<label class="sub__label" for="f-org">' + esc(t("form.org.detailLabel")) + "</label>" +
-        '<p class="field__hint" id="f-org-hint">' + esc(t("form.org.hint")) + "</p>" +
-        '<input class="input" id="f-org" name="org" type="text" autocomplete="organization" maxlength="60" aria-required="true" aria-describedby="f-org-hint" value="' + esc(d.org) + '">' +
-        '<p class="field__error" id="f-org-err" hidden></p>' +
-      "</div>" +
-    "</fieldset>";
+  }
+  function chipField(field, key, no, d) {
+    return '<div class="field" data-field="' + field + '">' +
+      '<p class="field__label" id="f-' + field + '-label"><span class="field__no" aria-hidden="true">' + no + "</span>" + esc(t("form." + field + ".label")) + "</p>" +
+      '<div class="pills" role="radiogroup" id="f-' + field + '" aria-labelledby="f-' + field + '-label" aria-required="true">' + chips(field, key, d[field]) + "</div>" +
+      '<p class="field__error" id="f-' + field + '-err" hidden></p>' +
+      "</div>";
   }
 
-  // 참석할 프로그램 — 고른 날마다 묶음 하나. prevDay 가 있으면 새로 나타난 날의 묶음만 부드럽게 보인다.
-  function programsBlock(day, selected, prevDay) {
+  // 2 소속 — 칩(전북대학교/외부기관) + 그 아래 세부 소속 입력
+  function affBlock(d) {
+    var ph = orgPlaceholder(d.affiliation);
+    return '<div class="field field--org">' +
+      '<div data-field="affiliation">' +
+        '<p class="field__label" id="f-affiliation-label"><span class="field__no" aria-hidden="true">2</span>' + esc(t("form.affiliation.label")) + "</p>" +
+        '<div class="pills" role="radiogroup" id="f-affiliation" aria-labelledby="f-affiliation-label" aria-required="true">' + chips("affiliation", "affiliations", d.affiliation) + "</div>" +
+        '<p class="field__error" id="f-affiliation-err" hidden></p>' +
+      "</div>" +
+      '<div class="sub" data-field="org">' +
+        '<label class="sub__label" for="f-org">' + esc(t("form.org.label")) + "</label>" +
+        '<p class="field__hint" id="f-org-hint">' + esc(t("form.org.hint")) + "</p>" +
+        '<input class="input" id="f-org" name="org" type="text" autocomplete="organization" maxlength="60" aria-required="true" aria-describedby="f-org-hint"' +
+          (ph ? ' placeholder="' + esc(ph) + '"' : "") + ' value="' + esc(d.org) + '">' +
+        '<p class="field__error" id="f-org-err" hidden></p>' +
+      "</div>" +
+    "</div>";
+  }
+
+  // 6 참석일 — 22일·23일 토글 두 개(누르면 선택, 다시 누르면 해제, 둘 다 = 양일). 정원이 찬 날은 잠근다
+  // (수정 모드에서 이미 신청한 날은 잠그지 않는다 — 그대로 저장할 수 있게)
+  function dayLocked(k) {
+    var c = dayCfg(k);
+    var mine = state.mode === "edit" ? dayKeys(state.reg && state.reg.day) : [];
+    return c.remaining != null && c.remaining <= 0 && mine.indexOf(k) < 0;
+  }
+  function dayToggles(d) {
     var prog = (state.config && state.config.program) || {};
-    var L = state.lang;
+    var picked = dayKeys(d.day);
+    return ["day1", "day2"].map(function (k) {
+      var c = dayCfg(k);
+      var full = dayLocked(k);
+      var head = prog[k] && (prog[k][state.lang] || prog[k].ko);
+      var status = "";
+      if (full) status = '<span class="badge">' + esc(t("form.full")) + "</span>";
+      else if (c.capacity != null && c.remaining != null) status = '<span class="day__remain">' + esc(t("form.remaining", { n: c.remaining })) + "</span>";
+      var on = picked.indexOf(k) >= 0 && !full;
+      return '<button type="button" class="day' + (full ? " is-full" : "") + '" id="f-day-' + k + '" data-day="' + k + '" aria-pressed="' + on + '"' + (full ? " disabled" : "") + ">" +
+        // 좁은 두 칸에서도 행사 제목이 넓게 들어가게 — 날짜 줄 오른쪽에 체크, 그 아래 제목·남은 자리
+        '<span class="day__box">' +
+          '<span class="day__top"><span class="day__label">' + esc(t("form.day." + k)) + "</span>" +
+            '<span class="day__check">' + icon("check") + "</span></span>" +
+          (head && head.title ? '<span class="day__sub">' + esc(head.title) + "</span>" : "") +
+          (status ? '<span class="day__status">' + status + "</span>" : "") +
+        "</span></button>";
+    }).join("");
+  }
+
+  // 참석할 프로그램 카드 — 고른 날마다 소제목 + 카드 묶음. prevDay 가 있으면 새로 나타난 날의 묶음만 부드럽게 보인다.
+  function programsBlock(day, selected, prevDay) {
     var before = prevDay == null ? null : dayKeys(prevDay);
     var groups = dayKeys(day).map(function (k) {
       var items = programItems(k);
-      if (!items.length) return "";   // 프로그램이 없는 날은 고를 것도, 요구할 것도 없다
-      var head = (prog[k] && (prog[k][L] || prog[k].ko)) || {};
+      if (!items.length) return "";   // 프로그램이 없는 날은 고를 것이 없다
       var fresh = before && before.length && before.indexOf(k) < 0;   // 처음 나타날 때는 묶음 전체(.progs)가 움직인다
-      var rows = items.map(function (it) {
+      var cards = items.map(function (it) {
         var id = progInputId(it.id);
-        return '<label class="pcheck" for="' + id + '">' +
+        var place = programPlace(it);
+        return '<label class="pcard" for="' + id + '">' +
           '<input class="check__input" type="checkbox" name="programs" id="' + id + '" value="' + esc(it.id) + '"' +
             ((selected || []).indexOf(it.id) >= 0 ? " checked" : "") + ">" +
           '<span class="check__box">' + icon("check") + "</span>" +
-          '<span class="pcheck__text"><span class="pcheck__name">' + esc(programName(it)) + "</span>" +
-            (it.time ? '<span class="pcheck__time">' + esc(it.time) + "</span>" : "") +
+          '<span class="pcard__text">' +
+            (it.time ? '<span class="pcard__time">' + esc(it.time) + "</span>" : "") +
+            '<span class="pcard__name">' + esc(programName(it)) + "</span>" +
+            (place ? '<span class="pcard__place">' + esc(place) + "</span>" : "") +
           "</span></label>";
       }).join("");
       return '<fieldset class="pgroup' + (fresh ? " is-new" : "") + '">' +
-        '<legend class="pgroup__head"><span class="pgroup__date">' + esc(head.date || "") +
-          (head.dow ? ' <span lang="en">' + esc(head.dow) + "</span>" : "") + "</span> " +
-          '<span class="pgroup__title">' + esc(head.title || "") + "</span></legend>" +
-        rows + "</fieldset>";
+        '<legend class="pgroup__head">' + esc(t("form.programs.groupTitle", { date: t("form.day." + k) })) + "</legend>" +
+        '<div class="pcards">' + cards + "</div></fieldset>";
     }).join("");
     if (!groups) return "";
-    return '<div class="progs' + (before && !before.length ? " is-new" : "") + '" data-field="programs" id="f-programs" role="group" aria-labelledby="f-programs-label" aria-describedby="f-programs-hint">' +
-      '<p class="sub__label" id="f-programs-label">' + esc(t("form.programs.label")) + "</p>" +
+    return '<div class="progs' + (before && !before.length ? " is-new" : "") + '" data-field="programs" id="f-programs" role="group" aria-labelledby="f-day-label" aria-describedby="f-programs-hint">' +
       '<p class="field__hint" id="f-programs-hint">' + esc(t("form.programs.hint")) + "</p>" +
       groups +
       '<p class="field__error" id="f-programs-err" hidden></p>' +
     "</div>";
+  }
+
+  // 폼 머리 '사전등록 혜택' 상자 — 설정 benefits (0개면 숨김)
+  function benefitsBox() {
+    var list = ((state.config && state.config.benefits) || []).map(function (b) {
+      return b ? String(state.lang === "en" ? (b.en || b.ko || "") : (b.ko || "")).trim() : "";
+    }).filter(Boolean);
+    if (!list.length) return "";
+    return '<div class="info-line benefits card__mail">' + icon("info") +
+      '<div class="benefits__body"><p class="benefits__title">' + esc(t("form.benefitsTitle")) + "</p>" +
+        '<ul class="benefits__list">' + list.map(function (s) { return "<li>" + esc(s) + "</li>"; }).join("") + "</ul>" +
+      "</div></div>";
   }
 
   function fieldBlock(id, no, opts) {
@@ -359,25 +430,9 @@
   function renderForm() {
     var d = state.draft;
     var edit = state.mode === "edit";
-    var cur = state.reg && state.reg.day;
-
-    var days = dayOptions().map(function (opt) {
-      var full = opt.remaining != null && opt.remaining <= 0 && opt.value !== cur;
-      var status = "";
-      if (full) status = '<span class="badge">' + esc(t("form.full")) + "</span>";
-      else if (opt.capacity != null && opt.remaining != null) status = '<span class="day__remain">' + esc(t("form.remaining", { n: opt.remaining })) + "</span>";
-      var sid = "f-day-" + opt.value + "-st";
-      return '<label class="day' + (full ? " is-full" : "") + '" for="f-day-' + opt.value + '">' +
-        '<input class="day__input" type="radio" name="day" id="f-day-' + opt.value + '" value="' + opt.value + '"' +
-          (d.day === opt.value ? " checked" : "") + (full ? " disabled" : "") +
-          (status ? ' aria-describedby="' + sid + '" data-describedby="' + sid + '"' : "") + ">" +
-        '<span class="day__box">' +
-          '<span class="day__text"><span class="day__label">' + dayLabel(opt.value) + "</span>" +
-            (status ? '<span class="day__status" id="' + sid + '">' + status + "</span>" : "") +
-          "</span>" +
-          '<span class="day__check">' + icon("check") + "</span>" +
-        "</span></label>";
-    }).join("");
+    // 정원이 차서 잠긴 날은 고른 상태에서 뺀다(그날 프로그램도) — 서버 설정이 늦게 와서 마감이 바뀐 경우
+    d.day = dayValue(dayKeys(d.day).filter(function (k) { return !dayLocked(k); }));
+    d.programs = keepPrograms(d.day, d.programs);
 
     var phoneHint = t("form.phone.hint"); // 영문 전용 — 국문은 빈 값이라 표시하지 않는다
 
@@ -389,7 +444,7 @@
     var html =
       '<form class="form" id="reg-form" novalidate>' +
         '<div class="card__head">' + head + '<p class="card__lead">' + esc(t("form.lead")) + "</p>" +
-          '<p class="info-line card__mail">' + icon("info") + "<span>" + esc(t("form.mailNotice")) + "</span></p>" +
+          benefitsBox() +
         "</div>" +
         '<div class="notice-slot" id="top-notice"></div>' +
 
@@ -398,27 +453,30 @@
           control: '<input class="input" id="f-name" name="name" type="text" autocomplete="name" maxlength="40" aria-required="true" aria-describedby="f-name-hint" value="' + esc(d.name) + '">'
         }) +
         affBlock(d) +
+        chipField("participantType", "participantTypes", 3, d) +
         // maxlength 없음: "+82 10-1234-5678" 처럼 국가번호째 붙여 넣어도 잘리지 않게. 숫자 11자리는 formatPhone 이 제한한다.
-        fieldBlock("phone", 3, {
+        fieldBlock("phone", 4, {
           label: t("form.phone.label"), hint: phoneHint,
           control: '<input class="input input--tel" id="f-phone" name="phone" type="tel" inputmode="numeric" autocomplete="tel" aria-required="true"' +
             (phoneHint ? ' aria-describedby="f-phone-hint"' : "") +
             ' placeholder="' + esc(t("form.phone.placeholder")) + '" value="' + esc(formatPhone(d.phone)) + '">'
         }) +
-        fieldBlock("email", 4, {
-          label: t("form.email.label"), hint: t("form.email.hint"),
-          control: '<input class="input" id="f-email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" maxlength="100" aria-required="true" aria-describedby="f-email-hint"' +
+        fieldBlock("email", 5, {
+          label: t("form.email.label"),
+          control: '<input class="input" id="f-email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" maxlength="100" aria-required="true"' +
             ' placeholder="' + esc(t("form.email.placeholder")) + '" value="' + esc(d.email) + '">'
         }) +
 
-        '<fieldset class="field field--day" data-field="day" id="f-day" aria-describedby="f-day-hint">' +
-          '<legend class="field__label"><span class="field__no" aria-hidden="true">5</span>' + esc(t("form.day.label")) + "</legend>" +
+        // 6 참석일·프로그램 (선택 항목)
+        '<div class="field field--day" data-field="day" id="f-day" role="group" aria-labelledby="f-day-label" aria-describedby="f-day-hint">' +
+          '<p class="field__label" id="f-day-label"><span class="field__no" aria-hidden="true">6</span>' + esc(t("form.day.label")) +
+            ' <span class="field__opt">' + esc(t("form.day.optional")) + "</span></p>" +
           '<p class="field__hint" id="f-day-hint">' + esc(t("form.day.hint")) + "</p>" +
-          '<div class="days">' + days + "</div>" +
+          '<div class="days days--toggle">' + dayToggles(d) + "</div>" +
           '<p class="field__error" id="f-day-err" hidden></p>' +
           // 참석할 프로그램 — 고른 날에 따라 이 부분만 다시 그린다(onDayChange)
           '<div class="progs-slot" id="programs-slot" data-day="' + esc(d.day) + '">' + programsBlock(d.day, d.programs) + "</div>" +
-        "</fieldset>" +
+        "</div>" +
 
         '<div class="field field--consent" data-field="consent">' +
           '<div class="consent">' +
@@ -498,13 +556,17 @@
   function renderDone() {
     var r = state.reg;
     var when = whenWhere(r.day);
-    var aff = affLabel(r.affType);
+    var aff = optLabel("affiliations", r.affiliation);
+    var ptype = optLabel("participantTypes", r.participantType);
     var progs = doneProgramList(r);
-    // "행사 전에 {email} 로 …" — 주소만 굵게, 나머지 문구는 원문 그대로
+    // 확인 메일이 켜져 있으면 "{email} 로 신청 확인 메일을 보냈어요.", 꺼져 있으면 "행사 전에 {email} 로 …"
+    // 주소만 굵게, 나머지 문구는 원문 그대로
     var mail = "";
     if (r.email) {
-      mail = t("done.mail").split("{email}").map(esc).join('<strong class="done__email">' + esc(r.email) + "</strong>");
+      var mailKey = state.config && state.config.confirmMail ? "done.mailConfirm" : "done.mail";
+      mail = t(mailKey).split("{email}").map(esc).join('<strong class="done__email">' + esc(r.email) + "</strong>");
     }
+    var none = function (key) { return '<span class="summary__none">' + esc(t(key)) + "</span>"; };
     return '<div class="done">' +
       '<div class="done__mark">' + icon("check") + "</div>" +
       '<h2 class="card__title" id="apply-title" tabindex="-1">' + esc(t("done.title")) + "</h2>" +
@@ -512,9 +574,10 @@
       '<dl class="summary">' +
         "<div><dt>" + esc(t("done.name")) + "</dt><dd>" + esc(r.name) + "</dd></div>" +
         "<div><dt>" + esc(t("done.org")) + "</dt><dd>" + (aff ? esc(aff) + ' <span class="summary__sep">·</span> ' : "") + esc(r.org) + "</dd></div>" +
+        (ptype ? "<div><dt>" + esc(t("done.participantType")) + "</dt><dd>" + esc(ptype) + "</dd></div>" : "") +
         (r.email ? "<div><dt>" + esc(t("done.email")) + '</dt><dd class="summary__email">' + esc(r.email) + "</dd></div>" : "") +
-        "<div><dt>" + esc(t("done.day")) + "</dt><dd>" + dayLabel(r.day) + "</dd></div>" +
-        (progs ? "<div><dt>" + esc(t("done.programs")) + "</dt><dd>" + progs + "</dd></div>" : "") +
+        "<div><dt>" + esc(t("done.day")) + "</dt><dd>" + (r.day ? dayLabel(r.day) : none("done.dayNone")) + "</dd></div>" +
+        "<div><dt>" + esc(t("done.programs")) + "</dt><dd>" + (progs || none("done.programsNone")) + "</dd></div>" +
         (when ? "<div><dt>" + esc(t("done.when")) + '</dt><dd class="summary__when">' + when + "</dd></div>" : "") +
       "</dl>" +
       (mail ? '<p class="info-line done__mail">' + icon("info") + "<span>" + mail + "</span></p>" : "") +
@@ -600,15 +663,19 @@
     var f = $("#reg-form");
     if (!f) return state.draft;
     var checked = function (name) { return $all('input[name="' + name + '"]', f).filter(function (r) { return r.checked; }); };
-    var day = checked("day")[0];
-    var aff = checked("affType")[0];
+    var aff = checked("affiliation")[0];
+    var ptype = checked("participantType")[0];
+    // 참석일 = 눌린 날짜 토글 (둘 다 → both, 하나 → day1|day2, 없음 → '')
+    var days = $all(".day", f).filter(function (b) { return b.getAttribute("aria-pressed") === "true"; })
+      .map(function (b) { return b.getAttribute("data-day"); });
     state.draft = {
       name: f.elements.name.value,
-      affType: aff ? aff.value : "",
+      affiliation: aff ? aff.value : "",
+      participantType: ptype ? ptype.value : "",
       org: f.elements.org.value,
       phone: phoneDigits(f.elements.phone.value),
       email: f.elements.email.value,
-      day: day ? day.value : "",
+      day: dayValue(days),
       // 화면에 있는 체크박스 = 고른 날의 프로그램뿐이라 다른 날 것은 자연히 빠진다
       programs: checked("programs").map(function (c) { return c.value; }),
       consent: state.mode === "edit" || f.elements.consent.checked
@@ -620,16 +687,14 @@
     var e = {};
     var name = v.name.trim(), org = v.org.trim(), email = v.email.trim();
     if (!name || name.length > 40) e.name = ERROR_KEYS.name;
-    if (!affiliations().some(function (a) { return a.id === v.affType; })) e.affType = ERROR_KEYS.affType;
+    if (!optList("affiliations").some(function (a) { return a.id === v.affiliation; })) e.affiliation = ERROR_KEYS.affiliation;
     if (!org || org.length > 60) e.org = ERROR_KEYS.org;
+    if (!optList("participantTypes").some(function (a) { return a.id === v.participantType; })) e.participantType = ERROR_KEYS.participantType;
     if (!PHONE_RE.test(phoneDigits(v.phone))) e.phone = ERROR_KEYS.phone;
     if (!email || email.length > 100 || !EMAIL_RE.test(email)) e.email = ERROR_KEYS.email;
-    if (DAYS.indexOf(v.day) < 0) e.day = ERROR_KEYS.day;
-    // 프로그램이 있는 날마다 그날 것을 하나 이상
-    else if (dayKeys(v.day).some(function (k) {
-      var ids = programItems(k).map(function (it) { return it.id; });
-      return ids.length && !v.programs.some(function (id) { return ids.indexOf(id) >= 0; });
-    })) e.programs = ERROR_KEYS.programs;
+    // 참석일·프로그램은 선택 항목 — 화면에서 고를 수 있는 값만 나오므로 따로 확인하지 않는다
+    // (서버가 거절하면 fields.day / fields.programs 로 받아 표시한다)
+    if (DAY_VALUES.indexOf(v.day) < 0) e.day = ERROR_KEYS.day;
     if (!v.consent && state.mode !== "edit") e.consent = ERROR_KEYS.consent;
     return e;
   }
@@ -674,9 +739,9 @@
     if (!first) return;
     var target;
     if (first === "programs") {
-      // 아직 하나도 고르지 않은 날의 첫 칸
-      var empty = $all(".pgroup").filter(function (g) { return !$all("input:checked", g).length; })[0];
-      target = $("input", empty || $("#f-programs") || document.createElement("div"));
+      target = $('#f-programs input:checked') || $("#f-programs input");
+    } else if (first === "day") {
+      target = $all("#f-day .day").filter(function (b) { return !b.disabled; })[0];
     } else if (GROUP_FIELDS[first]) {
       var radios = $all('input[name="' + first + '"]').filter(function (r) { return !r.disabled; });
       target = radios.filter(function (r) { return r.checked; })[0] || radios[0];
@@ -701,7 +766,14 @@
     }
   }
 
-  // 참석일을 바꾸면 프로그램 칸만 다시 그린다 — 다른 날 프로그램은 빼고, 고른 칸은 그대로
+  // 날짜 토글 — 누르면 선택, 다시 누르면 해제. 해제한 날의 프로그램 선택은 지운다(onDayChange)
+  function onDayToggle(ev) {
+    var b = ev.currentTarget;
+    if (b.disabled) return;
+    b.setAttribute("aria-pressed", String(b.getAttribute("aria-pressed") !== "true"));
+    onDayChange();
+  }
+  // 참석일을 바꾸면 프로그램 칸만 다시 그린다 — 해제한 날의 프로그램은 빼고, 남은 날의 고른 칸은 그대로
   function onDayChange() {
     var slot = $("#programs-slot");
     var d = readForm();
@@ -712,7 +784,7 @@
       bindPrograms();
     }
     revalidate("day");
-    revalidate("programs", true);
+    revalidate("programs");
   }
   function bindPrograms() {
     $all('input[name="programs"]').forEach(function (c) {
@@ -742,11 +814,19 @@
     ["name", "org", "phone", "email"].forEach(function (k) {
       $("#f-" + k).addEventListener("input", function () { revalidate(k); });
     });
-    $all('input[name="affType"]').forEach(function (r) {
-      r.addEventListener("change", function () { revalidate("affType"); });
+    $all('input[name="affiliation"]').forEach(function (r) {
+      r.addEventListener("change", function () {
+        // 세부 소속 예시 문구를 고른 소속에 맞춘다
+        var ph = orgPlaceholder(r.value), org = $("#f-org");
+        if (ph) org.setAttribute("placeholder", ph); else org.removeAttribute("placeholder");
+        revalidate("affiliation");
+      });
     });
-    $all('input[name="day"]').forEach(function (r) {
-      r.addEventListener("change", onDayChange);
+    $all('input[name="participantType"]').forEach(function (r) {
+      r.addEventListener("change", function () { revalidate("participantType"); });
+    });
+    $all("#f-day .day").forEach(function (b) {
+      b.addEventListener("click", onDayToggle);
     });
     bindPrograms();
     $("#f-consent").addEventListener("change", function () { revalidate("consent"); });
@@ -793,10 +873,11 @@
     state.view = "form";
     state.mode = "edit";
     state.reg = reg;
-    // 피드백 2 이전 신청 건은 affType·email·programs 가 비어 있다 — 새 규칙대로 채워야 저장된다
+    // 피드백 3 이전 신청 건은 소속·참여자 유형이 비어 있을 수 있다 — 새 규칙대로 골라야 저장된다
     state.draft = {
-      name: reg.name, affType: reg.affType || "", org: reg.org, phone: digits(reg.phone),
-      email: reg.email || "", day: reg.day, programs: (reg.programs || []).slice(), consent: true
+      name: reg.name, affiliation: reg.affiliation || "", participantType: reg.participantType || "",
+      org: reg.org, phone: digits(reg.phone), email: reg.email || "",
+      day: DAY_VALUES.indexOf(reg.day) >= 0 ? reg.day : "", programs: (reg.programs || []).slice(), consent: true
     };
     state.submitted = false;
     state.errors = {};
@@ -842,8 +923,8 @@
       state.errors = {};
       Object.keys(fields).forEach(function (k) { if (ERROR_KEYS[k]) state.errors[k] = ERROR_KEYS[k]; });
       state.notice = null;
-      if (fields.affType || fields.programs) {
-        // 소속 구분·프로그램 목록이 서버 설정과 달랐을 수 있다 — 설정을 다시 받아 선택지를 새로 그린다(입력값은 유지)
+      if (fields.affiliation || fields.participantType || fields.programs) {
+        // 소속·참여자 유형·프로그램 목록이 서버 설정과 달랐을 수 있다 — 설정을 다시 받아 선택지를 새로 그린다(입력값은 유지)
         readForm();
         refreshConfig().then(function () {
           state.draft.programs = keepPrograms(state.draft.day, state.draft.programs);
@@ -859,9 +940,16 @@
       renderNotice();
       var r = $("#resend") || $("#f-phone"); if (r) r.focus();
     } else if (code === "DAY_FULL") {
+      // 정원이 찬 날만 빼고(그날 프로그램도) 다시 그린다 — 남은 날 선택은 그대로
       state.errors = { day: "errors.dayFull" };
-      state.draft.day = "";
-      refreshConfig().then(function () { renderCard(); showErrors(state.errors, true); });
+      readForm();
+      refreshConfig().then(function () {
+        var keep = dayKeys(state.draft.day).filter(function (k) { var c = dayCfg(k); return !(c.remaining != null && c.remaining <= 0); });
+        state.draft.day = dayValue(keep);
+        state.draft.programs = keepPrograms(state.draft.day, state.draft.programs);
+        renderCard();
+        showErrors(state.errors, true);
+      });
     } else if (code === "CLOSED") {
       state.view = "closed";
       renderCard({ focus: true });
@@ -886,8 +974,8 @@
     if (Object.keys(state.errors).length) return;
 
     var payload = {
-      name: v.name.trim(), affType: v.affType, org: v.org.trim(), phone: phoneDigits(v.phone),
-      email: v.email.trim().toLowerCase(), day: v.day, programs: keepPrograms(v.day, v.programs)
+      name: v.name.trim(), affiliation: v.affiliation, participantType: v.participantType, org: v.org.trim(),
+      phone: phoneDigits(v.phone), email: v.email.trim().toLowerCase(), day: v.day, programs: keepPrograms(v.day, v.programs)
     };
     var edit = state.mode === "edit";
     setBusy(true, edit ? t("edit.saving") : t("form.submitting"));
@@ -964,14 +1052,40 @@
   }
 
   /* ── 언어 전환 ── */
-  function switchLang() {
+  // 분할 버튼(한국어 | English) — 이미 고른 언어를 누르면 아무 일도 없다
+  function switchLang(lang) {
+    if (lang !== "ko" && lang !== "en") return;
+    if (lang === state.lang) return;
     if (state.view === "form") readForm();
     var consentOpen = !!($("#consent-panel") && !$("#consent-panel").hidden);
-    state.lang = state.lang === "ko" ? "en" : "ko";
+    state.lang = lang;
     try { localStorage.setItem("rfw-lang", state.lang); } catch (e) { /* noop */ }
     applyStatic();
     renderCard();
     if (consentOpen) $("#consent-more") && $("#consent-more").click();
+  }
+
+  /* ── 휴대폰 정리 (피드백 3, ≤720px) ── */
+  // 프로그램 안내 표: 휴대폰에서는 접어 둔다(<details>, 신청 폼 카드에 같은 내용). PC 는 늘 펼침 — 요약 줄은 CSS 로 숨김
+  var MOBILE_MQ = window.matchMedia ? window.matchMedia("(max-width: 720px)") : null;
+  function syncProgramFold() {
+    var fold = $("#program-fold");
+    if (!fold) return;
+    fold.open = !(MOBILE_MQ && MOBILE_MQ.matches);
+    fold.setAttribute("data-ready", "");
+  }
+  // 소개 문단 '더 보기': 휴대폰에서 3줄로 줄였을 때 넘치는 경우에만 보인다
+  function syncIntroMore() {
+    var wrap = $(".hero__introwrap"), body = $("#intro-body"), btn = $("#intro-more");
+    if (!wrap || !body || !btn) return;
+    if (wrap.classList.contains("is-open")) { btn.hidden = false; return; }
+    btn.hidden = !(MOBILE_MQ && MOBILE_MQ.matches) || body.scrollHeight <= body.clientHeight + 1;
+  }
+  function toggleIntro() {
+    var wrap = $(".hero__introwrap"), btn = $("#intro-more");
+    var open = !wrap.classList.contains("is-open");
+    wrap.classList.toggle("is-open", open);
+    btn.setAttribute("aria-expanded", String(open));
   }
 
   /* ── 모바일 하단 CTA ── */
@@ -1019,17 +1133,19 @@
     }).catch(function () { /* 기본 설정 유지 */ });
   }
 
-  // 신청 카드 모양을 바꾸는 설정만 비교(접수 열림·마감, 날짜별 남은 자리, 소속 구분, 세부 프로그램 선택지)
+  // 신청 카드 모양을 바꾸는 설정만 비교(접수 열림·마감, 날짜별 남은 자리, 소속·참여자 유형, 혜택 문구, 세부 프로그램 선택지)
   function cardKey(c) {
     c = c || {};
     var prog = c.program || {};
     var items = function (k) {
-      return ((prog[k] && prog[k].items) || []).map(function (it, i) { return [it.id || i, it.ko, it.en, it.time]; });
+      return ((prog[k] && prog[k].items) || []).map(function (it, i) { return [it.id || i, it.ko, it.en, it.time, it.place, it.placeEn]; });
     };
     return JSON.stringify([
       isClosed(c),
       (c.days || []).map(function (d) { return [d.value, d.capacity, d.remaining]; }),
       (c.affiliations || []).map(function (a) { return [a.id, a.ko, a.en]; }),
+      (c.participantTypes || []).map(function (a) { return [a.id, a.ko, a.en]; }),
+      (c.benefits || []).map(function (b) { return [b && b.ko, b && b.en]; }),
       items("day1"), items("day2"),
       [prog.day1 && prog.day1.ko, prog.day1 && prog.day1.en, prog.day2 && prog.day2.ko, prog.day2 && prog.day2.en]   // 프로그램 묶음 머리(날짜·제목)
     ]);
@@ -1058,7 +1174,19 @@
     renderCard();
     watchForm();
 
-    $("#lang-toggle").addEventListener("click", switchLang);
+    $all("#lang-toggle .lang__btn").forEach(function (b) {
+      b.addEventListener("click", function () { switchLang(b.getAttribute("data-lang")); });
+    });
+    syncProgramFold();
+    syncIntroMore();
+    $("#intro-more").addEventListener("click", toggleIntro);
+    if (MOBILE_MQ) {
+      var onMq = function () { syncProgramFold(); syncIntroMore(); };
+      if (MOBILE_MQ.addEventListener) MOBILE_MQ.addEventListener("change", onMq); else if (MOBILE_MQ.addListener) MOBILE_MQ.addListener(onMq);
+    }
+    // 글꼴이 늦게 와서 줄 수가 바뀌어도 '더 보기' 표시를 맞춘다
+    window.addEventListener("resize", syncIntroMore);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(syncIntroMore);
     $("#cta").addEventListener("click", goToForm);
     $("#footer-apply").addEventListener("click", goToForm);
     $(".skip").addEventListener("click", goToForm);

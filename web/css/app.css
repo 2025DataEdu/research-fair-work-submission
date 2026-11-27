@@ -56,13 +56,35 @@ button { cursor: pointer; }
   .topbar__brand { flex-direction: row; align-items: center; gap: 16px; }
   .topbar__dates { padding-left: 16px; border-left: 1px solid var(--line-neutral); line-height: 1.1; }
 }
+/* 언어 전환 — 분할 버튼 '한국어 | English' (피드백 3). 현재 언어 = 굵게 + 칩 선택과 같은 강조, 다른 쪽 = 흐린 글씨 */
 .lang {
-  min-width: 56px; min-height: 44px; padding: 0 16px;
+  flex: none; display: inline-flex; align-items: stretch; padding: 2px;
   border: 1px solid var(--line-neutral); border-radius: 999px;
-  background: transparent; font-size: 14px; font-weight: 700; letter-spacing: 0.02em;
-  transition: border-color .15s ease, color .15s ease;
 }
-.lang:hover { border-color: var(--cyan); }
+.lang__btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 44px; padding: 0 14px;
+  background: transparent; border: 0; border-radius: 999px;
+  font-size: 15px; font-weight: 500; line-height: 1; white-space: nowrap; color: var(--text-muted);
+  transition: color .15s ease, background-color .15s ease;
+}
+.lang__btn + .lang__btn { position: relative; }
+/* 가운데 구분선 '|' — 강조된 쪽 옆에서는 숨긴다 */
+.lang__btn + .lang__btn::before {
+  content: ""; position: absolute; left: -0.5px; top: 30%; bottom: 30%; width: 1px; background: var(--line-neutral);
+}
+.lang__btn[aria-pressed="true"]::before, .lang__btn[aria-pressed="true"] + .lang__btn::before { display: none; }
+.lang__btn:hover { color: var(--text); }
+.lang__btn[aria-pressed="true"] {
+  color: var(--text); font-weight: 800; cursor: default;
+  background: rgba(0, 180, 240, 0.06); box-shadow: inset 0 0 0 1.5px var(--cyan);
+}
+/* 아주 좁은 화면: 날짜 줄을 숨겨 행사명과 언어 전환이 한 줄에 들어가게 */
+@media (max-width: 359px) {
+  .topbar__inner { gap: 8px; }
+  .topbar__dates { display: none; }
+  .lang__btn { padding: 0 11px; }
+}
 
 /* ── 2단 레이아웃 ── */
 .layout { display: grid; gap: 48px; padding-block: 24px 64px; }
@@ -135,7 +157,7 @@ button { cursor: pointer; }
 .hero__body { display: grid; gap: 24px; margin-top: 40px; }
 @container intro (min-width: 640px) {
   .hero__body { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); column-gap: 40px; align-items: end; }
-  .hero__intro { text-align: right; }
+  .hero__intro { text-align: left; }   /* 여섯 줄 문단이라 왼쪽 정렬(포스터의 오른쪽 정렬은 두 줄 문단 기준) */
 }
 
 .tagline {
@@ -165,6 +187,20 @@ button { cursor: pointer; }
 .slogan { margin-top: 16px; font-size: 14px; font-weight: 600; color: var(--text-muted); letter-spacing: 0.01em; }
 
 .hero__intro { font-size: 15px; line-height: 1.75; color: var(--text-sub); }
+/* '더 보기' — 휴대폰(≤720px)에서만 (아래 '휴대폰 정리') */
+.more {
+  display: none; align-items: center; gap: 2px;
+  min-height: 44px; margin-top: 2px; padding: 0 4px 0 0;
+  background: none; border: 0; border-radius: 4px;
+  font-size: 14px; font-weight: 600; color: var(--text-sub);
+  text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--underline);
+}
+.more:hover { color: var(--text); }
+.more__text { display: inline-grid; }
+.more__text > span { grid-area: 1 / 1; }
+.more[aria-expanded="false"] .more__less, .more[aria-expanded="true"] .more__more { visibility: hidden; }
+.more .i { width: 18px; height: 18px; transition: transform .15s ease; }
+.more[aria-expanded="true"] .i { transform: rotate(180deg); }
 
 .facts {
   display: flex; flex-wrap: wrap; gap: 4px 32px;
@@ -174,6 +210,9 @@ button { cursor: pointer; }
 
 /* ── 프로그램 표 ── */
 .program { margin-top: 64px; }
+/* 휴대폰에서만 접는 <details> — PC 는 요약 줄 없이 늘 펼침 (app.js syncProgramFold) */
+.program__summary { display: none; }
+.program__summary::-webkit-details-marker { display: none; }
 .program__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 24px; margin-bottom: 20px; }
 .section-title { font-size: 24px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.3; }
 .program__note { font-size: 14px; color: var(--text-muted); }
@@ -238,7 +277,7 @@ button { cursor: pointer; }
 .card__title { font-size: 22px; font-weight: 800; line-height: 1.38; letter-spacing: -0.025em; text-wrap: balance; }
 @media (min-width: 1200px) { .card__title { font-size: 24px; } }
 .card__lead { margin-top: 8px; font-size: 15px; color: var(--text-sub); line-height: 1.6; }
-/* 안내 한 줄 (정보 아이콘) — 폼 머리 '이메일로 자료를 보내 드려요', 완료 화면 이메일 안내 */
+/* 안내 한 줄 (정보 아이콘) — 폼 머리 '사전등록 혜택', 완료 화면 이메일 안내 */
 .info-line {
   display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px;
   background: rgba(0, 180, 240, 0.08); border-radius: var(--radius-sm);
@@ -246,6 +285,15 @@ button { cursor: pointer; }
 }
 .info-line .i { flex: none; color: var(--cyan); margin-top: 2px; }
 .card__mail { margin-top: 16px; }
+/* 사전등록 혜택 상자 — 안내 한 줄과 같은 면, 소제목 + 목록 */
+.benefits__body { flex: 1; min-width: 0; }
+.benefits__title { font-size: 15px; font-weight: 800; line-height: 1.55; color: var(--text); }
+.benefits__list { display: grid; gap: 4px; margin-top: 4px; }
+.benefits__list li { position: relative; padding-left: 14px; font-weight: 500; color: var(--text-sub); }
+.benefits__list li::before {
+  content: ""; position: absolute; left: 0; top: 0.72em;
+  width: 5px; height: 5px; border-radius: 50%; background: var(--cyan);
+}
 
 .field { margin: 0 0 24px; min-width: 0; }
 fieldset.field { border: 0; padding: 0; }
@@ -259,6 +307,7 @@ fieldset.field { border: 0; padding: 0; }
   font-size: 12px; font-weight: 800; color: var(--cyan); font-variant-numeric: tabular-nums; line-height: 1;
 }
 .field__hint { margin-top: 4px; font-size: 14px; line-height: 1.5; color: var(--text-muted); }
+.field__opt { font-size: 14px; font-weight: 600; color: var(--text-muted); }
 .input {
   display: block; width: 100%; min-height: 52px; margin-top: 8px; padding: 0 16px;
   font-size: max(var(--input-font), 17px); font-weight: 500;
@@ -311,6 +360,28 @@ fieldset.field { border: 0; padding: 0; }
 .day.is-full:hover .day__box { border-color: var(--line-neutral); }
 .day.is-full .day__label { color: var(--text-muted); }
 .day.is-full .day__check { visibility: hidden; }
+/* 6 참석일 — 22일·23일 토글 단추 (aria-pressed). 모양은 참석일 카드 그대로, 둘 다 누를 수 있다 */
+.days--toggle { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+button.day {
+  width: 100%; margin: 0; padding: 0; text-align: left;
+  background: none; border: 0; border-radius: var(--radius-sm); color: inherit;
+}
+button.day:focus-visible { outline: none; }
+button.day:focus-visible .day__box { outline: 2px solid var(--cyan); outline-offset: 2px; }
+.days--toggle .day__box {
+  flex-direction: column; align-items: stretch; gap: 2px;
+  height: 100%; min-height: 64px; padding: 12px 12px 12px 14px;
+}
+.day__top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.days--toggle .day__status { margin-top: 4px; }
+.day__sub { font-size: 14px; font-weight: 600; line-height: 1.35; color: var(--text-sub); }
+.day[aria-pressed="true"] .day__box {
+  border-color: var(--cyan); box-shadow: inset 0 0 0 1px var(--cyan); background: rgba(0, 180, 240, 0.06);
+}
+.day[aria-pressed="true"] .day__label { font-weight: 700; }
+.day[aria-pressed="true"] .day__sub { color: var(--text); }
+.day[aria-pressed="true"] .day__check { background: var(--cyan); border-color: var(--cyan); color: #000; }
+button.day:disabled { cursor: not-allowed; }
 .is-invalid .day__box { border-color: rgba(255, 107, 107, 0.6); }
 .badge {
   display: inline-flex; align-items: center; padding: 1px 8px;
@@ -348,31 +419,38 @@ fieldset.field { border: 0; padding: 0; }
 .pill__input:focus-visible + .pill__box { outline: 2px solid var(--cyan); outline-offset: 2px; }
 .is-invalid .pill__box { border-color: rgba(255, 107, 107, 0.6); }
 
-/* 참석할 프로그램 (체크박스) — 참석일을 고르면 그 아래에 날짜별로 나타난다 */
-.progs {
-  margin-top: 16px; padding: 16px 16px 8px;
-  background: var(--surface-sunk); border: 1px solid var(--line); border-radius: var(--radius-sm);
-}
-.progs.is-invalid { border-color: rgba(255, 107, 107, 0.6); }
-.progs > .field__error { margin-bottom: 8px; }
+/* 참석할 프로그램 카드 (체크박스) — 날짜를 고르면 그 아래에 날마다 소제목 + 카드로 나타난다.
+   카드 = 입력칸 테두리·바탕, 고르면 참석일 카드와 같은 강조. PC 두 열, 휴대폰 한 열 */
+.progs { margin-top: 16px; }
+.progs > .field__hint { margin-top: 0; }
+.progs > .field__error { margin-top: 12px; }
 .pgroup { min-width: 0; margin: 12px 0 0; padding: 0; border: 0; }
 /* fieldset 테두리는 legend 를 가로지르므로 묶음 사이는 간격으로만 나눈다 */
 .pgroup + .pgroup { margin-top: 20px; }
 .pgroup__head {
-  display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; padding: 0;
-  font-size: 14px; font-weight: 700; line-height: 1.4;
+  padding: 0; font-size: 14px; font-weight: 700; line-height: 1.4; color: var(--cyan);
+  font-variant-numeric: tabular-nums;
 }
-.pgroup__date { color: var(--cyan); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.pgroup__title { color: var(--text); }
-.pcheck {
+.pcards { display: grid; gap: 8px; margin-top: 8px; }
+@media (min-width: 721px) {
+  .pcards { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}
+.pcard {
   position: relative; display: flex; align-items: flex-start; gap: 12px;
-  min-height: 48px; padding: 12px 0; cursor: pointer;
+  min-height: 56px; padding: 12px 14px; cursor: pointer;
+  background: var(--surface-input); border: 1px solid var(--line); border-radius: var(--radius-sm);
+  transition: border-color .15s ease, background-color .15s ease;
 }
-.pcheck + .pcheck { border-top: 1px solid var(--line); }
-.pcheck:hover .check__box { border-color: var(--cyan); }
-.pcheck__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.pcheck__name { font-size: 16px; font-weight: 600; line-height: 1.45; }
-.pcheck__time { font-size: 13px; font-weight: 600; line-height: 1.3; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.pcard:hover { border-color: var(--line-hover); }
+.pcard:hover .check__box { border-color: var(--cyan); }
+.pcard:has(.check__input:checked) {
+  border-color: var(--cyan); box-shadow: inset 0 0 0 1px var(--cyan); background: rgba(0, 180, 240, 0.06);
+}
+.pcard .check__box { margin-top: 1px; }
+.pcard__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.pcard__time { font-size: 13px; font-weight: 600; line-height: 1.3; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.pcard__name { font-size: 15px; font-weight: 600; line-height: 1.4; }
+.pcard__place { font-size: 13px; font-weight: 500; line-height: 1.3; color: var(--text-muted); }
 @keyframes rfw-reveal { from { opacity: 0; transform: translateY(-6px); } }
 .progs.is-new, .pgroup.is-new { animation: rfw-reveal .22s ease-out; }
 
@@ -515,6 +593,7 @@ fieldset.field { border: 0; padding: 0; }
 .summary dt { font-size: 14px; font-weight: 600; color: var(--text-muted); line-height: 1.6; }
 .summary dd { font-size: 16px; font-weight: 600; line-height: 1.5; }
 .summary__sep { color: var(--text-muted); }
+.summary__none { color: var(--text-sub); font-weight: 500; }
 .summary__email { overflow-wrap: anywhere; }
 .summary__list { display: grid; gap: 4px; }
 .summary__list li { position: relative; padding-left: 14px; }
@@ -585,6 +664,37 @@ fieldset.field { border: 0; padding: 0; }
 .cta svg { color: var(--cyan); }
 @media (max-width: 900px) { body { padding-bottom: 80px; } }
 @media (min-width: 901px) { .cta-bar { display: none !important; } }
+
+/* ── 휴대폰 정리 (피드백 3) — ≤720px 에서만. 첫 화면에 행사명·일시·장소, 폼까지 스크롤을 줄인다 ── */
+@media (max-width: 720px) {
+  .layout { gap: 32px; }
+  /* RFW 그래픽 축소 (가로 280px 이하, 높이 약 64px) */
+  .rfw { margin-bottom: 12px; }
+  .rfw svg { width: min(100%, 280px); max-height: none; }
+  /* 표어 블록(태그라인 + Bridge to …) 숨김 */
+  .hero__tag { display: none; }
+  .hero__body { margin-top: 20px; gap: 0; }
+  /* 소개 문단 3줄 + '더 보기' */
+  .more { display: inline-flex; }
+  .hero__introwrap:not(.is-open) .hero__intro {
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden;
+  }
+  .facts { margin-top: 12px; }
+  /* 프로그램 안내 표 — 접힌 <details> */
+  .program { margin-top: 20px; }
+  .program__summary {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    min-height: 52px; padding: 0 16px; cursor: pointer; list-style: none;
+    border: 1px solid var(--line-neutral); border-radius: var(--radius-sm);
+    font-size: 16px; font-weight: 700;
+  }
+  .program__summary:hover { border-color: var(--line-neutral-hover); }
+  .program__summary .i { flex: none; color: var(--cyan); transition: transform .15s ease; }
+  .program__fold[open] > .program__summary { margin-bottom: 20px; }
+  .program__fold[open] > .program__summary .i { transform: rotate(180deg); }
+  /* app.js 가 접기 전(첫 그리기)에는 표를 숨겨 두어 화면이 튀지 않게 */
+  .program__fold:not([data-ready]) > :not(summary) { display: none; }
+}
 
 /* ── 동작 줄이기 ── */
 @media (prefers-reduced-motion: reduce) {

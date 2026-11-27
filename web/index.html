@@ -35,7 +35,11 @@
         <span class="topbar__name" data-i18n="topbar.brand"></span>
         <span class="topbar__dates" data-i18n="topbar.dates"></span>
       </a>
-      <button type="button" class="lang" id="lang-toggle"></button>
+      <!-- 언어 전환 — 분할 버튼. 현재 언어 쪽이 aria-pressed="true" (app.js) -->
+      <div class="lang" id="lang-toggle" role="group" aria-label="언어 선택 / Language">
+        <button type="button" class="lang__btn" data-lang="ko" lang="ko" aria-pressed="true">한국어</button>
+        <button type="button" class="lang__btn" data-lang="en" lang="en" aria-pressed="false">English</button>
+      </div>
     </div>
   </header>
 
@@ -60,7 +64,14 @@
             <p class="tagline" id="tagline"></p>
             <p class="slogan" lang="en" data-i18n="hero.slogan"></p>
           </div>
-          <p class="hero__intro" data-i18n="intro.body"></p>
+          <div class="hero__introwrap">
+            <p class="hero__intro" id="intro-body" data-i18n="intro.body"></p>
+            <!-- 휴대폰(≤720px)에서만 보임 — 소개 문단을 3줄로 줄였다가 펼친다 -->
+            <button type="button" class="more" id="intro-more" aria-expanded="false" aria-controls="intro-body">
+              <span class="more__text"><span class="more__more" data-i18n="intro.more"></span><span class="more__less" data-i18n="intro.less"></span></span>
+              <svg class="i" aria-hidden="true" focusable="false" width="18" height="18" viewBox="0 0 20 20"><path d="M5.5 8l4.5 4.5L14.5 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+          </div>
         </div>
 
         <ul class="facts">
@@ -69,12 +80,19 @@
         </ul>
       </section>
 
+      <!-- 프로그램 안내 표 — 휴대폰(≤720px)에서는 접어 둔다(신청 폼 카드에 같은 내용). PC 는 늘 펼침, 요약 줄 숨김 (app.js syncProgramFold) -->
       <section class="program" aria-labelledby="program-title">
-        <div class="program__head">
-          <h2 id="program-title" class="section-title" data-i18n="program.title"></h2>
-          <p class="program__note" data-i18n="program.note"></p>
-        </div>
-        <div class="program__grid" id="program"></div>
+        <details class="program__fold" id="program-fold" open>
+          <summary class="program__summary">
+            <span data-i18n="program.show"></span>
+            <svg class="i" aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 20 20"><path d="M5.5 8l4.5 4.5L14.5 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </summary>
+          <div class="program__head">
+            <h2 id="program-title" class="section-title" data-i18n="program.title"></h2>
+            <p class="program__note" data-i18n="program.note"></p>
+          </div>
+          <div class="program__grid" id="program"></div>
+        </details>
       </section>
     </div>
 

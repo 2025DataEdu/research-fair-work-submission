@@ -3,7 +3,8 @@
    전역 함수를 누구나 google.script.run 으로 부를 수 있다. 그래서 이 폴더의 함수는 모두 밑줄(_)로 끝낸다. */
 
 var RFW_PHONE_RE = /^01[016789]\d{7,8}$/;
-var RFW_DAYS = ['day1', 'day2', 'both'];
+var RFW_DAYS = ['day1', 'day2', 'both'];          // 정원이 걸리는 참석일
+var RFW_DAY_VALUES = ['', 'day1', 'day2', 'both']; // 저장할 수 있는 참석일. '' = 미정(선택 안 함)
 var RFW_SRCS = ['sms', 'qr', 'web', 'direct'];
 var RFW_LANGS = ['ko', 'en'];
 var RFW_KST_MS = 9 * 3600000;
@@ -98,22 +99,25 @@ function maskEmail_(e) {
   return e.slice(0, Math.min(2, at)) + '***' + e.slice(at);
 }
 
-/* ---------- 소속 구분 · 세부 프로그램 ---------- */
-function affTypeOk_(v, cfg) {
-  var list = (cfg && cfg.affiliations) || [];
+/* ---------- 소속 · 참여자 유형 · 세부 프로그램 ---------- */
+/** list([{id,…}]) 안에 id 가 v 인 항목이 있는지 */
+function idInList_(v, list) {
+  list = list || [];
   for (var i = 0; i < list.length; i++) if (list[i] && list[i].id === v) return true;
   return false;
 }
-/** 참석일 → 그날(양일이면 두 날) 세부 프로그램 id 목록 [{day, ids}] (설정 순서) */
+/** 참석일 입력 → 저장값. 없으면 '' (미정) */
+function normDay_(v) { return v == null ? '' : v; }
+/** 참석일 → 그날(양일이면 두 날) 세부 프로그램 id 목록 [{day, ids}] (설정 순서). 미정('')이면 [] */
 function programDays_(cfg, day) {
-  var days = day === 'both' ? ['day1', 'day2'] : [day];
+  var days = day === 'both' ? ['day1', 'day2'] : day === 'day1' || day === 'day2' ? [day] : [];
   return days.map(function (d) {
     var items = ((cfg.program || {})[d] || {}).items || [];
     return { day: d, ids: items.map(function (it) { return it.id; }) };
   });
 }
 /** 고른 프로그램 검사. 맞으면 중복 없이 설정 순서(22일 먼저)로 정렬한 배열, 틀리면 null.
-    고른 날에 속한 id 만 허용하고, 그날 항목이 하나라도 있으면 그날 것을 최소 1개 골라야 한다. */
+    세부 프로그램은 선택 항목이라 빈 배열도 된다. 고른 날에 속한 id 만 허용한다(참석일 미정이면 빈 배열만). */
 function cleanPrograms_(list, day, cfg) {
   if (list == null) list = [];
   if (!Array.isArray(list)) return null;
@@ -122,36 +126,42 @@ function cleanPrograms_(list, day, cfg) {
     if (typeof list[i] !== 'string') return null;
     picked[list[i]] = true;
   }
-  var out = [], used = 0;
-  var groups = programDays_(cfg, day);
-  for (var g = 0; g < groups.length; g++) {
-    var n = 0;
-    groups[g].ids.forEach(function (id) { if (picked[id]) { out.push(id); n++; } });
-    if (groups[g].ids.length && !n) return null;
-    used += n;
-  }
-  return used === Object.keys(picked).length ? out : null;   // 다른 날·없는 id 가 섞이면 거부
+  var out = [];
+  programDays_(cfg, day).forEach(function (g) {
+    g.ids.forEach(function (id) { if (picked[id]) out.push(id); });
+  });
+  return out.length === Object.keys(picked).length ? out : null;   // 다른 날·없는 id 가 섞이면 거부
 }
 
 /* ---------- 검증 (web/js/api.js 모의 구현과 같은 규칙) ---------- */
-/** cfg: 소속 구분·세부 프로그램 확인용 설정(readConfig_). 없으면 기본 설정. */
+/** cfg: 소속·참여자 유형·세부 프로그램 확인용 설정(readConfig_). 없으면 기본 설정.
+    참석일('' = 미정)과 세부 프로그램은 선택 항목. */
 function validateReg_(p, needConsent, cfg) {
   cfg = cfg || RFW_DEFAULT_CONFIG;
   var f = {};
   var name = String(p.name == null ? '' : p.name).trim();
   var org = String(p.org == null ? '' : p.org).trim();
+  var day = normDay_(p.day);
   if (!name || name.length > 40) f.name = true;
-  if (!affTypeOk_(p.affType, cfg)) f.affType = true;
+  if (typeof p.affiliation !== 'string' || !idInList_(p.affiliation, cfg.affiliations)) f.affiliation = true;
+  if (typeof p.participantType !== 'string' || !idInList_(p.participantType, cfg.participantTypes)) f.participantType = true;
   if (!org || org.length > 60) f.org = true;
   if (!RFW_PHONE_RE.test(normPhone_(p.phone))) f.phone = true;
   if (!emailOk_(normEmail_(p.email))) f.email = true;
-  if (RFW_DAYS.indexOf(p.day) < 0) f.day = true;
-  else if (!cleanPrograms_(p.programs, p.day, cfg)) f.programs = true;
+  if (RFW_DAY_VALUES.indexOf(day) < 0) f.day = true;
+  else if (!cleanPrograms_(p.programs, day, cfg)) f.programs = true;
   if (needConsent && p.consent !== true) f.consent = true;
   return Object.keys(f).length ? f : null;
 }
 function normSrc_(s) { s = String(s || '').toLowerCase(); return RFW_SRCS.indexOf(s) >= 0 ? s : 'direct'; }
 function normLang_(s) { s = String(s || '').toLowerCase(); return RFW_LANGS.indexOf(s) >= 0 ? s : 'ko'; }
+
+/* ---------- HTML ---------- */
+/** 메일 본문처럼 HTML 에 넣는 사용자 값 이스케이프 */
+function htmlEsc_(s) {
+  return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
 
 /* ---------- 오류 ---------- */
 /** 처리 중 의도한 실패를 던질 때 쓴다. 바깥에서 {ok:false, code, message, ...extra} 로 바꾼다. */

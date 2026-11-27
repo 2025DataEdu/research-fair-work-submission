@@ -18,14 +18,26 @@ var RFW_DEFAULT_CONFIG = {
     { value: 'day2', capacity: null, remaining: null },
     { value: 'both', capacity: null, remaining: null }
   ],
-  // 소속 구분. 순서 = 화면 순서. id 는 신청 데이터·집계에 쓰이므로 바꾸지 않는다.
+  // 소속. 순서 = 화면 순서. id 는 신청 데이터·집계에 쓰이므로 바꾸지 않는다.
   affiliations: [
-    { id: 'group', ko: '교육연구단', en: 'BK21 Research Group' },
-    { id: 'grad', ko: '대학원', en: 'Graduate School' },
-    { id: 'prof', ko: '교수', en: 'Faculty' },
-    { id: 'student', ko: '학생', en: 'Student' },
-    { id: 'external', ko: '외부참여자', en: 'External Participant' }
+    { id: 'jbnu', ko: '전북대학교', en: 'Jeonbuk National University' },
+    { id: 'external', ko: '외부기관', en: 'External Organization' }
   ],
+  // 참여자 유형. 소속과 같은 규칙(id 고정, 순서 = 화면 순서)
+  participantTypes: [
+    { id: 'faculty', ko: '교수·교원', en: 'Faculty' },
+    { id: 'researcher', ko: '연구원', en: 'Researcher' },
+    { id: 'grad', ko: '대학원생(석사·박사)', en: 'Graduate Student (Master\'s/PhD)' },
+    { id: 'postdoc', ko: '박사후연구원', en: 'Postdoctoral Researcher' },
+    { id: 'undergrad', ko: '학부생', en: 'Undergraduate Student' },
+    { id: 'other', ko: '기타', en: 'Other' }
+  ],
+  // 사전등록 혜택 (폼 머리 강조 상자). 0~5개. 관리자 '설정'에서 수정
+  benefits: [
+    { ko: '신청하시면 행사 전에 행사 관련 자료를 이메일로 보내 드려요.', en: 'We\'ll email you the event materials before the event.' },
+    { ko: '사전 등록 후 현장 참석자 대상 기념품 제공', en: 'Souvenirs for pre-registered attendees on site' }
+  ],
+  confirmMail: true,     // 신청 확인 메일 자동 발송 (완료 화면 문구도 이 값을 따른다)
   // 세부 프로그램 items[].id 는 참석 프로그램 선택·집계 기준. 한 번 정하면 이름을 바꿔도 유지한다.
   program: {
     day1: {
@@ -51,7 +63,16 @@ var RFW_DEFAULT_CONFIG = {
   privacyUrl: '#privacy'
 };
 
-// '설정' 탭 항목 (순서대로 기록). dailyNotes 는 참가자 설정에 나가지 않는 관리자 현황용 메모.
+// 참가자 설정(공개 /config)에 나가지 않는 관리자 전용 항목의 기본값
+var RFW_ADMIN_DEFAULTS = {
+  reminderAt: '',       // 리마인드 메일 발송 시각 ('+09:00' ISO). '' = 예약 없음
+  materialsUrl: ''      // 리마인드 메일에 넣을 행사 자료 링크 (https://…). '' = 넣지 않음
+};
+// 피드백 2 의 소속 구분 기본값 id (setup 이 이 값 그대로면 새 기본값으로 바꾼다)
+var RFW_OLD_AFF_IDS = ['group', 'grad', 'prof', 'student', 'external'];
+
+// '설정' 탭 항목 (순서대로 기록). dailyNotes·reminderAt·materialsUrl·_mailStatus 는 참가자 설정에 나가지 않는다.
+// _mailStatus 는 api 프로젝트 mailJobs 가 그 행만 고쳐 쓴다(writeConfig_ 는 건드리지 않음).
 var RFW_CONF_KEYS = [
   ['open', '접수 받기 (true / false)'],
   ['closeAt', '사전 접수 마감 일시 (예: 2026-12-19T18:00:00+09:00)'],
@@ -59,13 +80,26 @@ var RFW_CONF_KEYS = [
   ['capacity_day1', '22일 정원 (비우면 정원 없음). 22일 = 22일만 + 양일'],
   ['capacity_day2', '23일 정원 (비우면 정원 없음). 23일 = 23일만 + 양일'],
   ['tagline', '태그라인 (JSON)'],
-  ['affiliations', '소속 구분 목록 (JSON). id 는 바꾸지 마세요'],
+  ['affiliations', '소속 목록 (JSON). id 는 바꾸지 마세요'],
+  ['participantTypes', '참여자 유형 목록 (JSON). id 는 바꾸지 마세요'],
+  ['benefits', '사전등록 혜택 문구 (JSON)'],
   ['program_day1', '22일 프로그램 제목·날짜 (JSON). 세부 항목은 프로그램 탭'],
   ['program_day2', '23일 프로그램 제목·날짜 (JSON). 세부 항목은 프로그램 탭'],
   ['contact', '문의처 (JSON)'],
   ['privacyUrl', '개인정보 처리방침 주소'],
-  ['dailyNotes', '관리자 일별 현황 메모 (JSON, 예: {"2026-12-01":"접수 오픈 · 1차 홍보 문자"})']
+  ['confirmMail', '신청 확인 메일 자동 발송 (true/false)'],
+  ['reminderAt', '리마인드 메일 발송 시각 (예 2026-12-21T10:00:00+09:00, 비우면 예약 없음)'],
+  ['materialsUrl', '리마인드 메일에 넣을 행사 자료 링크 (https://…)'],
+  ['dailyNotes', '관리자 일별 현황 메모 (JSON, 예: {"2026-12-01":"접수 오픈 · 1차 홍보 문자"})'],
+  ['_mailStatus', '메일 발송 현황 (JSON). 서버가 매시간 기록하니 고치지 마세요']
 ];
+/** '설정' 탭 값 칸에 쓸 문자열 (문자열은 수식 방지, 그 밖은 JSON) */
+function confEnc_(v) { return v == null ? '' : typeof v === 'string' ? safeCell_(v) : JSON.stringify(v); }
+/** 항목 이름 → 설명 */
+function confDesc_(key) {
+  for (var i = 0; i < RFW_CONF_KEYS.length; i++) if (RFW_CONF_KEYS[i][0] === key) return RFW_CONF_KEYS[i][1];
+  return '';
+}
 var RFW_PROG_FIELDS = ['time', 'ko', 'en', 'place', 'placeEn', 'highlight', 'speaker', 'id']; // 프로그램 탭 2열부터 (ID 는 9열)
 var RFW_PROG_WIDTH = RFW_PROG_FIELDS.length + 1;
 var RFW_PROG_ID_RE = /^[A-Za-z0-9_-]{1,30}$/;   // 신청 시트에 쉼표로 이어 적으므로 쉼표·공백 없이
@@ -94,11 +128,28 @@ function fillProgramIds_(cfg) {
   });
   return cfg;
 }
-/** 설정 칸의 소속 구분 목록 → [{id, ko, en}]. 형식이 틀리거나 비면 기본값. */
-function readAffiliations_(v) {
+/** 설정 칸의 소속·참여자 유형 목록 → [{id, ko, en}]. 형식이 틀리거나 비면 기본값(dflt). */
+function readIdList_(v, dflt) {
   var list = Array.isArray(v) ? v.filter(function (a) { return a && typeof a === 'object' && a.id; }) : [];
-  if (!list.length) return clone_(RFW_DEFAULT_CONFIG.affiliations);
+  if (!list.length) return clone_(dflt);
   return list.map(function (a) { return { id: String(a.id), ko: String(a.ko == null ? '' : a.ko), en: String(a.en == null ? '' : a.en) }; });
+}
+/** 설정 칸의 혜택 문구 → [{ko, en}]. 항목이 없으면 기본값, 빈 배열은 그대로(혜택 상자 숨김). */
+function readBenefits_(v) {
+  if (!Array.isArray(v)) return clone_(RFW_DEFAULT_CONFIG.benefits);
+  return v.filter(function (b) { return b && typeof b === 'object' && String(b.ko == null ? '' : b.ko).trim(); }).map(function (b) {
+    return { ko: String(b.ko), en: String(b.en == null ? '' : b.en) };
+  });
+}
+/** _mailStatus 칸 → {quota, checkedAt, lastRunAt, lastError} 또는 null */
+function readMailStatus_(v) {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+  return {
+    quota: typeof v.quota === 'number' ? v.quota : null,
+    checkedAt: v.checkedAt ? String(v.checkedAt) : null,
+    lastRunAt: v.lastRunAt ? String(v.lastRunAt) : null,
+    lastError: v.lastError ? String(v.lastError) : null
+  };
 }
 
 function confCell_(v) {
@@ -113,7 +164,8 @@ function capOfCell_(v) {
   return isFinite(n) && n >= 0 ? n : null;
 }
 
-/** 시트 → 설정 객체 (RFW_CONFIG 구조, remaining 은 null). dailyNotes 는 별도 필드 _dailyNotes. */
+/** 시트 → 설정 객체 (RFW_CONFIG 구조, remaining 은 null).
+    관리자 전용: reminderAt·materialsUrl(관리자 설정 화면용), _dailyNotes·_mailStatus(내부용, withRemaining_ 이 뺀다). */
 function readConfig_(ss) {
   var d = RFW_DEFAULT_CONFIG, kv = {};
   dataRows_(sheet_(ss, RFW_SHEET.CONF), 2).forEach(function (row) {
@@ -146,29 +198,56 @@ function readConfig_(ss) {
       { value: 'day2', capacity: capOfCell_(kv.capacity_day2), remaining: null },
       { value: 'both', capacity: null, remaining: null }
     ],
-    affiliations: readAffiliations_(kv.affiliations),
+    affiliations: readIdList_(kv.affiliations, d.affiliations),
+    participantTypes: readIdList_(kv.participantTypes, d.participantTypes),
+    benefits: readBenefits_(kv.benefits),
+    confirmMail: toBool_(kv.confirmMail, d.confirmMail),
     program: { day1: header('day1'), day2: header('day2') },
     contact: kv.contact && typeof kv.contact === 'object' ? kv.contact : clone_(d.contact),
     privacyUrl: kv.privacyUrl == null ? d.privacyUrl : String(kv.privacyUrl),
-    _dailyNotes: kv.dailyNotes && typeof kv.dailyNotes === 'object' ? kv.dailyNotes : {}
+    reminderAt: kv.reminderAt == null ? RFW_ADMIN_DEFAULTS.reminderAt : String(kv.reminderAt),
+    materialsUrl: kv.materialsUrl == null ? RFW_ADMIN_DEFAULTS.materialsUrl : String(kv.materialsUrl),
+    _dailyNotes: kv.dailyNotes && typeof kv.dailyNotes === 'object' ? kv.dailyNotes : {},
+    _mailStatus: readMailStatus_(kv._mailStatus)
   };
 }
+/** 참가자에게 주는 설정: 관리자 전용 항목을 뺀다(withRemaining_ 결과에 쓴다). */
+function publicConfig_(cfg) {
+  var out = clone_(cfg);
+  delete out.reminderAt; delete out.materialsUrl; delete out._dailyNotes; delete out._mailStatus;
+  return out;
+}
 
-/** 설정 객체 → 시트. 설명 칸과 모르는 항목, dailyNotes 는 그대로 둔다(seed 때만 새로 씀).
+/** '설정' 탭에서 항목 하나의 값 칸만 고쳐 쓴다(없으면 행 추가). 다른 행은 건드리지 않는다. */
+function writeConfigKey_(ss, key, value) {
+  var sh = sheet_(ss, RFW_SHEET.CONF);
+  var rows = dataRows_(sh, 1);
+  for (var i = 0; i < rows.length; i++) {
+    if (cellStr_(rows[i][0]).trim() === key) { sh.getRange(i + 2, 2, 1, 1).setValues([[confEnc_(value)]]); return; }
+  }
+  sh.getRange(sh.getLastRow() + 1, 1, 1, 3).setValues([[key, confEnc_(value), confDesc_(key)]]);
+}
+
+/** 설정 객체 → 시트. 설명 칸과 모르는 항목, dailyNotes·_mailStatus 는 그대로 둔다(dailyNotes 는 seed 때만 새로 씀).
     세부 프로그램 id 가 빈 항목에는 새 id 를 채운다(cfg 도 같이 바뀐다). */
 function writeConfig_(ss, cfg, seed) {
   fillProgramIds_(cfg);
+  var d = RFW_DEFAULT_CONFIG;
   function capIn(v) { for (var i = 0; i < cfg.days.length; i++) if (cfg.days[i].value === v) return cfg.days[i].capacity; return null; }
   function hdr(day) { var p = cfg.program[day] || {}; return { ko: p.ko || {}, en: p.en || {} }; }
   var values = {
     open: !!cfg.open, closeAt: cfg.closeAt || '', showSpeakers: !!cfg.showSpeakers,
     capacity_day1: capIn('day1'), capacity_day2: capIn('day2'),
-    tagline: cfg.tagline, affiliations: cfg.affiliations || clone_(RFW_DEFAULT_CONFIG.affiliations),
+    tagline: cfg.tagline, affiliations: cfg.affiliations || clone_(d.affiliations),
+    participantTypes: cfg.participantTypes || clone_(d.participantTypes),
+    benefits: cfg.benefits || clone_(d.benefits),
     program_day1: hdr('day1'), program_day2: hdr('day2'),
-    contact: cfg.contact || { phone: '', email: '' }, privacyUrl: cfg.privacyUrl || ''
+    contact: cfg.contact || { phone: '', email: '' }, privacyUrl: cfg.privacyUrl || '',
+    confirmMail: cfg.confirmMail == null ? d.confirmMail : !!cfg.confirmMail,
+    reminderAt: cfg.reminderAt || '', materialsUrl: cfg.materialsUrl || ''
   };
   if (seed) values.dailyNotes = {};
-  function enc(v) { return v == null ? '' : typeof v === 'string' ? safeCell_(v) : JSON.stringify(v); }
+  var enc = confEnc_;
 
   var sh = sheet_(ss, RFW_SHEET.CONF);
   var rows = dataRows_(sh, 3), index = {};
@@ -199,6 +278,7 @@ function writeConfig_(ss, cfg, seed) {
 function withRemaining_(cfg, regs, clamp) {
   var out = clone_(cfg);
   delete out._dailyNotes;
+  delete out._mailStatus;
   var c = countsOf_(regs), byVal = {};
   out.days.forEach(function (d) { byVal[d.value] = d; });
   function rem(d, n) { if (!d || d.capacity == null) return null; var r = d.capacity - n; return clamp ? Math.max(0, r) : r; }
@@ -217,8 +297,9 @@ function isClosed_(cfg, nowMs) {
   var t = Date.parse(cfg.closeAt);
   return !isNaN(t) && (nowMs == null ? Date.now() : nowMs) > t;
 }
-/** cfg 는 withRemaining_ 을 거친 값 */
+/** cfg 는 withRemaining_ 을 거친 값. 참석일 미정('')은 어느 날 정원에도 걸리지 않는다. */
 function isDayFull_(cfg, day) {
+  if (RFW_DAYS.indexOf(day) < 0) return false;
   var d = cfg.days.filter(function (x) { return x.value === day; })[0];
   return !!(d && d.remaining != null && d.remaining <= 0);
 }

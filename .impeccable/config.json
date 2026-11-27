@@ -38,6 +38,15 @@
         ],
         "createdAt": "2026-11-18T08:05:22.065Z",
         "reason": "spec 7-1 (client spec): settings tagline preview must mirror the participant page's green→cyan keyword gradient"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "web/index.html"
+        ],
+        "createdAt": "2026-11-27T01:06:23.125Z",
+        "reason": "Segmented language toggle: inner buttons carry their own 44px padding; wrapper border inset is intentional"
       }
     ]
   }

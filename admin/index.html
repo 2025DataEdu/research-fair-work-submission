@@ -64,7 +64,7 @@
         <div class="grid-2">
           <section class="panel" aria-labelledby="h-break">
             <h2 class="panel__title" id="h-break">참석일 선택별</h2>
-            <p class="panel__hint">양일 신청자는 22일·23일 예상 인원에 모두 더해져요.</p>
+            <p class="panel__hint">양일 신청자는 22일·23일 예상 인원에 모두 더해지고, 미정은 어느 날에도 더하지 않아요.</p>
             <div id="dayBreak"></div>
           </section>
           <section class="panel" aria-labelledby="h-cap">
@@ -75,14 +75,27 @@
 
         <div class="grid-2">
           <section class="panel" aria-labelledby="h-aff">
-            <h2 class="panel__title" id="h-aff">소속 구분별</h2>
-            <p class="panel__hint">유효 신청(취소 제외) 기준이에요. 이름을 누르면 그 구분의 신청자 목록이 열려요.</p>
+            <h2 class="panel__title" id="h-aff">소속별</h2>
+            <p class="panel__hint">유효 신청(취소 제외) 기준이에요. 이름을 누르면 그 소속의 신청자 목록이 열려요.</p>
             <div id="affBreak"></div>
           </section>
+          <section class="panel" aria-labelledby="h-type">
+            <h2 class="panel__title" id="h-type">참여자 유형별</h2>
+            <p class="panel__hint">유효 신청(취소 제외) 기준이에요. 이름을 누르면 그 유형의 신청자 목록이 열려요.</p>
+            <div id="typeBreak"></div>
+          </section>
+        </div>
+
+        <div class="grid-2">
           <section class="panel" aria-labelledby="h-prog">
             <h2 class="panel__title" id="h-prog">세부 프로그램별</h2>
             <p class="panel__hint">유효 신청 기준이에요. 한 사람이 여러 프로그램을 고를 수 있어 합계가 인원보다 많을 수 있어요. 비율은 그날 예상 인원 대비예요.</p>
             <div id="progBreak"></div>
+          </section>
+          <section class="panel" aria-labelledby="h-mail">
+            <h2 class="panel__title" id="h-mail">메일 발송</h2>
+            <p class="panel__hint">메일은 이 화면이 아니라 접수 서버가 보내요. 신청 확인 메일은 신청 직후 보내고, 못 보낸 메일과 리마인드 메일은 매시간 한 번씩 이어서 보내요. 하루에 보낼 수 있는 양은 서버 구글 계정의 하루 발송 한도만큼이에요. 유효 신청(취소 제외) 기준.</p>
+            <div id="mailBox"></div>
           </section>
         </div>
 
@@ -139,6 +152,7 @@
               <button type="button" role="radio" data-day="d22"><span data-chip-label="d22">22일</span></button>
               <button type="button" role="radio" data-day="d23"><span data-chip-label="d23">23일</span></button>
               <button type="button" role="radio" data-day="both">양일</button>
+              <button type="button" role="radio" data-day="none">미정</button>
             </div>
           </div>
           <div class="field field--both" id="includeBothWrap" hidden>
@@ -151,8 +165,12 @@
           </div>
           <div class="toolbar__group">
             <div class="field field--select">
-              <label for="fAff">소속 구분</label>
+              <label for="fAff">소속</label>
               <select id="fAff"><option value="">전체</option></select>
+            </div>
+            <div class="field field--select">
+              <label for="fType">참여자 유형</label>
+              <select id="fType"><option value="">전체</option></select>
             </div>
             <div class="field field--select field--select-wide">
               <label for="fProg">세부 프로그램</label>
@@ -174,7 +192,8 @@
                 <th scope="col" class="col-no" data-sort="receiptNo"><button type="button">접수번호</button></th>
                 <th scope="col" class="col-created" data-col="created" data-sort="createdAt"><button type="button">신청일시</button></th>
                 <th scope="col" class="col-name" data-sort="name"><button type="button">이름</button></th>
-                <th scope="col" class="col-org" data-sort="org"><button type="button">소속 구분 · 세부 소속</button></th>
+                <th scope="col" class="col-org" data-sort="org"><button type="button">소속 · 세부 소속</button></th>
+                <th scope="col" class="col-ptype" data-col="ptype">참여자 유형</th>
                 <th scope="col" class="col-phone">휴대전화번호</th>
                 <th scope="col" class="col-day" data-sort="day"><button type="button">참석일</button></th>
                 <th scope="col" class="col-status" data-sort="status"><button type="button">상태</button></th>
@@ -215,6 +234,7 @@
                 <button type="button" role="radio" data-xday="d22">22일</button>
                 <button type="button" role="radio" data-xday="d23">23일</button>
                 <button type="button" role="radio" data-xday="both">양일</button>
+                <button type="button" role="radio" data-xday="none">미정</button>
               </div>
             </div>
             <p class="asof tnum" id="exportAsOf"></p>
@@ -245,7 +265,7 @@
               <h2 class="export-card__title" id="xh-badge">명찰 출력용 (.xlsx)</h2>
               <p class="export-card__count tnum" id="cnt-badge">…</p>
             </div>
-            <p id="desc-badge">이름·소속 구분·세부 소속·참석일 네 열, 이름 가나다순. 날짜별 시트(22일 = 22일만 + 양일, 23일 = 23일만 + 양일)로 나눠요. 전화번호·이메일은 들어가지 않아요.</p>
+            <p id="desc-badge">이름 · ‘소속 · 세부 소속’ · 참여자 유형 · 참석일 네 열, 이름 가나다순. 날짜별 시트(22일 = 22일만 + 양일, 23일 = 23일만 + 양일, 참석일 미정은 ‘미정’ 시트)로 나눠요. 전화번호·이메일은 들어가지 않아요.</p>
             <p class="export-card__why" id="why-badge" hidden></p>
             <button type="button" class="btn btn--outline" data-export="badge" aria-describedby="cnt-badge why-badge" disabled>명찰용 엑셀 내려받기</button>
           </article>
@@ -254,7 +274,7 @@
               <h2 class="export-card__title" id="xh-stats">결과보고 통계</h2>
               <p class="export-card__count tnum" id="cnt-stats">…</p>
             </div>
-            <p>위 조건과 상관없이 전체 접수 기준이에요. 참석일별·소속 구분별·세부 프로그램별 인원, 유입 경로, 일별 추이와 ‘신청 합계 = 유효 + 취소’ 맞춤 행이 들어 있어요.</p>
+            <p>위 조건과 상관없이 전체 접수 기준이에요. 참석일별(미정 포함)·소속별·참여자 유형별·세부 프로그램별 인원, 유입 경로, 일별 추이와 ‘신청 합계 = 유효 + 취소’ 맞춤 행이 들어 있어요.</p>
             <p class="export-card__why" id="why-stats" hidden></p>
             <div class="export-card__btns">
               <button type="button" class="btn btn--outline" data-export="statsXlsx" aria-describedby="cnt-stats why-stats" disabled>통계 엑셀</button>
@@ -266,7 +286,7 @@
 
         <div class="callout">
           <strong>개인정보 취급 안내</strong>
-          명단 파일에는 휴대전화번호 전체와 이메일 주소가 들어 있어요. 업무 목적(참가 확인, 안내 문자, 행사 자료 이메일 발송, 명찰·좌석 준비, 결과보고) 외에는 쓰거나 공유하지 말고,
+          명단 파일에는 휴대전화번호 전체와 이메일 주소가 들어 있어요. 업무 목적(참가 확인, 신청 확인·행사 안내 문자와 이메일 발송, 행사 자료 이메일 발송, 명찰·좌석 준비, 결과보고) 외에는 쓰거나 공유하지 말고,
           행사 종료 6개월 후 파기해 주세요.
         </div>
 
@@ -294,7 +314,7 @@
           <div id="settingsBody"><p class="page-sub">불러오는 중…</p></div>
           <div class="savebar" id="savebar">
             <div class="save-confirm" id="saveConfirm" role="group" aria-labelledby="saveConfirmTitle" hidden>
-              <p class="save-confirm__title" id="saveConfirmTitle">저장하면 접수 페이지가 이렇게 바뀌어요</p>
+              <p class="save-confirm__title" id="saveConfirmTitle">저장하면 이렇게 바뀌어요</p>
               <ul class="save-confirm__list" id="saveConfirmList"></ul>
               <div class="form-actions">
                 <button type="button" class="btn btn--ghost" id="btnConfirmBack">돌아가기</button>

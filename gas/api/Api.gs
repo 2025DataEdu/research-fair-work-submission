@@ -2,7 +2,7 @@
    Cloudflare Worker 만 호출한다. 본문: {action, k, ...payload} (docs/api.md).
    k 가 스크립트 속성 GAS_KEY 와 다르면 FORBIDDEN. 응답은 {ok:true,data} / {ok:false,code,message?,fields?}. */
 
-var API_CONFIG_CACHE_KEY = 'cfg:public:v2';   // 설정 모양이 바뀌면 올린다(v2: 소속 구분·프로그램 id)
+var API_CONFIG_CACHE_KEY = 'cfg:public:v3';   // 설정 모양이 바뀌면 올린다(v2: 소속 구분·프로그램 id, v3: 소속·참여자 유형·혜택·확인 메일)
 var API_CONFIG_CACHE_SEC = 30;      // 설정 응답 캐시. 관리자 설정 변경은 최대 30초 뒤 참가자 화면에 반영된다.
 var API_PHONE_LIMIT = 5;            // 같은 번호로 10분에 신청·재발송 5회까지
 var API_PHONE_WINDOW_SEC = 600;
@@ -66,7 +66,7 @@ function apiConfig_(p) {
   var hit = cache.get(API_CONFIG_CACHE_KEY);
   if (hit) return JSON.parse(hit);
   var ss = rfwSpreadsheet_();
-  var cfg = withRemaining_(readConfig_(ss), readRegs_(ss), false);
+  var cfg = publicConfig_(withRemaining_(readConfig_(ss), readRegs_(ss), false));   // 관리자 전용 항목은 뺀다
   cache.put(API_CONFIG_CACHE_KEY, JSON.stringify(cfg), API_CONFIG_CACHE_SEC);
   return cfg;
 }
@@ -135,8 +135,8 @@ function apiSubmit_(p) {
   // 허니팟: 사람에게는 보이지 않는 칸. 값이 있으면 저장하지 않고 성공한 척한다(모의 구현과 같은 응답).
   if (p.hp) {
     var str = function (v) { return v == null ? '' : String(v); };
-    return { receiptNo: 'RF26-0000-0000', name: str(p.name), affType: str(p.affType), org: str(p.org), email: str(p.email),
-      day: str(p.day), programs: Array.isArray(p.programs) ? p.programs.map(str) : [], token: '' };
+    return { receiptNo: 'RF26-0000-0000', name: str(p.name), affiliation: str(p.affiliation), participantType: str(p.participantType),
+      org: str(p.org), email: str(p.email), day: str(p.day), programs: Array.isArray(p.programs) ? p.programs.map(str) : [], token: '' };
   }
 
   var ss = rfwSpreadsheet_();
@@ -147,20 +147,23 @@ function apiSubmit_(p) {
   var phone = normPhone_(p.phone);
   phoneThrottle_(phone);
 
+  var cfg;
   var reg = withLock_(function () {
-    var cfg = readConfig_(ss);                      // 잠금 안에서 다시 읽어 마감·정원을 정확히 판단
+    cfg = readConfig_(ss);                          // 잠금 안에서 다시 읽어 마감·정원을 정확히 판단
     if (isClosed_(cfg)) throw apiFail_('CLOSED');
-    var f2 = validateReg_(p, true, cfg);            // 그 사이 세부 프로그램·소속 구분이 바뀌었을 수 있다
+    var f2 = validateReg_(p, true, cfg);            // 그 사이 세부 프로그램·소속·참여자 유형이 바뀌었을 수 있다
     if (f2) throw apiFail_('VALIDATION', { fields: f2 });
     var regs = readRegs_(ss);
     if (activeRegs_(regs).some(function (r) { return r.phone === phone; })) throw apiFail_('DUPLICATE');
-    if (isDayFull_(withRemaining_(cfg, regs, false), p.day)) throw apiFail_('DAY_FULL');
+    var day = normDay_(p.day);
+    if (isDayFull_(withRemaining_(cfg, regs, false), day)) throw apiFail_('DAY_FULL');
     var now = kstIso_();
     var r = {
       receiptNo: nextReceiptNo_(regs), createdAt: now, updatedAt: now, status: 'active',
-      name: String(p.name).trim(), org: String(p.org).trim(), phone: phone, day: p.day,
+      name: String(p.name).trim(), org: String(p.org).trim(), phone: phone, day: day,
       consentAt: now, lang: normLang_(p.lang), src: normSrc_(p.src), token: newToken_(),
-      affType: p.affType, email: normEmail_(p.email), programs: cleanPrograms_(p.programs, p.day, cfg)
+      affiliation: p.affiliation, participantType: p.participantType, email: normEmail_(p.email),
+      programs: cleanPrograms_(p.programs, day, cfg), mailConfirm: '', mailReminder: ''
     };
     appendReg_(ss, r);
     var pendingVisits = pendingVisits_();           // 모아 둔 방문도 같은 시트 쓰기로 반영
@@ -171,8 +174,9 @@ function apiSubmit_(p) {
   });
   dropConfigCache_();
   sendSms_(reg.phone, confirmText_(reg));           // 잠금 밖에서. 실패해도 신청은 유지
-  return { receiptNo: reg.receiptNo, name: reg.name, affType: reg.affType, org: reg.org, email: reg.email,
-    day: reg.day, programs: reg.programs, token: reg.token };
+  sendConfirmNow_(ss, reg, cfg);                    // 확인 메일도 잠금 밖에서 보내고 결과만 잠깐 잠가 기록. 실패해도 신청은 유지
+  return { receiptNo: reg.receiptNo, name: reg.name, affiliation: reg.affiliation, participantType: reg.participantType,
+    org: reg.org, email: reg.email, day: reg.day, programs: reg.programs, token: reg.token };
 }
 
 /* ================= lookup / update / cancel ================= */
@@ -182,8 +186,8 @@ function apiLookup_(p) {
   if (!tokenOk_(p.token)) throw apiFail_('INVALID_TOKEN');
   var r = findReg_(readRegs_(rfwSpreadsheet_()), 'token', p.token);
   if (!r) throw apiFail_('INVALID_TOKEN');
-  return { receiptNo: r.receiptNo, name: r.name, affType: r.affType, org: r.org, phone: r.phone, email: r.email,
-    day: r.day, programs: r.programs, status: r.status };
+  return { receiptNo: r.receiptNo, name: r.name, affiliation: r.affiliation, participantType: r.participantType, org: r.org,
+    phone: r.phone, email: r.email, day: r.day, programs: r.programs, status: r.status };
 }
 
 function apiUpdate_(p) {
@@ -194,15 +198,16 @@ function apiUpdate_(p) {
     var r = findReg_(regs, 'token', p.token);
     if (!r || r.status !== 'active') throw apiFail_('INVALID_TOKEN');
     var cfg = readConfig_(ss);
-    // 새 칸(소속 구분·이메일·세부 프로그램)이 빈 옛 신청도 새 규칙대로 채워야 저장된다
+    // 새 칸(소속·참여자 유형·이메일)이 빈 옛 신청도 새 규칙대로 채워야 저장된다
     var fields = validateReg_(p, false, cfg);
     if (fields) throw apiFail_('VALIDATION', { fields: fields });
     var phone = normPhone_(p.phone);
     if (activeRegs_(regs).some(function (x) { return x !== r && x.phone === phone; })) throw apiFail_('DUPLICATE');
-    if (p.day !== r.day && isDayFull_(withRemaining_(cfg, regs, false), p.day)) throw apiFail_('DAY_FULL');
+    var day = normDay_(p.day);
+    if (day !== r.day && isDayFull_(withRemaining_(cfg, regs, false), day)) throw apiFail_('DAY_FULL');
     var next = {
-      name: String(p.name).trim(), affType: p.affType, org: String(p.org).trim(), phone: phone,
-      email: normEmail_(p.email), day: p.day, programs: cleanPrograms_(p.programs, p.day, cfg)
+      name: String(p.name).trim(), affiliation: p.affiliation, participantType: p.participantType, org: String(p.org).trim(),
+      phone: phone, email: normEmail_(p.email), day: day, programs: cleanPrograms_(p.programs, day, cfg)
     };
     var diff = diffReg_(r, next);
     if (diff.changed) {
@@ -211,7 +216,8 @@ function apiUpdate_(p) {
       writeReg_(ss, r);
       appendHistory_(ss, { at: r.updatedAt, receiptNo: r.receiptNo, by: '본인', kind: '수정', before: diff.before, after: diff.after });
     }
-    return { receiptNo: r.receiptNo, name: r.name, affType: r.affType, org: r.org, email: r.email, day: r.day, programs: r.programs };
+    return { receiptNo: r.receiptNo, name: r.name, affiliation: r.affiliation, participantType: r.participantType, org: r.org,
+      email: r.email, day: r.day, programs: r.programs };
   });
   dropConfigCache_();
   return out;
@@ -259,8 +265,8 @@ function phoneThrottle_(phone) {
 
 /* ================= 문자 ================= */
 var API_DAY_TEXT = {
-  ko: { day1: '12. 22.(화)', day2: '12. 23.(수)', both: '12. 22.(화)~23.(수) 양일' },
-  en: { day1: 'Dec 22 (Tue)', day2: 'Dec 23 (Wed)', both: 'Dec 22-23 (both days)' }
+  ko: { day1: '12. 22.(화)', day2: '12. 23.(수)', both: '12. 22.(화)~23.(수) 양일', '': '미정' },
+  en: { day1: 'Dec 22 (Tue)', day2: 'Dec 23 (Wed)', both: 'Dec 22-23 (both days)', '': 'not decided yet' }
 };
 function editLink_(r) { return String(prop_('SITE_URL')).replace(/\/+$/, '') + '/?t=' + encodeURIComponent(r.token); }
 function confirmText_(r) {
@@ -298,6 +304,254 @@ function smsProviderSend_(provider, phone, text) {
   throw new Error('문자 발송 업체 "' + provider + '" 연동이 아직 구현되지 않았어요.');
 }
 
+/* ================= 메일 =================
+   api 프로젝트는 '나로 실행'이라 배포한 계정 이름으로 MailApp 이 보낸다(하루 한도는 계정 종류에 따라 다름 —
+   관리자 화면 '메일' 현황에 남은 한도가 보인다). 관리자 웹앱은 접속한 사용자로 실행되므로 메일을 보내지 않는다.
+   - 확인 메일: submit 성공 뒤 잠금 밖에서 바로. 결과(보낸 시각 / ERR … / SKIP)를 신청 탭 '확인메일' 칸에 남긴다.
+   - 매시간 트리거 mailJobs: 실패·누락된 확인 메일 재시도 + 예약 시각(reminderAt) 뒤 리마인드 메일.
+   메일 칸은 이 프로젝트만 쓰고(writeReg_ 는 메일 칸을 건드리지 않음), 쓸 때는 스크립트 잠금 안에서 한꺼번에 쓴다. */
+var MAIL_FROM_NAME = { ko: '2026 JBNU-BK 리서치페어 위크', en: '2026 JBNU-BK Research Fair Week' };
+var MAIL_EVENT_END = '2026-12-23T18:00:00+09:00';   // 리마인드는 이 시각 전까지만 보낸다
+var MAIL_ACCENT = '#0B6E99';
+var MAIL_RETRY_DAYS = 3;                  // 확인 메일 재시도: 신청일시가 3일 이내인 건만
+var MAIL_RETRY_MIN_AGE_MS = 10 * 60000;   // 방금 들어온 신청은 submit 이 보내는 중일 수 있어 10분 뒤부터 재시도
+var MAIL_BUDGET_MS = 4 * 60000;           // 한 번 실행에 4분까지만 보낸다(Apps Script 실행 한도 6분)
+var MAIL_FLUSH_EVERY = 20;                // 이만큼 보낼 때마다 시트에 몰아서 기록
+var MAIL_TEXT = {
+  ko: {
+    confirmSubject: '[2026 JBNU-BK 리서치페어 위크] 참가 신청이 접수됐어요 ({no})',
+    reminderSubject: '[2026 JBNU-BK 리서치페어 위크] 행사 안내 — 12월 22일(화)~23일(수) 전북대학교 진수당',
+    confirmHello: '{name}님, 2026 JBNU-BK 리서치페어 위크 참가 신청이 접수됐어요.',
+    reminderHello: '{name}님, 2026 JBNU-BK 리서치페어 위크가 곧 열려요. 신청하신 내용을 다시 알려 드려요.',
+    receipt: '접수번호', name: '이름', aff: '소속', ptype: '참여자 유형', day: '참석일', programs: '참석 프로그램',
+    dayNone: '미정 — 정해지면 아래 링크에서 고를 수 있어요', progNone: '선택 안 함',
+    whenWhere: '일시·장소', event: '2026년 12월 22일(화)~23일(수) · 전북대학교 진수당',
+    benefits: '사전등록 혜택', materials: '행사 자료 보기', edit: '신청 내용 확인·수정·취소', contact: '문의'
+  },
+  en: {
+    confirmSubject: '[2026 JBNU-BK Research Fair Week] Registration confirmed ({no})',
+    reminderSubject: '[2026 JBNU-BK Research Fair Week] See you on Dec 22–23 at Jinsudang, JBNU',
+    confirmHello: 'Dear {name}, your registration for the 2026 JBNU-BK Research Fair Week has been received.',
+    reminderHello: 'Dear {name}, the 2026 JBNU-BK Research Fair Week is coming up soon. Here are your registration details.',
+    receipt: 'Registration No.', name: 'Name', aff: 'Affiliation', ptype: 'Participant type', day: 'Date', programs: 'Programs',
+    dayNone: 'Not decided yet — you can choose later using the link below', progNone: 'None selected',
+    whenWhere: 'Date & venue', event: 'Tue, Dec 22 – Wed, Dec 23, 2026 · Jinsudang, Jeonbuk National University',
+    benefits: 'Pre-registration benefits', materials: 'View event materials', edit: 'View, edit or cancel your registration', contact: 'Contact'
+  }
+};
+
+/** 목록(affiliations·participantTypes)에서 id 의 이름. 영문이 비면 국문, 목록에 없으면 id 그대로 */
+function mailListName_(list, id, lang) {
+  for (var i = 0; i < (list || []).length; i++) {
+    if (list[i] && list[i].id === id) return (lang === 'en' && list[i].en) ? list[i].en : list[i].ko;
+  }
+  return id || '';
+}
+/** 고른 세부 프로그램 → 이름 배열(시간이 있으면 뒤에 괄호로). 설정에서 지워진 id 는 id 그대로 */
+function mailProgramNames_(cfg, ids, lang) {
+  var byId = {};
+  ['day1', 'day2'].forEach(function (d) {
+    (((cfg.program || {})[d] || {}).items || []).forEach(function (it) { byId[it.id] = it; });
+  });
+  return (ids || []).map(function (id) {
+    var it = byId[id];
+    if (!it) return id;
+    var t = (lang === 'en' && it.en) ? it.en : it.ko;
+    return it.time ? t + ' (' + it.time + ')' : t;
+  });
+}
+
+/** 메일 제목·본문. kind: 'confirm' | 'reminder'. 사용자 값은 HTML 에 넣기 전에 모두 이스케이프한다.
+    {subject, text, html} */
+function mailContent_(r, cfg, kind) {
+  var lang = r.lang === 'en' ? 'en' : 'ko', T = MAIL_TEXT[lang], E = htmlEsc_;
+  var subject = (kind === 'reminder' ? T.reminderSubject : T.confirmSubject).replace('{no}', r.receiptNo);
+  var hello = (kind === 'reminder' ? T.reminderHello : T.confirmHello).replace('{name}', r.name);
+  var aff = mailListName_(cfg.affiliations, r.affiliation, lang);
+  var rows = [
+    [T.name, r.name],
+    [T.aff, [aff, r.org].filter(String).join(' · ')],
+    [T.ptype, mailListName_(cfg.participantTypes, r.participantType, lang)],
+    [T.day, r.day ? (API_DAY_TEXT[lang][r.day] || r.day) : T.dayNone],
+    [T.programs, (r.programs || []).length ? mailProgramNames_(cfg, r.programs, lang) : [T.progNone]]
+  ];
+  var benefits = (cfg.benefits || []).map(function (b) { return (lang === 'en' && b.en) ? b.en : b.ko; }).filter(String);
+  var materials = kind === 'reminder' && /^https:\/\//.test(cfg.materialsUrl || '') ? cfg.materialsUrl : '';
+  var link = editLink_(r);
+  var contact = cfg.contact || {};
+  var contactText = [contact.phone, contact.email].filter(function (v) { return v; }).join(' · ');
+
+  // 일반 텍스트
+  var t = [hello, '', T.receipt + ' ' + r.receiptNo, ''];
+  rows.forEach(function (x) { t.push(x[0] + ': ' + (Array.isArray(x[1]) ? x[1].join(', ') : x[1])); });
+  t.push('', T.whenWhere + ': ' + T.event);
+  if (benefits.length) { t.push('', T.benefits); benefits.forEach(function (b) { t.push('- ' + b); }); }
+  if (materials) t.push('', T.materials + ': ' + materials);
+  t.push('', T.edit + ': ' + link);
+  if (contactText) t.push('', T.contact + ': ' + contactText);
+
+  // HTML (인라인 스타일, 흰 바탕, 강조색 하나)
+  var cell = 'padding:8px 0;border-top:1px solid #e5e5e5;vertical-align:top;';
+  var h = [];
+  h.push('<div style="background:#ffffff;color:#1a1a1a;font-family:\'Apple SD Gothic Neo\',\'Malgun Gothic\',Arial,sans-serif;' +
+    'font-size:15px;line-height:1.6;max-width:600px;margin:0 auto;padding:24px 20px">');
+  h.push('<p style="margin:0 0 12px;font-size:13px;font-weight:bold;color:' + MAIL_ACCENT + '">' + E(MAIL_FROM_NAME[lang]) + '</p>');
+  h.push('<p style="margin:0 0 16px">' + E(hello) + '</p>');
+  h.push('<p style="margin:0 0 16px">' + E(T.receipt) + ' <b style="color:' + MAIL_ACCENT + '">' + E(r.receiptNo) + '</b></p>');
+  h.push('<table role="presentation" style="border-collapse:collapse;width:100%;margin:0 0 20px">');
+  rows.forEach(function (x) {
+    var v = Array.isArray(x[1]) ? x[1].map(E).join('<br>') : E(x[1]);
+    h.push('<tr><th style="' + cell + 'text-align:left;font-weight:normal;color:#555;white-space:nowrap;padding-right:16px">' + E(x[0]) +
+      '</th><td style="' + cell + '">' + v + '</td></tr>');
+  });
+  h.push('</table>');
+  h.push('<p style="margin:0 0 20px"><b>' + E(T.whenWhere) + '</b><br>' + E(T.event) + '</p>');
+  if (benefits.length) {
+    h.push('<p style="margin:0 0 4px"><b>' + E(T.benefits) + '</b></p><ul style="margin:0 0 20px;padding-left:20px">');
+    benefits.forEach(function (b) { h.push('<li>' + E(b) + '</li>'); });
+    h.push('</ul>');
+  }
+  if (materials) {
+    h.push('<p style="margin:0 0 12px"><a href="' + E(materials) + '" style="color:' + MAIL_ACCENT + ';font-weight:bold">' + E(T.materials) + '</a></p>');
+  }
+  h.push('<p style="margin:0 0 20px"><a href="' + E(link) + '" style="color:' + MAIL_ACCENT + ';font-weight:bold">' + E(T.edit) + '</a></p>');
+  if (contactText) h.push('<p style="margin:0;font-size:13px;color:#555">' + E(T.contact) + ': ' + E(contactText) + '</p>');
+  h.push('</div>');
+  return { subject: subject, text: t.join('\n'), html: h.join('') };
+}
+
+/** 메일 한 통 발송. 돌려주는 값 = 메일 칸에 남길 값: 보낸 시각(ISO) | 'ERR ' + 이유(80자까지) | 'SKIP'(이메일 없음). 예외는 던지지 않는다. */
+function sendMail_(r, cfg, kind) {
+  if (!r.email) return 'SKIP';
+  try {
+    var m = mailContent_(r, cfg, kind);
+    var opt = { to: r.email, subject: m.subject, body: m.text, htmlBody: m.html, name: MAIL_FROM_NAME[r.lang === 'en' ? 'en' : 'ko'] };
+    var reply = normEmail_((cfg.contact || {}).email);
+    if (reply && emailOk_(reply)) opt.replyTo = reply;
+    MailApp.sendEmail(opt);
+    return kstIso_();
+  } catch (err) {
+    var why = String(err && err.message ? err.message : err).replace(/\s+/g, ' ').trim();
+    console.error('메일 발송 실패(' + kind + ', ' + r.receiptNo + ', ' + maskEmail_(r.email) + '): ' + why);
+    return ('ERR ' + why).slice(0, 80);
+  }
+}
+/** 남은 하루 메일 한도. 알 수 없으면 null */
+function mailQuota_() {
+  try { return MailApp.getRemainingDailyQuota(); } catch (err) { console.warn('메일 한도 확인 실패: ' + err); return null; }
+}
+
+/** submit 직후: 확인 메일을 보내고(설정이 꺼져 있으면 SKIP) 결과를 '확인메일' 칸에 남긴다. 실패해도 예외를 던지지 않는다.
+    기록을 못 하면 칸이 빈 채로 남아 mailJobs 가 다시 보낼 수 있다(중복 한 통). */
+function sendConfirmNow_(ss, r, cfg) {
+  try {
+    var v = cfg && cfg.confirmMail ? sendMail_(r, cfg, 'confirm') : 'SKIP';
+    r.mailConfirm = v;
+    withLock_(function () { writeMailCells_(ss, [{ receiptNo: r.receiptNo, row: r._row, key: 'mailConfirm', value: v }]); }, 10000);
+  } catch (err) {
+    console.error('확인 메일 기록 실패(' + r.receiptNo + '): ' + err);
+  }
+}
+
+/** 매시간 트리거 (installTriggers 가 만든다). 편집기에서 직접 실행해도 된다. */
+function mailJobs() { return runMailJobs_(Date.now()); }
+
+/** nowMs 기준으로 메일 작업 실행(테스트가 시각을 넣는다). 결과 요약을 돌려준다.
+    1) 확인 메일 재시도: 상태 신청 · 이메일 있음 · 확인메일 칸이 '' 또는 ERR · 신청일시가 3일 이내(방금 10분 안 제외). confirmMail 이 꺼져 있으면 건너뜀
+    2) 리마인드: reminderAt ≤ 지금 < 행사 끝(12/23 18:00) 일 때, 상태 신청 · 이메일 있음 · 리마인드메일 칸이 '' 인 건
+    남은 하루 한도가 0 이 되거나 4분이 지나면 멈추고 다음 실행 때 이어서 한다. 끝나면 '설정' 탭 _mailStatus 한 행만 고쳐 쓴다. */
+function runMailJobs_(nowMs) {
+  var cache = CacheService.getScriptCache();
+  if (cache.get('mail:running')) { Logger.log('앞선 메일 작업이 아직 돌고 있어요. 이번 차례는 건너뛰어요.'); return null; }
+  cache.put('mail:running', '1', 360);
+  var started = Date.now();
+  var out = { confirm: 0, reminder: 0, failed: 0, stopped: '' };
+  var lastError = null, pending = [], ss = null, quota = null;
+  function flush() {
+    if (!pending.length) return;
+    var batch = pending;
+    pending = [];
+    withLock_(function () { writeMailCells_(ss, batch); });
+  }
+  function send(r, cfg, kind) {
+    if (quota != null && quota <= 0) { out.stopped = 'quota'; return false; }
+    if (Date.now() - started > MAIL_BUDGET_MS) { out.stopped = 'time'; return false; }
+    var v = sendMail_(r, cfg, kind);
+    if (quota != null && v !== 'SKIP') quota--;
+    if (/^ERR/.test(v)) { out.failed++; lastError = r.receiptNo + ': ' + v.slice(4); }
+    else if (v !== 'SKIP') out[kind]++;
+    pending.push({ receiptNo: r.receiptNo, row: r._row, key: kind === 'reminder' ? 'mailReminder' : 'mailConfirm', value: v });
+    if (pending.length >= MAIL_FLUSH_EVERY) flush();
+    return true;
+  }
+  try {
+    ss = rfwSpreadsheet_();
+    var cfg = readConfig_(ss);
+    var regs = activeRegs_(readRegs_(ss));
+    quota = mailQuota_();
+    if (cfg.confirmMail) {
+      var since = nowMs - MAIL_RETRY_DAYS * 86400000, until = nowMs - MAIL_RETRY_MIN_AGE_MS;
+      for (var i = 0; i < regs.length; i++) {
+        var r = regs[i], t = Date.parse(r.createdAt);
+        if (!r.email || !(r.mailConfirm === '' || /^ERR/.test(r.mailConfirm)) || isNaN(t) || t < since || t > until) continue;
+        if (!send(r, cfg, 'confirm')) break;
+      }
+    }
+    var at = Date.parse(cfg.reminderAt || ''), end = Date.parse(MAIL_EVENT_END);
+    if (!out.stopped && !isNaN(at) && nowMs >= at && nowMs < end) {
+      for (var j = 0; j < regs.length; j++) {
+        if (!regs[j].email || regs[j].mailReminder !== '') continue;
+        if (!send(regs[j], cfg, 'reminder')) break;
+      }
+    }
+    if (out.stopped === 'quota') lastError = '하루 메일 한도를 다 써서 멈췄어요. 남은 발송은 다음 실행 때 이어서 해요.';
+  } catch (err) {
+    lastError = String(err && err.message ? err.message : err).slice(0, 200);
+    console.error('메일 작업 오류: ' + (err && err.stack ? err.stack : err));
+  } finally {
+    try { flush(); } catch (err) {
+      lastError = '발송 결과 기록 실패: ' + String(err && err.message ? err.message : err).slice(0, 160);
+      console.error(lastError);
+    }
+    try {
+      var nowIso = kstIso_();
+      if (ss) writeConfigKey_(ss, '_mailStatus', { quota: mailQuota_(), checkedAt: nowIso, lastRunAt: nowIso, lastError: lastError });
+    } catch (err) { console.error('_mailStatus 기록 실패: ' + err); }
+    cache.remove('mail:running');
+  }
+  Logger.log('메일 작업: 확인 ' + out.confirm + '통, 리마인드 ' + out.reminder + '통, 실패 ' + out.failed + '통' +
+    (out.stopped === 'quota' ? ' (하루 한도 소진으로 멈춤)' : out.stopped === 'time' ? ' (시간 제한으로 멈춤)' : ''));
+  out.lastError = lastError;
+  return out;
+}
+
+/** 편집기에서 실행: 실행한 계정 주소로 확인 메일·리마인드 메일 예시 두 통을 보내고 남은 하루 한도를 로그에 남긴다.
+    신청 탭은 건드리지 않는다. 남은 한도는 관리자 화면에서도 보이게 _mailStatus 의 quota·checkedAt 만 고친다. */
+function testMail() {
+  var to = '';
+  try { to = String(Session.getEffectiveUser().getEmail() || ''); } catch (err) { /* 아래에서 알림 */ }
+  if (!to) throw new Error('실행한 계정의 이메일 주소를 확인하지 못했어요. 권한 승인 창에서 허용했는지 확인해 주세요.');
+  var ss = rfwSpreadsheet_(), cfg = readConfig_(ss);
+  var p1 = (cfg.program.day1.items[0] || {}).id, p2 = (cfg.program.day2.items[0] || {}).id;
+  var sample = {
+    receiptNo: 'RF26-0000-0000', name: '홍길동(예시)', org: '컴퓨터공학과', email: to, lang: 'ko', token: 'example-token',
+    affiliation: (cfg.affiliations[0] || {}).id || '', participantType: (cfg.participantTypes[0] || {}).id || '',
+    day: 'both', programs: [p1, p2].filter(String)
+  };
+  ['confirm', 'reminder'].forEach(function (kind) {
+    var v = sendMail_(sample, cfg, kind);
+    Logger.log((kind === 'confirm' ? '확인 메일' : '리마인드 메일') + ' 예시 → ' + to + ': ' + (/^ERR/.test(v) ? '실패 ' + v.slice(4) : '보냄'));
+  });
+  var q = mailQuota_();
+  Logger.log('남은 하루 메일 한도: ' + (q == null ? '알 수 없음' : q + '통') + '. 예시 속 수정 링크는 예시용이라 열리지 않아요.');
+  try {
+    var st = cfg._mailStatus || { quota: null, checkedAt: null, lastRunAt: null, lastError: null };
+    st.quota = q; st.checkedAt = kstIso_();
+    writeConfigKey_(ss, '_mailStatus', st);
+  } catch (err) { console.warn('_mailStatus 기록 실패: ' + err); }
+  return q;
+}
+
 /* ================= 운영 (편집기에서 실행) ================= */
 /** 한 번 실행. 여러 번 실행해도 안전: 탭·머리행·기본 설정을 만들고, SHEET_ID·GAS_KEY 가 없으면 채운다. */
 function setup() {
@@ -317,18 +571,20 @@ function setup() {
   } else {
     Logger.log('GAS_KEY 는 이미 있어요(바꾸려면 스크립트 속성에서 지우고 다시 실행).');
   }
-  if (!props.getProperty('SITE_URL')) Logger.log('주의: SITE_URL 이 비어 있어요. 문자 속 수정 링크가 /?t=… 로만 나가요.');
+  if (!props.getProperty('SITE_URL')) Logger.log('주의: SITE_URL 이 비어 있어요. 문자·메일 속 수정 링크가 /?t=… 로만 나가요.');
+  Logger.log('메일은 setup 이 보내지 않아요. 발송 확인은 testMail(), 재시도·리마인드 트리거는 installTriggers() 를 실행해 주세요.');
 }
 
-/** 매일 새벽 3시 백업, 매시간 방문수 반영 트리거를 만든다. 다시 실행하면 기존 것을 지우고 새로 만든다. */
+/** 매일 새벽 3시 백업, 매시간 방문수 반영·메일 작업 트리거를 만든다. 다시 실행하면 기존 것을 지우고 새로 만든다. */
 function installTriggers() {
+  var mine = ['backupSpreadsheet', 'flushVisits', 'mailJobs'];
   ScriptApp.getProjectTriggers().forEach(function (t) {
-    var fn = t.getHandlerFunction();
-    if (fn === 'backupSpreadsheet' || fn === 'flushVisits') ScriptApp.deleteTrigger(t);
+    if (mine.indexOf(t.getHandlerFunction()) >= 0) ScriptApp.deleteTrigger(t);
   });
   ScriptApp.newTrigger('backupSpreadsheet').timeBased().everyDays(1).atHour(3).inTimezone('Asia/Seoul').create();
   ScriptApp.newTrigger('flushVisits').timeBased().everyHours(1).create();
-  Logger.log('트리거를 만들었어요: backupSpreadsheet(매일 03시), flushVisits(매시간)');
+  ScriptApp.newTrigger('mailJobs').timeBased().everyHours(1).create();
+  Logger.log('트리거를 만들었어요: backupSpreadsheet(매일 03시), flushVisits(매시간), mailJobs(매시간)');
 }
 
 /** 스프레드시트 사본을 만든다(실행한 계정의 내 드라이브 최상위). Drive 권한 없이 되는 Spreadsheet.copy 를 쓴다.

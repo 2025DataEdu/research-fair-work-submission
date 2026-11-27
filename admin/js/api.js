@@ -189,14 +189,24 @@
   })();
 
   /* ---------- 설정 ---------- */
-  // 소속 구분 기본값 (web/js/config.js 와 같음 — config.js 를 못 읽었을 때만 쓴다)
+  // 소속 · 참여자 유형 · 사전등록 혜택 기본값 (web/js/config.js 와 같음 — config.js 가 옛 구조일 때만 쓴다)
   var DEFAULT_AFFS = [
-    { id: 'group', ko: '교육연구단', en: 'BK21 Research Group' },
-    { id: 'grad', ko: '대학원', en: 'Graduate School' },
-    { id: 'prof', ko: '교수', en: 'Faculty' },
-    { id: 'student', ko: '학생', en: 'Student' },
-    { id: 'external', ko: '외부참여자', en: 'External Participant' }
+    { id: 'jbnu', ko: '전북대학교', en: 'Jeonbuk National University' },
+    { id: 'external', ko: '외부기관', en: 'External Organization' }
   ];
+  var DEFAULT_TYPES = [
+    { id: 'faculty', ko: '교수·교원', en: 'Faculty' },
+    { id: 'researcher', ko: '연구원', en: 'Researcher' },
+    { id: 'grad', ko: '대학원생(석사·박사)', en: 'Graduate Student (Master\'s/PhD)' },
+    { id: 'postdoc', ko: '박사후연구원', en: 'Postdoctoral Researcher' },
+    { id: 'undergrad', ko: '학부생', en: 'Undergraduate Student' },
+    { id: 'other', ko: '기타', en: 'Other' }
+  ];
+  var DEFAULT_BENEFITS = [
+    { ko: '신청하시면 행사 전에 행사 관련 자료를 이메일로 보내 드려요.', en: 'We\'ll email you the event materials before the event.' },
+    { ko: '사전 등록 후 현장 참석자 대상 기념품 제공', en: 'Souvenirs for pre-registered attendees on site' }
+  ];
+  var OLD_AFF_IDS = 'group,grad,prof,student,external'; // 피드백 2 기본값이면 새 기본값으로 바꾼다 (서버 setupSheets_ 와 같음)
   function progItem(id, ko, en, hl) { return { id: id, time: '', ko: ko, en: en, place: '진수당', placeEn: 'Jinsudang', highlight: !!hl, speaker: '' }; }
   var config = (function () {
     var base = global.RFW_CONFIG ? clone(global.RFW_CONFIG) : {
@@ -209,8 +219,16 @@
       },
       contact: { phone: '', email: '' }, privacyUrl: '#privacy'
     };
-    // 예전 config.js(소속 구분·프로그램 id 없음)여도 돌아가게 채운다 — 서버의 '빈 ID 는 그날 순서로 d1-1…' 규칙과 같다
-    if (!Array.isArray(base.affiliations) || !base.affiliations.length) base.affiliations = clone(DEFAULT_AFFS);
+    // 예전 config.js(옛 소속 구분·참여자 유형 없음·프로그램 id 없음)여도 돌아가게 채운다 — 서버의 '빈 ID 는 그날 순서로 d1-1…' 규칙과 같다
+    var affIds = (base.affiliations || []).map(function (a) { return a.id; }).join(',');
+    if (!Array.isArray(base.affiliations) || !base.affiliations.length || affIds === OLD_AFF_IDS) base.affiliations = clone(DEFAULT_AFFS);
+    if (!Array.isArray(base.participantTypes) || !base.participantTypes.length) base.participantTypes = clone(DEFAULT_TYPES);
+    if (!Array.isArray(base.benefits)) base.benefits = clone(DEFAULT_BENEFITS);
+    if (typeof base.confirmMail !== 'boolean') base.confirmMail = true;
+    // 관리자 전용 (공개 설정에는 없다): 리마인드 예약 시각, 행사 자료 링크
+    base.reminderAt = '2026-12-21T10:00:00+09:00';
+    base.materialsUrl = '';
+    delete base._mailStatus;
     ['day1', 'day2'].forEach(function (dk, di) {
       ((base.program[dk] || {}).items || []).forEach(function (it, i) { if (!it.id) it.id = 'd' + (di + 1) + '-' + (i + 1); });
     });
@@ -221,23 +239,33 @@
     });
     return base;
   })();
+  // 서버가 '설정' 탭 _mailStatus 에 남기는 메일 작업 현황 (매시간 mailJobs 가 끝날 때 기록)
+  var mailStatus = { quota: 1412, checkedAt: '2026-12-18T23:00:14+09:00', lastRunAt: '2026-12-18T23:00:14+09:00', lastError: '' };
 
-  /* ---------- 모의 신청에 새 필드 채우기 (소속 구분 · 이메일 · 세부 프로그램) ----------
-     기존 소속 문구에 맞춰 구분을 고르고, 참석일에 맞는 프로그램만 고른다(날짜마다 최소 1개). */
+  /* ---------- 모의 신청에 새 필드 채우기 (소속 · 참여자 유형 · 이메일 · 세부 프로그램 · 메일 칸) ----------
+     기존 소속 문구로 소속(전북대학교/외부기관)을 고르고 세부 소속에서 '전북대학교 ' 를 뗀다.
+     참석일 미정·프로그램 없음인 신청도 섞는다(둘 다 선택 항목). */
   var ROMA = { 김: 'kim', 이: 'lee', 박: 'park', 최: 'choi', 정: 'jung', 강: 'kang', 조: 'cho', 윤: 'yoon', 장: 'jang', 임: 'lim', 한: 'han', 오: 'oh',
     서: 'seo', 신: 'shin', 권: 'kwon', 황: 'hwang', 안: 'ahn', 송: 'song', 류: 'ryu', 홍: 'hong', 전: 'jeon', 고: 'ko', 문: 'moon', 양: 'yang', 손: 'son' };
   var usedEmails = {};
-  function affIdOk(id) { return config.affiliations.some(function (a) { return a.id === id; }); }
+  var JBNU = '전북대학교 ';
+  function idIn(list, id) { return list.some(function (a) { return a.id === id; }); }
   function mockAff(r) {
-    var id;
-    if (r.org.indexOf('교육연구단') >= 0) id = 'group';
-    else if (r.org.indexOf('전북대학교 ') === 0) {
-      id = r.lang === 'en' ? weighted([['grad', 70], ['student', 30]], rnd2)
-        : r.org.slice(-4) === ' 대학원' ? 'grad'
-          : weighted([['grad', 44], ['student', 32], ['prof', 24]], rnd2);
-    } else id = 'external';
-    return affIdOk(id) ? id : config.affiliations[0].id;
+    var id = r.org.indexOf(JBNU) === 0 ? 'jbnu' : 'external';
+    return idIn(config.affiliations, id) ? id : config.affiliations[0].id;
   }
+  function mockType(r) {
+    var id;
+    if (r.lang === 'en') id = weighted([['grad', 70], ['postdoc', 18], ['researcher', 12]], rnd2);
+    else if (r.org.indexOf(JBNU) === 0) {
+      id = r.org.indexOf('교육연구단') >= 0 ? weighted([['faculty', 45], ['researcher', 25], ['grad', 30]], rnd2)
+        : r.org.slice(-4) === ' 대학원' ? 'grad'
+          : weighted([['grad', 40], ['undergrad', 20], ['faculty', 16], ['researcher', 10], ['postdoc', 9], ['other', 5]], rnd2);
+    } else id = /대학교/.test(r.org) ? weighted([['faculty', 40], ['grad', 45], ['other', 15]], rnd2)
+      : weighted([['researcher', 62], ['other', 26], ['postdoc', 12]], rnd2);
+    return idIn(config.participantTypes, id) ? id : config.participantTypes[0].id;
+  }
+  function stripJbnu(org) { return org.indexOf(JBNU) === 0 ? org.slice(JBNU.length) : org; }
   function mockEmail(r) {
     var local;
     if (r.lang === 'en') {
@@ -248,7 +276,7 @@
       for (var i = 0; i < 2; i++) ini += c.charAt(Math.floor(rnd2() * c.length));
       local = (ROMA[r.name.charAt(0)] || 'jbnu') + (rnd2() < 0.5 ? '.' : '') + ini + (rnd2() < 0.6 ? pad(Math.floor(rnd2() * 100), 2) : '');
     }
-    var dom = r.affType === 'external' ? weighted([['gmail.com', 45], ['naver.com', 35], ['daum.net', 12], ['hanmail.net', 8]], rnd2)
+    var dom = r.affiliation === 'external' ? weighted([['gmail.com', 45], ['naver.com', 35], ['daum.net', 12], ['hanmail.net', 8]], rnd2)
       : weighted([['jbnu.ac.kr', 72], ['gmail.com', 18], ['naver.com', 10]], rnd2);
     var e = local + '@' + dom, n = 2;
     while (usedEmails[e]) e = local + (n++) + '@' + dom;
@@ -258,26 +286,52 @@
   // 프로그램별 고를 확률 (기본 항목 순서 기준, 그 밖의 항목은 0.4)
   function progRate(dk, i, r) {
     if (dk === 'day1') return [0.8, 0.62, r.lang === 'en' ? 0.85 : 0.12][i] || 0.4;
-    var young = r.affType === 'grad' || r.affType === 'student';
-    return [0.72, young ? 0.55 : 0.15, r.affType === 'group' ? 0.75 : 0.28][i] || 0.4;
+    var young = r.participantType === 'grad' || r.participantType === 'undergrad';
+    return [0.72, young ? 0.55 : 0.15, r.participantType === 'faculty' ? 0.75 : 0.28][i] || 0.4;
   }
+  // 세부 프로그램은 선택 항목 — 약 10%는 날짜만 고르고 프로그램은 고르지 않는다
   function mockPrograms(r) {
     var out = [];
+    if (rnd2() < 0.1) return out;
     ['day1', 'day2'].forEach(function (dk) {
       if (r.day !== dk && r.day !== 'both') return;
-      var items = config.program[dk].items;
-      if (!items.length) return;
-      var chosen = items.filter(function (it, i) { return rnd2() < progRate(dk, i, r); });
-      if (!chosen.length) chosen = [items[0]];
-      chosen.forEach(function (it) { out.push(it.id); });
+      config.program[dk].items.forEach(function (it, i) { if (rnd2() < progRate(dk, i, r)) out.push(it.id); });
     });
     return out;
   }
+  // 메일 칸: 보낸 시각(ISO) | 'ERR 이유' | 'SKIP'(이메일 없음·꺼짐) | '' (아직)
+  var MAIL_ERRS = ['ERR Service invoked too many times for one day: email.', 'ERR Invalid email: 받는 사람 주소를 확인해 주세요.', 'ERR 메일 서버가 응답하지 않아 다음 시간에 다시 보내요.'];
+  function mockMailConfirm(r) {
+    if (!r.email) return 'SKIP';
+    if (addHours(r.createdAt, 3) > NOW) return '';             // 마지막 매시간 작업 뒤 신청 직후 발송이 안 된 건 — 다음 작업에서 보낸다
+    if (rnd2() < 0.025) return pick(MAIL_ERRS, rnd2);
+    return addHours(r.createdAt, (2 + Math.floor(rnd2() * 40)) / 3600); // 신청 후 몇 초 뒤
+  }
+  var dayHist = {};
+  history.forEach(function (h) { if (h.after && 'day' in h.after) dayHist[h.receiptNo] = 1; });
   regs.forEach(function (r) {
-    r.affType = mockAff(r);
+    r.affiliation = mockAff(r);
+    r.participantType = mockType(r);
+    r.org = stripJbnu(r.org);
+    if (!dayHist[r.receiptNo] && rnd2() < 0.06) r.day = ''; // 참석일 미정 (참석일 수정 이력이 없는 건 중 약 6%)
     r.email = mockEmail(r);
     r.programs = mockPrograms(r);
+    r.mailConfirm = mockMailConfirm(r);
+    r.mailReminder = '';
   });
+  // 이력의 세부 소속 값도 같은 모양으로
+  history.forEach(function (h) {
+    ['before', 'after'].forEach(function (k) { if (h[k] && h[k].org) h[k].org = stripJbnu(h[k].org); });
+  });
+  // 본인이 참석일을 '미정'으로 바꾼 사례 1건 (참가자 화면에서 날짜 버튼을 모두 뗀 경우). 이력의 '' 는 서버처럼 '미정'으로 남긴다
+  (function () {
+    var r = regs.filter(function (x) { return x.status === 'active' && x.day === 'day1' && !dayHist[x.receiptNo]; })[5];
+    if (!r) return;
+    var at = addHours(r.createdAt, 26);
+    if (at > NOW) at = addHours(NOW, -4);
+    history.push({ at: at, receiptNo: r.receiptNo, by: '본인', kind: '수정', before: { day: 'day1', programs: r.programs.join(',') }, after: { day: '미정', programs: '' } });
+    r.day = ''; r.programs = []; r.updatedAt = at;
+  })();
 
   /* ---------- 공통 ---------- */
   function wait(v) { return new Promise(function (res) { setTimeout(function () { res(clone(v)); }, DELAY); }); }
@@ -294,15 +348,17 @@
     var at = e.indexOf('@');
     return at < 0 ? e.slice(0, 2) + '***' : e.slice(0, Math.min(2, at)) + '***' + e.slice(at);
   }
-  // 관리자는 자료 발송을 위해 이메일 원문을 받는다. programs 는 id 배열
+  // 관리자는 자료 발송을 위해 이메일 원문을 받는다. programs 는 id 배열, day '' = 미정.
+  // mailConfirm / mailReminder: 보낸 시각(ISO) | 'ERR 이유' | 'SKIP' | '' (아직)
   function publicRow(r) {
     return { receiptNo: r.receiptNo, createdAt: r.createdAt, updatedAt: r.updatedAt, status: r.status, name: r.name,
-      affType: r.affType || '', org: r.org, email: r.email || '',
-      phoneMasked: mask(r.phone), phoneLast4: r.phone.slice(-4), day: r.day, programs: (r.programs || []).slice(),
-      consentAt: r.consentAt, lang: r.lang, src: r.src };
+      affiliation: r.affiliation || '', participantType: r.participantType || '', org: r.org, email: r.email || '',
+      phoneMasked: mask(r.phone), phoneLast4: r.phone.slice(-4), day: r.day || '', programs: (r.programs || []).slice(),
+      consentAt: r.consentAt, lang: r.lang, src: r.src, mailConfirm: r.mailConfirm || '', mailReminder: r.mailReminder || '' };
   }
   var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-  // 참석일에 맞는 세부 프로그램만 남겨 설정 순서(day1 먼저, items 순)로. 규칙에 어긋나면 null
+  // 참석일에 맞는 세부 프로그램만 남겨 설정 순서(day1 먼저, items 순)로. 고른 날의 items id 만 허용(미정 '' 이면 빈 배열만).
+  // 프로그램은 선택 항목 — 날마다 최소 1개 규칙 없음. 규칙에 어긋나면 null
   function normPrograms(list, day) {
     if (!Array.isArray(list)) return null;
     var want = {}, out = [], ok = true;
@@ -310,18 +366,18 @@
     var allowed = {};
     ['day1', 'day2'].forEach(function (dk) {
       if (day !== dk && day !== 'both') return;
-      var items = config.program[dk].items, n = 0;
-      items.forEach(function (it) { allowed[it.id] = 1; if (want[it.id]) { out.push(it.id); n++; } });
-      if (items.length && !n) ok = false; // 그날 프로그램이 있으면 최소 1개
+      config.program[dk].items.forEach(function (it) { allowed[it.id] = 1; if (want[it.id]) out.push(it.id); });
     });
     Object.keys(want).forEach(function (id) { if (!allowed[id]) ok = false; });
     return ok ? out : null;
   }
+  var DAY_VALUES = ['', 'day1', 'day2', 'both'];
   function capIn(cfg, v) { for (var i = 0; i < cfg.days.length; i++) if (cfg.days[i].value === v) return cfg.days[i].capacity; return null; }
   function capOf(v) { for (var i = 0; i < config.days.length; i++) if (config.days[i].value === v) return config.days[i].capacity; return null; }
+  // 참석일 미정('')은 none — 어느 날 정원·예상 인원에도 들어가지 않는다
   function counts() {
-    var by = { day1: 0, day2: 0, both: 0 };
-    regs.forEach(function (r) { if (r.status === 'active') by[r.day]++; });
+    var by = { day1: 0, day2: 0, both: 0, none: 0 };
+    regs.forEach(function (r) { if (r.status === 'active') by[r.day || 'none']++; });
     return { by: by, d22: by.day1 + by.both, d23: by.day2 + by.both };
   }
   function find(no) { for (var i = 0; i < regs.length; i++) if (regs[i].receiptNo === no) return regs[i]; return null; }
@@ -332,13 +388,15 @@
     var q = String(f.q || '').trim().toLowerCase();
     var qDigits = q.replace(/[^0-9]/g, '');
     var phoneLike = /^[0-9\s\-–.]+$/.test(q);
-    var day = f.day || 'all', status = f.status || 'active', aff = f.aff || '', prog = f.program || '';
+    var day = f.day || 'all', status = f.status || 'active', aff = f.aff || '', ptype = f.ptype || '', prog = f.program || '';
     var out = regs.filter(function (r) {
       if (status !== 'all' && r.status !== status) return false;
-      if (day === 'd22' && r.day === 'day2') return false;
-      if (day === 'd23' && r.day === 'day1') return false;
+      if (day === 'd22' && r.day !== 'day1' && r.day !== 'both') return false;
+      if (day === 'd23' && r.day !== 'day2' && r.day !== 'both') return false;
       if ((day === 'day1' || day === 'day2' || day === 'both') && r.day !== day) return false;
-      if (aff && r.affType !== aff) return false;
+      if (day === 'none' && r.day) return false;
+      if (aff && r.affiliation !== aff) return false;
+      if (ptype && r.participantType !== ptype) return false;
       if (prog && (r.programs || []).indexOf(prog) < 0) return false;
       if (!q) return true;
       if (r.name.toLowerCase().indexOf(q) >= 0 || r.org.toLowerCase().indexOf(q) >= 0 || r.receiptNo.toLowerCase().indexOf(q) >= 0 ||
@@ -349,10 +407,10 @@
     });
     var parts = String(f.sort || 'createdAt:desc').split(':');
     var key = parts[0], dir = parts[1] === 'asc' ? 1 : -1;
-    var dayOrder = { day1: 0, day2: 1, both: 2 };
+    var dayOrder = { day1: 0, day2: 1, both: 2, '': 3 };
     out.sort(function (a, b) {
       var va = a[key], vb = b[key], c;
-      if (key === 'day') c = dayOrder[va] - dayOrder[vb];
+      if (key === 'day') c = dayOrder[va || ''] - dayOrder[vb || ''];
       else if (key === 'name' || key === 'org') c = String(va).localeCompare(String(vb), 'ko');
       else c = va < vb ? -1 : va > vb ? 1 : 0;
       if (c === 0) c = a.receiptNo < b.receiptNo ? -1 : 1;
@@ -365,8 +423,8 @@
     return adminLog.filter(function (l) { return l.action === action; }).sort(function (a, b) { return a.at < b.at ? 1 : -1; });
   }
 
-  /* 소속 구분 변경 요약 — 예) 소속 구분: 추가 연구원 · 이름 수정 학생 → 학부생 · 순서 변경 */
-  function affChanges(aa, ab) {
+  /* 소속 · 참여자 유형 목록 변경 요약 — 예) 참여자 유형: 추가 연구교수 · 이름 수정 기타 → 일반 · 순서 변경 */
+  function listChanges(label, aa, ab) {
     if (JSON.stringify(aa) === JSON.stringify(ab)) return '';
     function byId(list) { var m = {}; list.forEach(function (x) { m[x.id] = x; }); return m; }
     var ma = byId(aa), mb = byId(ab), parts = [];
@@ -381,7 +439,7 @@
     if (removed.length) parts.push('삭제 ' + removed.join(', '));
     if (renamed.length) parts.push('이름 수정 ' + renamed.join(', '));
     if (keepA !== keepB) parts.push('순서 변경');
-    return '소속 구분: ' + (parts.length ? parts.join(' · ') : '내용 수정');
+    return label + ': ' + (parts.length ? parts.join(' · ') : '내용 수정');
   }
 
   /* 설정 변경 요약 — 변경 기록에 남길 문장 */
@@ -395,8 +453,10 @@
       var ca = capIn(a, x[0]), cb = capIn(b, x[0]);
       if (ca !== cb) out.push(x[1] + ' 정원: ' + cap(ca) + ' → ' + cap(cb));
     });
-    var affLine = affChanges(a.affiliations || [], b.affiliations || []);
-    if (affLine) out.push(affLine);
+    [['affiliations', '소속'], ['participantTypes', '참여자 유형']].forEach(function (x) {
+      var line = listChanges(x[1], a[x[0]] || [], b[x[0]] || []);
+      if (line) out.push(line);
+    });
     [['day1', '22일'], ['day2', '23일']].forEach(function (x) {
       var ia = (a.program[x[0]] || {}).items || [], ib = (b.program[x[0]] || {}).items || [];
       if (JSON.stringify(ia) === JSON.stringify(ib)) return;
@@ -405,6 +465,11 @@
     if (!!a.showSpeakers !== !!b.showSpeakers) out.push('연사 이름 공개: ' + (a.showSpeakers ? '켜짐' : '꺼짐') + ' → ' + (b.showSpeakers ? '켜짐' : '꺼짐'));
     if (JSON.stringify(a.tagline) !== JSON.stringify(b.tagline)) out.push('태그라인 수정');
     if (JSON.stringify(a.contact) !== JSON.stringify(b.contact)) out.push('문의처 수정');
+    var ba = a.benefits || [], bb = b.benefits || [];
+    if (JSON.stringify(ba) !== JSON.stringify(bb)) out.push('사전등록 혜택 문구: ' + (ba.length !== bb.length ? ba.length + '개 → ' + bb.length + '개' : '내용 수정'));
+    if (a.confirmMail !== b.confirmMail) out.push('신청 확인 메일: ' + (a.confirmMail ? '켜짐' : '꺼짐') + ' → ' + (b.confirmMail ? '켜짐' : '꺼짐'));
+    if ((a.reminderAt || '') !== (b.reminderAt || '')) out.push('리마인드 메일 예약: ' + dt(a.reminderAt) + ' → ' + dt(b.reminderAt));
+    if ((a.materialsUrl || '') !== (b.materialsUrl || '')) out.push('행사 자료 링크: ' + (!a.materialsUrl ? '없음 → 넣음' : !b.materialsUrl ? '지움' : '수정'));
     return out;
   }
 
@@ -451,12 +516,14 @@
       });
       var conversion = {};
       Object.keys(visits).forEach(function (k) { conversion[k] = visits[k] > 0 ? Math.round(vsub[k] / visits[k] * 10000) / 10000 : null; });
-      // 소속 구분별 · 세부 프로그램별 (유효 신청 기준). 설정에 없는 구분·빈 값은 _other, 지워진 프로그램은 removed 로 뒤에
-      var byAff = { _other: 0 }, progCount = {}, known = {}, byProgram = [];
+      // 소속별 · 참여자 유형별 · 세부 프로그램별 (유효 신청 기준). 설정에 없는 값·빈 값은 _other, 지워진 프로그램은 removed 로 뒤에
+      var byAff = { _other: 0 }, byType = { _other: 0 }, progCount = {}, known = {}, byProgram = [];
       config.affiliations.forEach(function (a) { byAff[a.id] = 0; });
+      config.participantTypes.forEach(function (a) { byType[a.id] = 0; });
+      function bump(map, id) { if (id && id !== '_other' && Object.prototype.hasOwnProperty.call(map, id)) map[id]++; else map._other++; }
       regs.forEach(function (r) {
         if (r.status !== 'active') return;
-        if (r.affType && r.affType !== '_other' && Object.prototype.hasOwnProperty.call(byAff, r.affType)) byAff[r.affType]++; else byAff._other++;
+        bump(byAff, r.affiliation); bump(byType, r.participantType);
         (r.programs || []).forEach(function (id) { progCount[id] = (progCount[id] || 0) + 1; });
       });
       ['day1', 'day2'].forEach(function (dk) {
@@ -468,9 +535,20 @@
       Object.keys(progCount).sort().forEach(function (id) {
         if (!known[id]) byProgram.push({ id: id, day: /^d2-/.test(id) ? 'day2' : 'day1', ko: id, en: id, count: progCount[id], removed: true });
       });
+      // 메일 현황: Sent = 시각이 찍힌 유효 신청, Failed = ERR, Pending = 유효 신청 중 이메일 있고 빈 칸. quota 등은 _mailStatus(없으면 null)
+      var mail = { confirmMail: !!config.confirmMail, confirmSent: 0, confirmFailed: 0, confirmPending: 0,
+        reminderAt: config.reminderAt || '', reminderSent: 0, reminderPending: 0, materialsUrl: config.materialsUrl || '',
+        quota: mailStatus ? mailStatus.quota : null, quotaCheckedAt: mailStatus ? mailStatus.checkedAt : null,
+        lastRunAt: mailStatus ? mailStatus.lastRunAt : null, lastError: mailStatus ? (mailStatus.lastError || '') : null };
+      regs.forEach(function (r) {
+        if (r.status !== 'active') return;
+        var mc = r.mailConfirm || '', mr = r.mailReminder || '';
+        if (/^ERR/.test(mc)) mail.confirmFailed++; else if (mc && mc !== 'SKIP') mail.confirmSent++; else if (!mc && r.email) mail.confirmPending++;
+        if (mr && mr !== 'SKIP' && !/^ERR/.test(mr)) mail.reminderSent++; else if (!mr && r.email) mail.reminderPending++;
+      });
       return wait({
-        byAff: byAff, byProgram: byProgram,
-        total: c.by.day1 + c.by.day2 + c.by.both, canceled: canceled, createdTotal: regs.length, byDay: c.by,
+        byAff: byAff, byType: byType, byProgram: byProgram, mail: mail,
+        total: c.by.day1 + c.by.day2 + c.by.both + c.by.none, canceled: canceled, createdTotal: regs.length, byDay: c.by,
         perDate: { d22: c.d22, d23: c.d23 },
         capacity: { d22: capOf('day1'), d23: capOf('day2') },
         daily: daily, bySrc: src, open: config.open, closeAt: config.closeAt, generatedAt: nowIso(),
@@ -479,7 +557,8 @@
       });
     },
 
-    /* {q, day: all|day1|day2|both|d22|d23, status: active|canceled|all, aff: 소속 구분 id|'', program: 프로그램 id|'', sort: 'key:asc|desc'}
+    /* {q, day: all|day1|day2|both|d22|d23|none, status: active|canceled|all, aff: 소속 id|'', ptype: 참여자 유형 id|'', program: 프로그램 id|'', sort: 'key:asc|desc'}
+       none = 참석일 미정, d22 = day1 + both, d23 = day2 + both (미정은 어느 쪽에도 안 들어간다)
        q 는 이름·소속·접수번호·이메일, 숫자만이면 전화번호에도 걸린다 */
     adminList: function (f) {
       if (failing('list')) return fail('SERVER', '신청자 목록을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.');
@@ -487,7 +566,8 @@
       return wait({ rows: rows, total: rows.length, generatedAt: nowIso() });
     },
 
-    /* patch: {name?, affType?, org?, phone?, email?, day?, programs?} — 없는 항목은 그대로 둔다 */
+    /* patch: {name?, affiliation?, participantType?, org?, phone?, email?, day?, programs?} — 없는 항목은 그대로 둔다.
+       day '' (미정) 로 바꾸면 programs 도 비운다. 참석일만 바꾸고 programs 가 없으면 새 참석일에 맞는 것만 남긴다 */
     adminUpdate: function (receiptNo, patch) {
       var r = find(receiptNo);
       if (!r) return fail('NOT_FOUND', '신청 건을 찾지 못했어요.');
@@ -504,28 +584,32 @@
           patch.phone = p;
         }
       }
-      if ('day' in patch && ['day1', 'day2', 'both'].indexOf(patch.day) < 0) fields.day = true;
-      // 소속 구분·이메일·세부 프로그램: patch 에 없으면 기존 값 유지. 참석일을 바꾸면 프로그램도 새 참석일 기준으로 다시 확인
-      if ('affType' in patch) {
-        var at = String(patch.affType == null ? '' : patch.affType);
-        if (!config.affiliations.some(function (a) { return a.id === at; })) fields.affType = true; else patch.affType = at;
-      }
+      if ('day' in patch) { patch.day = patch.day == null ? '' : String(patch.day); if (DAY_VALUES.indexOf(patch.day) < 0) fields.day = true; }
+      // 소속·참여자 유형·이메일·세부 프로그램: patch 에 없으면 기존 값 유지
+      [['affiliation', config.affiliations], ['participantType', config.participantTypes]].forEach(function (x) {
+        if (!(x[0] in patch)) return;
+        var v = String(patch[x[0]] == null ? '' : patch[x[0]]);
+        if (!idIn(x[1], v)) fields[x[0]] = true; else patch[x[0]] = v;
+      });
       if ('email' in patch) {
         var em = String(patch.email == null ? '' : patch.email).trim().toLowerCase();
         if (!em || em.length > 100 || !EMAIL_RE.test(em)) fields.email = true; else patch.email = em;
       }
       if (('programs' in patch || 'day' in patch) && !fields.day) {
-        var pr = normPrograms('programs' in patch ? patch.programs : (r.programs || []), 'day' in patch ? patch.day : r.day);
+        var nd = 'day' in patch ? patch.day : r.day;
+        var pr = 'programs' in patch ? normPrograms(patch.programs, nd)
+          : (r.programs || []).filter(function (id) { return (normPrograms([id], nd) || []).length; });
         if (!pr) fields.programs = true; else patch.programs = pr;
       }
       if (Object.keys(fields).length) return fail('VALIDATION', '입력값을 확인해 주세요.', { fields: fields });
       if (r.status === 'canceled') return fail('CANCELED', '취소된 신청은 복원한 뒤 수정할 수 있어요.');
-      // 변경이력: 전화번호·이메일은 가린 값, 세부 프로그램은 쉼표 문자열로 남긴다 (diffReg_ 와 같음)
-      var KEYS = ['name', 'affType', 'org', 'phone', 'email', 'day', 'programs'];
+      // 변경이력: 전화번호·이메일은 가린 값, 세부 프로그램은 쉼표 문자열, 참석일 '' 는 '미정'으로 남긴다 (diffReg_ 와 같음)
+      var KEYS = ['name', 'affiliation', 'participantType', 'org', 'phone', 'email', 'day', 'programs'];
       function histOf(k, v) {
         if (k === 'phone') return mask(v);
         if (k === 'email') return maskEmail(v);
         if (k === 'programs') return (v || []).join(',');
+        if (k === 'day') return v || '미정';
         return v == null ? '' : v;
       }
       var before = {}, after = {};
@@ -559,7 +643,8 @@
       var dup = regs.some(function (x) { return x !== r && x.phone === r.phone && x.status === 'active'; });
       if (dup) return fail('DUPLICATE', '같은 휴대전화번호로 신청한 다른 건이 있어 복원할 수 없어요.');
       var c = counts(), c22 = capOf('day1'), c23 = capOf('day2');
-      if ((r.day !== 'day2' && c22 != null && c.d22 >= c22) || (r.day !== 'day1' && c23 != null && c.d23 >= c23)) {
+      var on22 = r.day === 'day1' || r.day === 'both', on23 = r.day === 'day2' || r.day === 'both'; // 미정은 정원과 무관
+      if ((on22 && c22 != null && c.d22 >= c22) || (on23 && c23 != null && c.d23 >= c23)) {
         return fail('DAY_FULL', '참석일 정원이 가득 차 복원할 수 없어요. 정원을 늘리거나 참석일을 바꿔 주세요.');
       }
       r.status = 'active'; r.updatedAt = tick();
@@ -580,18 +665,37 @@
 
     adminSaveConfig: function (cfg) {
       if (!cfg || !cfg.days || !cfg.program) return fail('VALIDATION', '설정 형식이 올바르지 않아요.');
-      // 소속 구분: 1~20개, id 고유(영문 소문자·숫자·_-, 20자까지), 국문 이름 1~30자, 영문 0~40자
-      var affs = cfg.affiliations, seenAff = {}, affBad = !Array.isArray(affs) || affs.length < 1 || affs.length > 20;
-      if (!affBad) {
-        affs = affs.map(function (a) { return { id: String((a && a.id) || ''), ko: String((a && a.ko) || '').trim(), en: String((a && a.en) || '').trim() }; });
-        affBad = affs.some(function (a) {
-          var bad = !/^[a-z0-9_-]{1,20}$/.test(a.id) || seenAff[a.id] || !a.ko || a.ko.length > 30 || a.en.length > 40;
-          seenAff[a.id] = 1;
-          return bad;
+      // 소속·참여자 유형: 각각 1~20개, id 고유(영문 소문자·숫자·_-, 20자까지, '_other' 금지), 국문 이름 1~30자, 영문 0~60자
+      function cleanList(list) {
+        if (!Array.isArray(list) || list.length < 1 || list.length > 20) return null;
+        var seen = {}, out = list.map(function (a) { return { id: String((a && a.id) || '').trim(), ko: String((a && a.ko) || '').trim(), en: String((a && a.en) || '').trim() }; });
+        var bad = out.some(function (a) {
+          var b = !/^[a-z0-9_-]{1,20}$/.test(a.id) || a.id === '_other' || seen[a.id] || !a.ko || a.ko.length > 30 || a.en.length > 60;
+          seen[a.id] = 1;
+          return b;
         });
+        return bad ? null : out;
       }
-      if (affBad) return fail('VALIDATION', '소속 구분을 확인해 주세요. 1~20개, 국문 이름은 1~30자, 영문 이름은 40자까지예요.', { fields: { affiliations: true } });
-      cfg.affiliations = affs;
+      var affs = cleanList(cfg.affiliations);
+      if (!affs) return fail('VALIDATION', '소속을 확인해 주세요. 1~20개, 국문 이름은 1~30자, 영문 이름은 60자까지예요.', { fields: { affiliations: true } });
+      var types = cleanList(cfg.participantTypes);
+      if (!types) return fail('VALIDATION', '참여자 유형을 확인해 주세요. 1~20개, 국문 이름은 1~30자, 영문 이름은 60자까지예요.', { fields: { participantTypes: true } });
+      cfg.affiliations = affs; cfg.participantTypes = types;
+      // 사전등록 혜택: 0~5개, 국문 1~80자 필수, 영문 0~160자
+      var bens = Array.isArray(cfg.benefits) && cfg.benefits.length <= 5 ? cfg.benefits.map(function (x) { return { ko: String((x && x.ko) || '').trim(), en: String((x && x.en) || '').trim() }; }) : null;
+      if (!bens || bens.some(function (x) { return !x.ko || x.ko.length > 80 || x.en.length > 160; })) {
+        return fail('VALIDATION', '사전등록 혜택 문구를 확인해 주세요. 5개까지, 국문은 1~80자, 영문은 160자까지예요.', { fields: { benefits: true } });
+      }
+      cfg.benefits = bens;
+      // 메일: 확인 메일 켜기/끄기, 리마인드 예약('' 또는 날짜), 행사 자료 링크('' 또는 https://, 500자까지)
+      if (typeof cfg.confirmMail !== 'boolean') return fail('VALIDATION', '신청 확인 메일 설정을 확인해 주세요.', { fields: { confirmMail: true } });
+      cfg.reminderAt = String(cfg.reminderAt || '').trim();
+      if (cfg.reminderAt && isNaN(Date.parse(cfg.reminderAt))) return fail('VALIDATION', '리마인드 메일 발송 시각을 확인해 주세요.', { fields: { reminderAt: true } });
+      cfg.materialsUrl = String(cfg.materialsUrl || '').trim();
+      if (cfg.materialsUrl && (!/^https:\/\/\S+$/.test(cfg.materialsUrl) || cfg.materialsUrl.length > 500)) {
+        return fail('VALIDATION', '행사 자료 링크는 https:// 로 시작하는 주소(500자까지)로 넣어 주세요.', { fields: { materialsUrl: true } });
+      }
+      delete cfg._mailStatus;
       // 세부 프로그램 id: 비었으면 d1-/d2- + 무작위 4자로 채우고, 겹치면 저장하지 않는다
       var seenProg = {}, progDup = false;
       ['day1', 'day2'].forEach(function (dk, di) {

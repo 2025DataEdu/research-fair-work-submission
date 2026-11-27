@@ -10,8 +10,8 @@
   var API_BASE = String(window.RFW_API_BASE || "").trim();
   var TIMEOUT_MS = 15000;
   var PHONE_RE = /^01[016789]\d{7,8}$/;
-  var DAYS = ["day1", "day2", "both"];
-  var EMAIL_RE = /^[^s@]+@[^s@]+.[^s@]{2,}$/;
+  var DAY_VALUES = ["", "day1", "day2", "both"];   // '' = 참석일 미정 (선택 항목)
+  var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
   /* ── 실제 호출 ── */
   function serverError() { return { ok: false, code: "SERVER" }; }
@@ -76,24 +76,44 @@
   /* ── 모의 구현 ── */
   var params = new URLSearchParams(location.search);
   var MOCK = params.get("mock"); // closed | full | reset
-  var STORE_KEY = "rfw-mock-v1";
-  var SEED = {
+  // v2: 피드백 3 (소속·참여자 유형 분리) — 옛 모의 데이터(v1, affType)는 버리고 새로 시작한다
+  var STORE_KEY = "rfw-mock-v2";
+  // 예시 신청 건 — ?t=demo-token (양일·프로그램 선택), ?t=demo-token-2 (참석일 미정·프로그램 없음)
+  var SEEDS = [{
     receiptNo: "RF26-1118-0041",
     createdAt: "2026-11-18T10:12:00+09:00",
     updatedAt: "2026-11-18T10:12:00+09:00",
     status: "active",
     name: "김전북",
-    org: "전북대학교 대학원 기계공학과",
+    affiliation: "jbnu",
+    participantType: "grad",
+    org: "기계공학과",
     phone: "01011112222",
-    day: "both",
-    affType: "grad",
     email: "kim.jeonbuk@example.com",
+    day: "both",
     programs: ["d1-1", "d1-2", "d2-1", "d2-2"],
     consentAt: "2026-11-18T10:12:00+09:00",
     lang: "ko",
     src: "sms",
     token: "demo-token"
-  };
+  }, {
+    receiptNo: "RF26-1120-0042",
+    createdAt: "2026-11-20T15:40:00+09:00",
+    updatedAt: "2026-11-20T15:40:00+09:00",
+    status: "active",
+    name: "이연구",
+    affiliation: "external",
+    participantType: "researcher",
+    org: "전북테크노파크 연구기획팀",
+    phone: "01033334444",
+    email: "lee.research@example.com",
+    day: "",
+    programs: [],
+    consentAt: "2026-11-20T15:40:00+09:00",
+    lang: "ko",
+    src: "web",
+    token: "demo-token-2"
+  }];
 
   function storageGet() {
     try {
@@ -107,17 +127,13 @@
   }
 
   // 모의 데이터는 모의 모드에서만 준비한다(실제 모드에서 localStorage 를 건드리지 않게).
-  var db = { seq: 41, regs: [] };
+  var db = { seq: 42, regs: [] };
   if (!API_BASE) {
+    try { localStorage.removeItem("rfw-mock-v1"); } catch (e) { /* noop */ }
     db = storageGet();
-    if (!db || !Array.isArray(db.regs)) db = { seq: 41, regs: [] };
-    if (!db.regs.some(function (r) { return r.token === SEED.token; })) db.regs.unshift(clone(SEED));
-    db.regs.forEach(function (r) {
-      // 피드백 2 이전에 저장된 모의 데이터 — 예시 건은 새 항목을 채우고, 나머지는 빈 값으로 읽는다(실제 서버와 같음)
-      if (r.affType == null) {
-        if (r.token === SEED.token) { r.affType = SEED.affType; r.email = SEED.email; r.programs = SEED.programs.slice(); }
-        else { r.affType = ""; r.email = ""; r.programs = []; }
-      }
+    if (!db || !Array.isArray(db.regs)) db = { seq: 42, regs: [] };
+    SEEDS.slice().reverse().forEach(function (seed) {
+      if (!db.regs.some(function (r) { return r.token === seed.token; })) db.regs.unshift(clone(seed));
     });
     storageSet(db);
   }
@@ -146,7 +162,7 @@
     var cfg = clone(window.RFW_CONFIG || {});
     if (MOCK === "closed") cfg.open = false;
 
-    // 집계: 22일 = day1 + both, 23일 = day2 + both
+    // 집계: 22일 = day1 + both, 23일 = day2 + both (참석일 미정 '' 은 어느 날에도 안 센다)
     var list = active();
     var c1 = list.filter(function (r) { return r.day === "day1" || r.day === "both"; }).length;
     var c2 = list.filter(function (r) { return r.day === "day2" || r.day === "both"; }).length;
@@ -176,11 +192,12 @@
   }
 
   function dayFull(cfg, day) {
+    if (!day) return false;   // 참석일 미정은 정원에 걸리지 않는다
     var d = (cfg.days || []).filter(function (x) { return x.value === day; })[0];
     return !!(d && d.remaining != null && d.remaining <= 0);
   }
 
-  /* ── 소속 구분·세부 프로그램 (피드백 2) ── */
+  /* ── 소속·참여자 유형·세부 프로그램 (피드백 3, docs/api.md · 서버 검증과 같은 규칙) ── */
   function normEmail(v) { return String(v == null ? "" : v).trim().toLowerCase(); }
   // 고른 참석일에 속한 날 — day1 → [day1], day2 → [day2], both → 둘 다
   function dayKeys(day) { return day === "both" ? ["day1", "day2"] : (day === "day1" || day === "day2" ? [day] : []); }
@@ -204,23 +221,22 @@
     var name = String(p.name || "").trim();
     var org = String(p.org || "").trim();
     var email = normEmail(p.email);
-    var affIds = (cfg.affiliations || []).map(function (a) { return a.id; });
+    var ids = function (key) { return (cfg[key] || []).map(function (a) { return a && a.id; }); };
     if (!name || name.length > 40) f.name = true;
-    if (affIds.indexOf(p.affType) < 0) f.affType = true;
+    if (typeof p.affiliation !== "string" || ids("affiliations").indexOf(p.affiliation) < 0) f.affiliation = true;
+    if (typeof p.participantType !== "string" || ids("participantTypes").indexOf(p.participantType) < 0) f.participantType = true;
     if (!org || org.length > 60) f.org = true;
     if (!PHONE_RE.test(digits(p.phone))) f.phone = true;
     if (!email || email.length > 100 || !EMAIL_RE.test(email)) f.email = true;
-    if (DAYS.indexOf(p.day) < 0) f.day = true;
-    // 고른 날의 프로그램만 허용, 프로그램이 있는 날은 그날 것을 최소 1개
-    var progs = Array.isArray(p.programs) ? p.programs.map(String) : null;
+    // 참석일은 선택 — '' (미정) 허용, 그 밖의 값만 오류
+    var day = p.day == null ? "" : p.day;
+    if (DAY_VALUES.indexOf(day) < 0) f.day = true;
+    // 프로그램도 선택 — 고른 날의 id 만 허용(참석일 미정이면 빈 배열만). 날마다 최소 1개 규칙은 없앴다
+    var progs = p.programs == null ? [] : (Array.isArray(p.programs) ? p.programs.map(String) : null);
     if (!progs) f.programs = true;
-    else {
+    else if (!f.day) {
       var allowed = [];
-      dayKeys(p.day).forEach(function (k) {
-        var ids = programIds(cfg, k);
-        allowed = allowed.concat(ids);
-        if (ids.length && !progs.some(function (id) { return ids.indexOf(id) >= 0; })) f.programs = true;
-      });
+      dayKeys(day).forEach(function (k) { allowed = allowed.concat(programIds(cfg, k)); });
       if (progs.some(function (id) { return allowed.indexOf(id) < 0; })) f.programs = true;
     }
     if (needConsent && p.consent !== true) f.consent = true;
@@ -241,8 +257,8 @@
       p = p || {};
       var cfg = buildConfig();
       if (p.hp) { // 봇: 조용히 버림 (성공과 같은 모양)
-        return ok({ receiptNo: "RF26-0000-0000", name: p.name, affType: p.affType || "", org: p.org, email: normEmail(p.email),
-          day: p.day, programs: Array.isArray(p.programs) ? p.programs : [], token: "" });
+        return ok({ receiptNo: "RF26-0000-0000", name: p.name, affiliation: p.affiliation || "", participantType: p.participantType || "",
+          org: p.org, email: normEmail(p.email), day: p.day || "", programs: Array.isArray(p.programs) ? p.programs : [], token: "" });
       }
       if (isClosed(cfg)) return fail("CLOSED");
       var fields = validate(p, true, cfg);
@@ -253,21 +269,21 @@
       var now = nowIso();
       var reg = {
         receiptNo: receiptNo(), createdAt: now, updatedAt: now, status: "active",
-        name: String(p.name).trim(), org: String(p.org).trim(), phone: phone, day: p.day,
-        consentAt: now, lang: p.lang || "ko", src: p.src || "direct", token: randomToken(),
-        affType: p.affType, email: normEmail(p.email), programs: sortPrograms(cfg, p.programs)
+        name: String(p.name).trim(), affiliation: p.affiliation, participantType: p.participantType, org: String(p.org).trim(),
+        phone: phone, email: normEmail(p.email), day: p.day || "", programs: sortPrograms(cfg, p.programs),
+        consentAt: now, lang: p.lang || "ko", src: p.src || "direct", token: randomToken()
       };
       db.regs.push(reg);
       storageSet(db);
-      return ok({ receiptNo: reg.receiptNo, name: reg.name, affType: reg.affType, org: reg.org, email: reg.email,
-        day: reg.day, programs: reg.programs.slice(), token: reg.token });
+      return ok({ receiptNo: reg.receiptNo, name: reg.name, affiliation: reg.affiliation, participantType: reg.participantType,
+        org: reg.org, email: reg.email, day: reg.day, programs: reg.programs.slice(), token: reg.token });
     },
 
     lookup: function (token) {
       var r = db.regs.filter(function (x) { return token && x.token === token; })[0];
       if (!r) return fail("INVALID_TOKEN");
-      return ok({ receiptNo: r.receiptNo, name: r.name, affType: r.affType || "", org: r.org, phone: r.phone,
-        email: r.email || "", day: r.day, programs: (r.programs || []).slice(), status: r.status });
+      return ok({ receiptNo: r.receiptNo, name: r.name, affiliation: r.affiliation || "", participantType: r.participantType || "",
+        org: r.org, phone: r.phone, email: r.email || "", day: r.day || "", programs: (r.programs || []).slice(), status: r.status });
     },
 
     update: function (token, p) {
@@ -279,13 +295,15 @@
       if (fields) return fail("VALIDATION", { fields: fields });
       var phone = digits(p.phone);
       if (active().some(function (x) { return x !== r && x.phone === phone; })) return fail("DUPLICATE");
-      if (p.day !== r.day && dayFull(cfg, p.day)) return fail("DAY_FULL");
-      r.name = String(p.name).trim(); r.org = String(p.org).trim(); r.phone = phone; r.day = p.day;
-      r.affType = p.affType; r.email = normEmail(p.email); r.programs = sortPrograms(cfg, p.programs);
+      var day = p.day || "";
+      if (day !== (r.day || "") && dayFull(cfg, day)) return fail("DAY_FULL");
+      r.name = String(p.name).trim(); r.org = String(p.org).trim(); r.phone = phone; r.day = day;
+      r.affiliation = p.affiliation; r.participantType = p.participantType; r.email = normEmail(p.email);
+      r.programs = day ? sortPrograms(cfg, p.programs) : [];   // 참석일 미정이면 프로그램도 비운다
       r.updatedAt = nowIso();
       storageSet(db);
-      return ok({ receiptNo: r.receiptNo, name: r.name, affType: r.affType, org: r.org, email: r.email,
-        day: r.day, programs: r.programs.slice() });
+      return ok({ receiptNo: r.receiptNo, name: r.name, affiliation: r.affiliation, participantType: r.participantType,
+        org: r.org, email: r.email, day: r.day, programs: r.programs.slice() });
     },
 
     cancel: function (token) {

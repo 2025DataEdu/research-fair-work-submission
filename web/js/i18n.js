@@ -1,10 +1,11 @@
 /* 화면 문구 — 한국어는 명세서 4장 '고객사 양식' 원문을 글자 하나까지 그대로 쓴다.
    ⚠ ko 의 form/intro/days 문구는 수정 금지 (검수 기준: 원문과 글자 단위 일치). 바꾸려면 고객사 승인 필요.
-   2026-11-19 고객사 요청(피드백 2)으로 소속 구분·이메일·참석할 프로그램 문구를 더했다 — 요청 원문 그대로.
+   2026-11-25 고객사 피드백(소속·참여자 유형 분리, 혜택 안내, 참석일 선택 항목화) 반영본 기준.
+   (2026-11-19 피드백 2 의 이메일 문구 포함 — 요청 원문 그대로)
    말투: '…해 주세요 / …했어요'. 버튼은 눌렀을 때 일어나는 일 그대로. */
 window.RFW_I18N = {
   ko: {
-    topbar: { brand: "JBNU BK21 · 리서치페어 위크", dates: "2026. 12. 22 – 23", toggle: "EN", toggleLabel: "Switch to English" },
+    topbar: { brand: "JBNU BK21 · 리서치페어 위크", dates: "2026. 12. 22 – 23", langGroup: "언어 선택 / Language" },
 
     hero: {
       rfwAlt: "RFW — 리서치페어 위크 대표 그래픽",
@@ -21,21 +22,35 @@ window.RFW_I18N = {
       title: "2026 JBNU-BK 리서치페어 위크 참가 신청",
       body: "전북대학교의 연구성과를 나누고 대학과 지역의 미래 발전 방향을 함께 모색하는 2026 JBNU-BK 리서치페어 위크에 여러분을 초대합니다. 대학원생과 연구자의 발표를 통해 BK21 4단계의 성과를 살펴보고, 이를 바탕으로 5단계의 추진 과제와 지역 기업·연구기관과의 새로운 협력 기회를 논의합니다.",
       schedule: "▪일정 : 2026년 12월 22일(화)~23일(수)",
-      venue: "▪장소 : 전북대학교 진수당"
+      venue: "▪장소 : 전북대학교 진수당",
+      more: "더 보기",   // 피드백 3 — 휴대폰에서 소개 문단 펼치기
+      less: "접기"
     },
     form: {
       lead: "참가를 희망하시는 분은 아래 항목을 작성해 주세요.",
-      mailNotice: "신청하시면 행사 전에 행사 관련 자료를 이메일로 보내 드려요.",   // 피드백 2 — 폼 머리 강조 안내
+      benefitsTitle: "사전등록 혜택",   // 피드백 3 — 폼 머리 혜택 상자 (목록은 설정 benefits)
       name: { label: "이름", hint: "성함을 입력해 주세요.", error: "이름을 입력해 주세요." },
+      // 피드백 3 — 소속(칩) + 세부 소속(입력). placeholder 는 고른 소속 id 에 따라 바뀐다(안 골랐거나 모르는 id 면 비움)
+      affiliation: { label: "소속", error: "소속을 선택해 주세요." },
       org: {
-        label: "소속", hint: "소속 학교·학과 또는 기관·부서명을 입력해 주세요.", error: "소속을 입력해 주세요.",
-        typeLabel: "소속 구분", typeError: "소속 구분을 선택해 주세요.",   // 피드백 2
-        detailLabel: "세부 소속"
+        label: "세부 소속", hint: "소속 학교·학과 또는 기관·부서명을 입력해 주세요.", error: "세부 소속을 입력해 주세요.",
+        placeholder: { jbnu: "예시) 컴퓨터공학과", external: "예시) ○○연구원 연구기획팀" }
       },
+      participantType: { label: "참여자 유형", error: "참여자 유형을 선택해 주세요." },
       phone: { label: "휴대전화번호", placeholder: "예시) 010-1234-5678", error: "휴대전화번호를 확인해 주세요.", hint: "" },  // hint: 영문 전용 — 국문 양식에는 안내 문구 없음 (빈 값이면 표시 안 함)
-      email: { label: "이메일", hint: "행사 전에 행사 관련 자료를 이 주소로 보내 드려요.", placeholder: "예시) name@example.com", error: "이메일 주소를 확인해 주세요." },   // 피드백 2
-      day: { label: "참석일", hint: "참석 예정일을 선택해 주세요.", error: "참석일을 선택해 주세요." },
-      programs: { label: "참석할 프로그램", hint: "참석하실 프로그램을 모두 선택해 주세요.", error: "참석하실 프로그램을 날짜별로 하나 이상 선택해 주세요." },   // 피드백 2
+      email: { label: "이메일", placeholder: "예시) name@example.com", error: "이메일 주소를 확인해 주세요." },   // 피드백 3 — 힌트 삭제(혜택 상자와 중복)
+      // 피드백 3 — 참석일·프로그램은 선택 항목. 날짜 토글(누르면 선택, 다시 누르면 해제) + 고른 날의 프로그램 카드
+      day: {
+        label: "참석일·프로그램", optional: "(선택)",
+        hint: "참석하실 날짜를 누르면 그날 프로그램이 나와요. 아직 정하지 않았다면 비워 두셔도 돼요.",
+        error: "참석일을 확인해 주세요.",   // 서버가 이상한 값을 거절했을 때만
+        day1: "12. 22.(화)", day2: "12. 23.(수)"
+      },
+      programs: {
+        hint: "참석하실 프로그램을 모두 골라 주세요. 고르지 않아도 돼요.",
+        groupTitle: "{date} 프로그램",
+        error: "고르신 날의 프로그램만 선택할 수 있어요."   // 서버가 거절했을 때만
+      },
       consent: {
         label: "개인정보 수집·이용에 동의합니다.",
         required: "(필수)",
@@ -59,20 +74,22 @@ window.RFW_I18N = {
     privacy: {
       title: "개인정보 수집·이용 안내",
       rows: [
-        ["수집 항목", "이름, 소속(구분·세부 소속), 휴대전화번호, 이메일, 참석일·참석 프로그램"],
-        ["수집·이용 목적", "참가 확인, 행사 안내 문자 발송, 행사 자료 이메일 발송, 명찰·좌석 준비, 결과보고 통계"],
+        ["수집 항목", "이름, 소속·세부 소속, 참여자 유형, 휴대전화번호, 이메일, 참석일·참석 프로그램(선택)"],
+        ["수집·이용 목적", "참가 확인, 신청 확인·행사 안내 문자와 이메일 발송, 행사 자료 이메일 발송, 명찰·좌석 준비, 결과보고 통계"],
         ["보유·이용 기간", "행사 종료 6개월 후 파기"],
         ["동의 거부 권리", "동의를 거부할 수 있어요. 다만 동의하지 않으면 사전 참가 신청을 할 수 없어요."]
       ]
     },
 
-    program: { title: "프로그램 안내", note: "세부 시간·장소는 확정 후 안내해 드려요.", time: "시간", content: "주요내용", place: "장소", tbd: "추후 안내" },
+    program: { title: "프로그램 안내", show: "프로그램 안내 보기", note: "세부 시간·장소는 확정 후 안내해 드려요.", time: "시간", content: "주요내용", place: "장소", tbd: "추후 안내" },
 
     done: {
       title: "신청이 완료됐어요",
       receipt: "접수번호",
-      name: "이름", org: "소속", email: "이메일", day: "참석일", programs: "참석 프로그램", when: "일시·장소",
-      mail: "행사 전에 {email} 로 행사 자료를 보내 드릴게요.",
+      name: "이름", org: "소속", participantType: "참여자 유형", email: "이메일", day: "참석일", programs: "참석 프로그램", when: "일시·장소",
+      dayNone: "미정", programsNone: "선택 안 함",
+      mail: "행사 전에 {email} 로 행사 자료를 보내 드릴게요.",   // 설정 confirmMail 이 꺼져 있을 때
+      mailConfirm: "{email} 로 신청 확인 메일을 보냈어요.",       // 설정 confirmMail 이 켜져 있을 때
       sms: "확인 문자를 보냈어요. 문자 속 링크로 언제든 신청 내용을 수정하거나 취소할 수 있어요.",
       edit: "신청 내용 수정"
     },
@@ -119,7 +136,7 @@ window.RFW_I18N = {
   },
 
   en: {
-    topbar: { brand: "JBNU BK21 · Research Fair Week", dates: "Dec 22 – 23, 2026", toggle: "한", toggleLabel: "한국어로 보기" },
+    topbar: { brand: "JBNU BK21 · Research Fair Week", dates: "Dec 22 – 23, 2026", langGroup: "언어 선택 / Language" },
     hero: {
       rfwAlt: "RFW — Research Fair Week key graphic",
       nameKo: "2026 JBNU-BK Research Fair Week",
@@ -133,21 +150,33 @@ window.RFW_I18N = {
       title: "2026 JBNU-BK Research Fair Week Registration",
       body: "You are invited to the 2026 JBNU-BK Research Fair Week, where we share Jeonbuk National University's research achievements and explore the future of the university and the region together. Through presentations by graduate students and researchers, we will review the achievements of BK21 Phase 4 and discuss Phase 5 initiatives and new opportunities for collaboration with local companies and research institutes.",
       schedule: "▪Date : Dec 22 (Tue) – 23 (Wed), 2026",
-      venue: "▪Venue : Jinsudang, Jeonbuk National University"
+      venue: "▪Venue : Jinsudang, Jeonbuk National University",
+      more: "Read more",
+      less: "Show less"
     },
     form: {
       lead: "If you would like to attend, please fill out the form below.",
-      mailNotice: "Once you register, we'll email you the event materials before the event.",
+      benefitsTitle: "Pre-registration benefits",
       name: { label: "Name", hint: "Please enter your full name.", error: "Please enter your name." },
+      affiliation: { label: "Affiliation", error: "Please choose your affiliation." },
       org: {
-        label: "Affiliation", hint: "Please enter your school/department or organization/division.", error: "Please enter your affiliation.",
-        typeLabel: "Affiliation type", typeError: "Please select your affiliation type.",
-        detailLabel: "Affiliation details"
+        label: "Department / Organization", hint: "Enter your school and department, or organization and team.", error: "Please enter your department or organization.",
+        placeholder: { jbnu: "e.g. Dept. of Computer Science", external: "e.g. Research Planning Team, ○○ Institute" }
       },
+      participantType: { label: "Participant type", error: "Please choose your participant type." },
       phone: { label: "Mobile phone", placeholder: "e.g. 010-1234-5678", error: "Please check your mobile phone number.", hint: "Korean mobile number (starts with 010)" },
-      email: { label: "Email", hint: "We'll send the event materials to this address before the event.", placeholder: "e.g. name@example.com", error: "Please check your email address." },
-      day: { label: "Attendance date", hint: "Please select the day you plan to attend.", error: "Please select an attendance date." },
-      programs: { label: "Sessions you'll attend", hint: "Please select all the sessions you plan to attend.", error: "Please select at least one session for each day." },
+      email: { label: "Email", placeholder: "e.g. name@example.com", error: "Please check your email address." },
+      day: {
+        label: "Date & programs", optional: "(optional)",
+        hint: "Tap a date to see its programs. You can leave this blank if you haven't decided yet.",
+        error: "Please check your attendance date.",
+        day1: "Dec 22 (Tue)", day2: "Dec 23 (Wed)"
+      },
+      programs: {
+        hint: "Choose any programs you'd like to attend (optional).",
+        groupTitle: "{date} programs",
+        error: "You can only choose programs on the dates you selected."
+      },
       consent: {
         label: "I agree to the collection and use of personal information.",
         required: "(Required)",
@@ -169,18 +198,20 @@ window.RFW_I18N = {
     privacy: {
       title: "Collection and Use of Personal Information",
       rows: [
-        ["Items collected", "Name, affiliation (type and details), mobile phone number, email, attendance date and sessions"],
-        ["Purpose", "Confirming attendance, event text messages, emailing event materials, name tags and seating, statistics for the final report"],
+        ["Items collected", "Name, affiliation and department/organization, participant type, mobile phone number, email, attendance date and programs (optional)"],
+        ["Purpose", "Confirming attendance, confirmation and event notices by text message and email, emailing event materials, name tags and seating, statistics for the final report"],
         ["Retention", "Destroyed 6 months after the event"],
         ["Right to refuse", "You may refuse, but you cannot pre-register without agreeing."]
       ]
     },
-    program: { title: "Program", note: "Detailed times and rooms will be announced once confirmed.", time: "Time", content: "Program", place: "Venue", tbd: "TBA" },
+    program: { title: "Program", show: "View program", note: "Detailed times and rooms will be announced once confirmed.", time: "Time", content: "Program", place: "Venue", tbd: "TBA" },
     done: {
       title: "You're registered",
       receipt: "Registration No.",
-      name: "Name", org: "Affiliation", email: "Email", day: "Date", programs: "Sessions", when: "When & where",
+      name: "Name", org: "Affiliation", participantType: "Participant type", email: "Email", day: "Date", programs: "Programs", when: "When & where",
+      dayNone: "Not decided", programsNone: "None selected",
       mail: "We'll send the event materials to {email} before the event.",
+      mailConfirm: "We've sent a confirmation email to {email}.",
       sms: "We sent you a confirmation text. Use the link in it to change or cancel your registration anytime.",
       edit: "Edit registration"
     },

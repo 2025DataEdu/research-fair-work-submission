@@ -9,16 +9,18 @@
   var DAY_LABEL = {
     day1: '12월 22일(화) · 리서치 컨퍼런스',
     day2: '12월 23일(수) · BK21 성과공유회',
-    both: '12월 22일(화)~23일(수) · 양일 모두 참석'
+    both: '12월 22일(화)~23일(수) · 양일 모두 참석',
+    '': '미정 · 참석일을 아직 고르지 않음'
   };
-  var DAY_SHORT = { day1: '22일', day2: '23일', both: '양일' };
+  var DAY_SHORT = { day1: '22일', day2: '23일', both: '양일', '': '미정' };
+  var EVENT_END = '2026-12-23T18:00:00+09:00'; // 리마인드 메일은 이 시각 전까지만 보낸다 (서버 mailJobs 와 같음)
   var STATUS_LABEL = { active: '신청', canceled: '취소', all: '전체' };
   var SRC_LABEL = { sms: '문자', qr: '포스터 QR', web: '홈페이지', direct: '직접 접속' };
   var SRC_SUB = { sms: '?src=sms', qr: '?src=qr', web: '?src=web', direct: '경로 값 없음' };
   var KIND_LABEL = { xlsx: '엑셀', csv: 'CSV', badge: '명찰 출력용', stats: '접수 통계 CSV', statsXlsx: '접수 통계 엑셀' };
   var WEEK = ['일', '월', '화', '수', '목', '금', '토'];
   var PAGE_SIZE = 50;
-  var DEFAULT_FILTER = { q: '', day: 'all', includeBoth: true, status: 'active', aff: '', program: '', sort: 'createdAt:desc' };
+  var DEFAULT_FILTER = { q: '', day: 'all', includeBoth: true, status: 'active', aff: '', ptype: '', program: '', sort: 'createdAt:desc' };
   var AFF_OTHER = '기타·미입력';
   var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
   var ID_RE = /^[a-z0-9_-]{1,24}$/;
@@ -27,9 +29,23 @@
     intro: '전북대학교의 연구성과를 나누고 대학과 지역의 미래 발전 방향을 함께 모색하는 2026 JBNU-BK 리서치페어 위크에 여러분을 초대합니다. 대학원생과 연구자의 발표를 통해 BK21 4단계의 성과를 살펴보고, 이를 바탕으로 5단계의 추진 과제와 지역 기업·연구기관과의 새로운 협력 기회를 논의합니다.',
     when: '▪일정 : 2026년 12월 22일(화)~23일(수) ▪장소 : 전북대학교 진수당',
     lead: '참가를 희망하시는 분은 아래 항목을 작성해 주세요.',
-    notice: '신청하시면 행사 전에 행사 관련 자료를 이메일로 보내 드려요.',
-    fields: [['이름', '성함을 입력해 주세요.'], ['소속', '소속 구분을 고르고, 세부 소속에 소속 학교·학과 또는 기관·부서명을 입력해 주세요.'], ['휴대전화번호', '예시) 010-1234-5678'],
-      ['이메일', '행사 전에 행사 관련 자료를 이 주소로 보내 드려요. 예시) name@example.com'], ['참석일', '참석 예정일을 선택해 주세요.'], ['참석할 프로그램', '참석하실 프로그램을 모두 선택해 주세요.']]
+    // 2026-11-25 고객사 피드백(소속·참여자 유형 분리, 혜택 안내, 참석일 선택 항목화) 반영본
+    fields: [['이름', '성함을 입력해 주세요.'],
+      ['소속', '전북대학교 · 외부기관 중 선택 / 세부 소속: 소속 학교·학과 또는 기관·부서명을 입력해 주세요. (예시) 컴퓨터공학과 · 예시) ○○연구원 연구기획팀)'],
+      ['참여자 유형', '목록 중 하나 선택 (목록은 위 ‘참여자 유형’ 설정에서 바꿔요)'],
+      ['휴대전화번호', '예시) 010-1234-5678'],
+      ['이메일', '예시) name@example.com'],
+      ['참석일·프로그램 (선택)', '참석하실 날짜를 누르면 그날 프로그램이 나와요. 아직 정하지 않았다면 비워 두셔도 돼요. / 참석하실 프로그램을 모두 골라 주세요. 고르지 않아도 돼요.']],
+    days: '12. 22.(화) 리서치 컨퍼런스 · 12. 23.(수) BK21 성과공유회 — 날짜 버튼을 둘 다 누르면 양일, 누르지 않으면 미정'
+  };
+  // 설정 목록 편집기: 소속 · 참여자 유형 · 사전등록 혜택 (같은 부품을 쓴다)
+  var LISTS = {
+    affiliations: { el: 'affPanel', pre: 'af', newId: 'aff-', ids: true, min: 1, max: 20, koMax: 30, enMax: 60, noun: '소속', nounObj: '소속을', nounTop: '소속은', countKey: 'byAff',
+      koLabel: '이름 (국문)', enLabel: '이름 (영문)', koPh: '예) 전북대학교', enPh: 'e.g. Jeonbuk National University', koErr: '국문 이름을 입력해 주세요. (30자까지)' },
+    participantTypes: { el: 'typePanel', pre: 'ty', newId: 'type-', ids: true, min: 1, max: 20, koMax: 30, enMax: 60, noun: '참여자 유형', nounObj: '참여자 유형을', nounTop: '참여자 유형은', countKey: 'byType',
+      koLabel: '이름 (국문)', enLabel: '이름 (영문)', koPh: '예) 연구원', enPh: 'e.g. Researcher', koErr: '국문 이름을 입력해 주세요. (30자까지)' },
+    benefits: { el: 'benPanel', pre: 'bn', ids: false, min: 0, max: 5, koMax: 80, enMax: 160, noun: '혜택 문구', nounObj: '혜택 문구를', nounTop: '혜택 문구는',
+      koLabel: '문구 (국문)', enLabel: '문구 (영문, 선택)', koPh: '예) 사전 등록 후 현장 참석자 대상 기념품 제공', enPh: 'e.g. Souvenirs for pre-registered attendees on site', koErr: '국문 문구를 입력해 주세요. (80자까지)' }
   };
 
   /* ---------- 상태 ---------- */
@@ -84,11 +100,13 @@
       setTimeout(function () { el.remove(); }, 3200);
     }
   }
-  /* ---------- 설정 기반 이름표: 소속 구분 · 세부 프로그램 ---------- */
-  function refAffs() { return (S.ref && S.ref.affiliations) || []; }
-  function affOf(id) { var a = refAffs(); for (var i = 0; i < a.length; i++) if (a[i].id === id) return a[i]; return null; }
+  /* ---------- 설정 기반 이름표: 소속 · 참여자 유형 · 세부 프로그램 ---------- */
+  function refList(key) { return (S.ref && S.ref[key]) || []; }
+  function itemOf(key, id) { var a = refList(key); for (var i = 0; i < a.length; i++) if (a[i].id === id) return a[i]; return null; }
+  function affOf(id) { return itemOf('affiliations', id); }
   // 설정에 없는 id 는 id 그대로, 빈 값은 '' (화면에서 '미입력' 등으로 따로 표시)
   function affLabel(id) { var a = affOf(id); return a ? a.ko : (id || ''); }
+  function typeLabel(id) { var a = itemOf('participantTypes', id); return a ? a.ko : (id || ''); }
   function progItems(cfg, day) { return (((cfg || {}).program || {})[day] || {}).items || []; }
   function progInfo(id) {
     var days = ['day1', 'day2'];
@@ -103,8 +121,33 @@
   // 설정에 없는(지워진) 프로그램 id 의 날짜: 접두어로 짐작
   function progDayOf(id) { var p = progInfo(id); return p ? p.day : (/^d2-/.test(id) ? 'day2' : 'day1'); }
   function dayHas(day, dk) { return day === dk || day === 'both'; }
-  function affOrgText(r) { var a = affLabel(r.affType); return (a ? a + ' · ' : '') + (r.org || ''); }
-  function setRef(cfg) { if (cfg) { S.ref = clone(cfg); fillFilterSelects(); } }
+  function affOrgText(r) { var a = affLabel(r.affiliation); return (a ? a + ' · ' : '') + (r.org || ''); }
+  /* 메일 칸 값: 보낸 시각(ISO) | 'ERR 이유' | 'SKIP'(꺼져 있었거나 이메일 없음) | '' (아직) */
+  function mailKind(v) { v = String(v || ''); return !v ? 'none' : v === 'SKIP' ? 'skip' : /^ERR/.test(v) ? 'err' : 'sent'; }
+  function mailHtml(v, r) {
+    var k = mailKind(v);
+    if (k === 'sent') return '보냄 <span class="tnum">' + fmtDT(v, true) + '</span>';
+    if (k === 'err') return '<span class="tag tag--warn">실패</span> ' + esc(String(v).replace(/^ERR\s*/, '')) + ' <span class="muted">· 매시간 다시 보내요(신청 후 3일까지)</span>';
+    if (k === 'skip') return '<span class="muted">보내지 않음 (꺼져 있었거나 이메일 없음)</span>';
+    return '<span class="muted">' + (r.status === 'canceled' ? '보내지 않음 (취소된 신청)' : !r.email ? '이메일 없음' : '아직 안 보냄') + '</span>';
+  }
+  function mailExport(v) {
+    var k = mailKind(v);
+    return k === 'sent' ? fmtDT(v, true) : k === 'err' ? '실패: ' + String(v).replace(/^ERR\s*/, '') : k === 'skip' ? '보내지 않음' : '';
+  }
+  // 서버 설정을 화면용으로 맞춘다: 서버 기록용 _ 항목(_mailStatus 등)은 빼고, 아직 옛 서버면 새 항목을 빈 값으로 채운다
+  function normCfg(c) {
+    c = clone(c);
+    Object.keys(c).forEach(function (k) { if (k.charAt(0) === '_') delete c[k]; });
+    if (!Array.isArray(c.affiliations)) c.affiliations = [];
+    if (!Array.isArray(c.participantTypes)) c.participantTypes = [];
+    if (!Array.isArray(c.benefits)) c.benefits = [];
+    if (typeof c.confirmMail !== 'boolean') c.confirmMail = true;
+    c.reminderAt = c.reminderAt || '';
+    c.materialsUrl = c.materialsUrl || '';
+    return c;
+  }
+  function setRef(cfg) { if (cfg) { S.ref = normCfg(cfg); fillFilterSelects(); } }
   function ensureRef() {
     return S.ref ? Promise.resolve(S.ref) : API.adminGetConfig().then(function (c) { setRef(c); return S.ref; }, function () { return null; });
   }
@@ -128,11 +171,12 @@
   function currentView() { return parseHash().view; }
   function filterFromQs(qs) {
     var f = clone(DEFAULT_FILTER), p = new URLSearchParams(qs);
-    if (['all', 'd22', 'd23', 'both'].indexOf(p.get('day')) >= 0) f.day = p.get('day');
+    if (['all', 'd22', 'd23', 'both', 'none'].indexOf(p.get('day')) >= 0) f.day = p.get('day');
     if (p.get('both') === '0') f.includeBoth = false;
     if (['active', 'canceled', 'all'].indexOf(p.get('status')) >= 0) f.status = p.get('status');
     if (p.get('q')) f.q = p.get('q').slice(0, 60);
     if (ID_RE.test(p.get('aff') || '')) f.aff = p.get('aff');
+    if (ID_RE.test(p.get('ptype') || '')) f.ptype = p.get('ptype');
     if (ID_RE.test(p.get('program') || '')) f.program = p.get('program');
     if (/^(receiptNo|createdAt|name|org|day|status):(asc|desc)$/.test(p.get('sort') || '')) f.sort = p.get('sort');
     return f;
@@ -143,6 +187,7 @@
     if (f.day === 'd22' || f.day === 'd23') p.push('both=' + (f.includeBoth ? 1 : 0));
     p.push('status=' + f.status);
     if (f.aff) p.push('aff=' + encodeURIComponent(f.aff));
+    if (f.ptype) p.push('ptype=' + encodeURIComponent(f.ptype));
     if (f.program) p.push('program=' + encodeURIComponent(f.program));
     if (f.q) p.push('q=' + encodeURIComponent(f.q));
     if (f.sort !== DEFAULT_FILTER.sort) p.push('sort=' + f.sort);
@@ -223,18 +268,19 @@
   }
 
   function renderSummary() {
-    var s = S.summary, b = s.byDay;
+    var s = S.summary, b = s.byDay, none = b.none || 0;
     $('#kpis').removeAttribute('aria-busy');
     $('#dashMeta').textContent = asOfText(s.generatedAt) + ' · 사전 접수 마감 ' + fmtCloseAt(s.closeAt);
     $('#kpis').innerHTML =
-      kpi('전체 신청', s.total, '취소 제외 · 22일만 <b>' + fmtN(b.day1) + '</b> / 23일만 <b>' + fmtN(b.day2) + '</b> / 양일 <b>' + fmtN(b.both) + '</b>', true) +
+      kpi('전체 신청', s.total, '취소 제외 · 22일만 <b>' + fmtN(b.day1) + '</b> / 23일만 <b>' + fmtN(b.day2) + '</b> / 양일 <b>' + fmtN(b.both) + '</b> / 미정 <b>' + fmtN(none) + '</b>', true) +
       kpi('22일 예상 인원', s.perDate.d22, '22일만 <b>' + fmtN(b.day1) + '</b> + 양일 <b>' + fmtN(b.both) + '</b>') +
       kpi('23일 예상 인원', s.perDate.d23, '23일만 <b>' + fmtN(b.day2) + '</b> + 양일 <b>' + fmtN(b.both) + '</b>') +
       kpi('취소', s.canceled, '집계에서 제외 · 신청 합계 <b>' + fmtN(s.createdTotal) + '</b> = 유효 <b>' + fmtN(s.total) + '</b> + 취소 <b>' + fmtN(s.canceled) + '</b>');
 
     // 참석일 선택별 (유효 신청 기준)
-    var maxDay = Math.max(b.day1, b.day2, b.both, 1);
-    $('#dayBreak').innerHTML = '<ul class="hbars hbars--stacked">' + ['day1', 'day2', 'both'].map(function (k) {
+    var maxDay = Math.max(b.day1, b.day2, b.both, none, 1);
+    $('#dayBreak').innerHTML = '<ul class="hbars hbars--stacked">' + ['day1', 'day2', 'both', 'none'].map(function (k) {
+      if (k === 'none') return hbar('<a class="hbar__link" href="' + listHref('day', 'none') + '">미정</a>', '참석일을 아직 고르지 않음 · 날짜별 예상 인원에 넣지 않아요', none, maxDay, '명', s.total);
       return hbar(k === 'both' ? '양일' : DAY_SHORT[k] + '만', DAY_LABEL[k], b[k], maxDay, '명', s.total);
     }).join('') + '</ul>';
 
@@ -257,8 +303,10 @@
       }).join('') + '</div>';
 
     renderConversion(s);
-    renderAffBreak(s);
+    renderListBreak(s, 'affiliations');
+    renderListBreak(s, 'participantTypes');
     renderProgBreak(s);
+    renderMail(s);
 
     $('#trendRecon').innerHTML = '신청일 기준 신규 합계 <b>' + fmtN(s.createdTotal) + '</b>건 = 유효 <b>' + fmtN(s.total) + '</b> + 취소 <b>' + fmtN(s.canceled) + '</b>' +
       (sumOf(s.daily, 'restored') ? ' <span class="recon__note">(취소 처리 ' + fmtN(sumOf(s.daily, 'canceled')) + '건 중 ' + fmtN(sumOf(s.daily, 'restored')) + '건은 복원)</span>' : '');
@@ -450,11 +498,16 @@
       '<thead><tr><th scope="col">날짜</th><th scope="col" class="num">신규 (신청일)</th><th scope="col" class="num">취소 (처리일)</th><th scope="col" class="num">복원</th><th scope="col" class="num">유효 누적</th><th scope="col">비고</th></tr></thead><tbody>' + rows + '</tbody><tfoot>' + foot + '</tfoot></table>';
   }
 
-  /* ---------- 소속 구분별 · 세부 프로그램별 (유효 신청 기준) ---------- */
-  // [{id, label, n}] — 설정 순서, 설정에 없는 구분·빈 값은 맨 뒤 '기타·미입력' 한 줄(있을 때만)
-  function affRows(s) {
-    var by = s.byAff || {}, rows = [], seen = {}, other = 0;
-    if (S.ref) refAffs().forEach(function (a) { seen[a.id] = 1; rows.push({ id: a.id, label: a.ko, n: by[a.id] || 0 }); });
+  /* ---------- 소속별 · 참여자 유형별 · 세부 프로그램별 (유효 신청 기준) ---------- */
+  // 집계 키(서버 요약) · 목록 필터 키 · 화면 위치
+  var BREAK = {
+    affiliations: { by: 'byAff', filter: 'aff', box: '#affBreak', noun: '소속' },
+    participantTypes: { by: 'byType', filter: 'ptype', box: '#typeBreak', noun: '참여자 유형' }
+  };
+  // [{id, label, n}] — 설정 순서, 설정에 없는 값·빈 값은 맨 뒤 '기타·미입력' 한 줄(있을 때만)
+  function listRows(s, key) {
+    var by = s[BREAK[key].by] || {}, rows = [], seen = {}, other = 0;
+    if (S.ref) refList(key).forEach(function (a) { seen[a.id] = 1; rows.push({ id: a.id, label: a.ko, n: by[a.id] || 0 }); });
     else Object.keys(by).forEach(function (k) { if (k !== '_other') { seen[k] = 1; rows.push({ id: k, label: k, n: by[k] || 0 }); } });
     Object.keys(by).forEach(function (k) { if (!seen[k]) other += by[k] || 0; });
     if (other) rows.push({ id: '', label: AFF_OTHER, n: other });
@@ -462,13 +515,42 @@
   }
   function listHref(key, val) { return '#/list?status=active&' + key + '=' + encodeURIComponent(val); }
 
-  function renderAffBreak(s) {
-    if (!s.byAff) { $('#affBreak').innerHTML = '<p class="empty">소속 구분 집계가 아직 없어요. 서버를 새 버전으로 올린 뒤 새로고침해 주세요.</p>'; return; }
-    var rows = affRows(s), max = Math.max.apply(null, rows.map(function (r) { return r.n; }).concat([1]));
-    $('#affBreak').innerHTML = '<ul class="hbars hbars--aff">' + rows.map(function (r) {
-      var label = r.id ? '<a class="hbar__link" href="' + listHref('aff', r.id) + '">' + esc(r.label) + '</a>' : esc(r.label);
-      return hbar(label, r.id ? '' : '설정에 없는 구분 또는 구분 없이 접수', r.n, max, '명', s.total);
+  function renderListBreak(s, key) {
+    var b = BREAK[key];
+    if (!s[b.by]) { $(b.box).innerHTML = '<p class="empty">' + b.noun + ' 집계가 아직 없어요. 서버를 새 버전으로 올린 뒤 새로고침해 주세요.</p>'; return; }
+    var rows = listRows(s, key), max = Math.max.apply(null, rows.map(function (r) { return r.n; }).concat([1]));
+    $(b.box).innerHTML = '<ul class="hbars hbars--aff">' + rows.map(function (r) {
+      var label = r.id ? '<a class="hbar__link" href="' + listHref(b.filter, r.id) + '">' + esc(r.label) + '</a>' : esc(r.label);
+      return hbar(label, r.id ? '' : '설정에 없는 값 또는 입력 없이 접수', r.n, max, '명', s.total);
     }).join('') + '</ul>';
+  }
+
+  /* ---------- 메일 발송 현황 (서버가 보낸다 — 관리자 화면은 보여 주기만) ---------- */
+  function renderMail(s) {
+    var m = s.mail, box = $('#mailBox');
+    if (!m) { box.innerHTML = '<p class="empty">메일 발송 현황이 아직 없어요. 서버를 새 버전으로 올린 뒤 새로고침해 주세요.</p>'; return; }
+    var NA = '<span class="muted">아직 확인 전</span>';
+    function n(v) { return v == null ? '–' : fmtN(v); }
+    var failed = m.confirmFailed ? '<span class="tag tag--warn">' + fmtN(m.confirmFailed) + '</span>' : n(m.confirmFailed);
+    var remindSub = m.reminderAt ? '예약 ' + fmtCloseAt(m.reminderAt) : '예약 없음';
+    var quota = m.quota == null ? NA : '<b class="tnum">' + fmtN(m.quota) + '</b>통' + (m.quota <= 0 ? ' <span class="tag tag--warn">오늘 한도를 다 썼어요 · 다음 시간에 이어서 보내요</span>' : '') +
+      (m.quotaCheckedAt ? ' <span class="muted">· ' + esc(fmtCloseAt(m.quotaCheckedAt)) + ' 확인</span>' : '');
+    box.innerHTML =
+      '<div class="table-wrap table-wrap--compact"><table class="data-table data-table--plain conv-table mail-table">' +
+      '<caption class="sr-only">메일 종류별 보낸 수, 실패 수, 대기 수. 유효 신청(취소 제외) 기준이에요.</caption>' +
+      '<thead><tr><th scope="col">메일</th><th scope="col" class="num">보냄</th><th scope="col" class="num">실패</th><th scope="col" class="num">대기</th></tr></thead><tbody>' +
+      '<tr><th scope="row">신청 확인 메일<small>' + (m.confirmMail ? '켜짐 · 신청 직후 보내요' : '꺼짐 · 새 신청에는 보내지 않아요') + '</small></th>' +
+      '<td class="num">' + n(m.confirmSent) + '</td><td class="num">' + failed + '</td><td class="num">' + n(m.confirmPending) + '</td></tr>' +
+      '<tr><th scope="row">리마인드 메일<small>' + esc(remindSub) + '</small></th>' +
+      '<td class="num">' + n(m.reminderSent) + '</td><td class="num">–</td><td class="num">' + n(m.reminderPending) + '</td></tr>' +
+      '</tbody></table></div>' +
+      '<dl class="dl mail-dl">' +
+      '<dt>남은 하루 한도</dt><dd>' + quota + '</dd>' +
+      '<dt>마지막 발송 작업</dt><dd>' + (m.lastRunAt ? '<span class="tnum">' + esc(fmtCloseAt(m.lastRunAt)) + '</span>' : NA) + '</dd>' +
+      '<dt>행사 자료 링크</dt><dd>' + (m.materialsUrl ? '<a href="' + esc(m.materialsUrl) + '" target="_blank" rel="noopener">' + esc(m.materialsUrl) + '<span class="sr-only"> (새 창)</span></a>' : '<span class="muted">넣지 않음 · 리마인드 메일에 자료 링크가 빠져요</span>') + '</dd>' +
+      (m.lastError ? '<dt>최근 오류</dt><dd class="form-msg is-error">' + esc(m.lastError) + '</dd>' : '') +
+      '</dl>' +
+      '<p class="conv-note">실패한 확인 메일은 신청 후 3일 동안 매시간 다시 보내요. 확인 메일 켜기·끄기, 리마인드 시각, 자료 링크는 <a href="#/settings">설정</a>에서 바꿔요.</p>';
   }
 
   function renderProgBreak(s) {
@@ -527,11 +609,12 @@
       ['22일만 (day1)', b.day1, DAY_LABEL.day1],
       ['23일만 (day2)', b.day2, DAY_LABEL.day2],
       ['양일 (both)', b.both, DAY_LABEL.both],
+      ['미정', b.none || 0, '참석일을 아직 고르지 않음 · 날짜별 예상 인원에 넣지 않음'],
       ['합계', s.total, '유효 신청과 같음'],
       ['22일 예상 인원', s.perDate.d22, '22일만 + 양일'],
       ['23일 예상 인원', s.perDate.d23, '23일만 + 양일'],
       []
-    ].concat(affStatRows(s)).concat(progStatRows(s)).concat([
+    ].concat(listStatRows(s, 'affiliations')).concat(listStatRows(s, 'participantTypes')).concat(progStatRows(s)).concat([
       ['[유입 경로] 기준: 유효 신청(취소 제외)', '건수', '비고'],
       ['문자 (sms)', s.bySrc.sms, ''], ['포스터 QR (qr)', s.bySrc.qr, ''], ['홈페이지 (web)', s.bySrc.web, ''], ['직접 접속 (direct)', s.bySrc.direct, ''],
       ['합계', s.bySrc.sms + s.bySrc.qr + s.bySrc.web + s.bySrc.direct, '유효 신청과 같음'],
@@ -549,12 +632,13 @@
       .concat([[], ['[일별 방문·신청] 기준: 방문 = 접속한 날(KST) · 신청 = 신청일 기준(취소 포함)'], ['날짜', '방문', '신청(건)', '전환율(%)']])
       .concat((s.visitsDaily || []).map(function (d) { return [d.date, d.visits, d.submits, d.visits ? convPct(d.submits / d.visits) : '']; }));
   }
-  // [소속 구분별 인원] 표 (서버가 아직 byAff 를 안 주면 비움)
-  function affStatRows(s) {
-    if (!s.byAff) return [];
-    var rows = affRows(s), sum = rows.reduce(function (a, r) { return a + r.n; }, 0);
-    return [['[소속 구분별 인원] 기준: 유효 신청(취소 제외)', '인원(명)', '비고']]
-      .concat(rows.map(function (r) { return [r.id ? r.label + ' (' + r.id + ')' : r.label, r.n, r.id ? pct(r.n, s.total) + '%' : '설정에 없는 구분 또는 구분 없이 접수']; }))
+  // [소속별 인원] · [참여자 유형별 인원] 표 (서버가 아직 집계를 안 주면 비움)
+  function listStatRows(s, key) {
+    var b = BREAK[key];
+    if (!s[b.by]) return [];
+    var rows = listRows(s, key), sum = rows.reduce(function (a, r) { return a + r.n; }, 0);
+    return [['[' + b.noun + '별 인원] 기준: 유효 신청(취소 제외)', '인원(명)', '비고']]
+      .concat(rows.map(function (r) { return [r.id ? r.label + ' (' + r.id + ')' : r.label, r.n, r.id ? pct(r.n, s.total) + '%' : '설정에 없는 값 또는 입력 없이 접수']; }))
       .concat([['합계', sum, sum === s.total ? '유효 신청과 같음' : '유효 신청과 다름 — 개발팀 확인 필요'], []]);
   }
   // [세부 프로그램별 인원] 표 — 한 사람이 여러 개를 고를 수 있어 합계는 인원보다 클 수 있다
@@ -609,26 +693,31 @@
     var f = S.filter;
     if (f.day === 'all') return '참석일 전체';
     if (f.day === 'both') return '양일 신청자만';
+    if (f.day === 'none') return '참석일 미정만';
     var d = f.day === 'd22' ? '22일' : '23일';
     return f.includeBoth ? d + ' 참석자 (' + d + '만 + 양일)' : d + '만 신청자 (양일 제외)';
   }
   function filterLabel() {
     var f = S.filter, parts = ['상태 ' + STATUS_LABEL[f.status], dayFilterText()];
-    if (f.aff) parts.push('소속 구분 ' + affLabel(f.aff));
+    if (f.aff) parts.push('소속 ' + affLabel(f.aff));
+    if (f.ptype) parts.push('참여자 유형 ' + typeLabel(f.ptype));
     if (f.program) parts.push('프로그램 ' + progName(f.program));
     if (f.q) parts.push('검색 "' + f.q + '"');
     return parts.join(' · ');
   }
-  function apiFilter() { return { q: S.filter.q, day: apiDay(), status: S.filter.status, aff: S.filter.aff, program: S.filter.program, sort: S.filter.sort, label: filterLabel() }; }
-  function isDefaultFilter() { var f = S.filter, d = DEFAULT_FILTER; return f.q === d.q && f.day === d.day && f.status === d.status && !f.aff && !f.program; }
+  function apiFilter() { return { q: S.filter.q, day: apiDay(), status: S.filter.status, aff: S.filter.aff, ptype: S.filter.ptype, program: S.filter.program, sort: S.filter.sort, label: filterLabel() }; }
+  function isDefaultFilter() { var f = S.filter, d = DEFAULT_FILTER; return f.q === d.q && f.day === d.day && f.status === d.status && !f.aff && !f.ptype && !f.program; }
 
-  // 소속 구분·세부 프로그램 고르기 상자: 설정이 바뀔 때만 다시 만든다(고르는 중에 목록이 다시 그려져도 초점 유지)
+  // 소속·참여자 유형·세부 프로그램 고르기 상자: 설정이 바뀔 때만 다시 만든다(고르는 중에 목록이 다시 그려져도 초점 유지)
+  function listOptions(key, cur) {
+    var h = '<option value="">전체</option>' + refList(key).map(function (a) { return '<option value="' + esc(a.id) + '">' + esc(a.ko) + '</option>'; }).join('');
+    if (cur && !itemOf(key, cur)) h += '<option value="' + esc(cur) + '">' + esc(cur) + ' (설정에 없음)</option>';
+    return h;
+  }
   function fillFilterSelects() {
-    var fa = $('#fAff'), fp = $('#fProg'), f = S.filter;
-    if (!fa || !fp) return;
-    var affs = refAffs();
-    var ah = '<option value="">전체</option>' + affs.map(function (a) { return '<option value="' + esc(a.id) + '">' + esc(a.ko) + '</option>'; }).join('');
-    if (f.aff && !affOf(f.aff)) ah += '<option value="' + esc(f.aff) + '">' + esc(f.aff) + ' (설정에 없음)</option>';
+    var fa = $('#fAff'), ft = $('#fType'), fp = $('#fProg'), f = S.filter;
+    if (!fa || !fp || !ft) return;
+    var ah = listOptions('affiliations', f.aff), th = listOptions('participantTypes', f.ptype);
     var ph = '<option value="">전체</option>' + ['day1', 'day2'].map(function (dk) {
       var items = progItems(S.ref, dk);
       if (!items.length) return '';
@@ -637,8 +726,9 @@
     }).join('');
     if (f.program && !progInfo(f.program)) ph += '<option value="' + esc(f.program) + '">' + esc(f.program) + ' (삭제됨)</option>';
     if (fa.rfwHtml !== ah) { fa.innerHTML = ah; fa.rfwHtml = ah; }
+    if (ft.rfwHtml !== th) { ft.innerHTML = th; ft.rfwHtml = th; }
     if (fp.rfwHtml !== ph) { fp.innerHTML = ph; fp.rfwHtml = ph; }
-    fa.value = f.aff; fp.value = f.program;
+    fa.value = f.aff; ft.value = f.ptype; fp.value = f.program;
   }
 
   function setRadios(root, attr, value) {
@@ -690,7 +780,7 @@
     }).catch(function (e) {
       if (req !== S.listReq) return;
       $('#resultText').textContent = '목록을 불러오지 못했어요.';
-      $('#listBody').innerHTML = '<tr class="list-empty"><td colspan="7"><p>' + esc(errMsg(e)) + '</p><button type="button" class="btn btn--outline btn--sm" data-retry-list>다시 불러오기</button></td></tr>';
+      $('#listBody').innerHTML = '<tr class="list-empty"><td colspan="8"><p>' + esc(errMsg(e)) + '</p><button type="button" class="btn btn--outline btn--sm" data-retry-list>다시 불러오기</button></td></tr>';
       $('#pager').innerHTML = '';
     }).then(function () { $('#listWrap').removeAttribute('aria-busy'); });
   }
@@ -707,11 +797,12 @@
         '<td data-col="created" class="tnum">' + fmtDT(r.createdAt) + '</td>' +
         '<td data-col="name" class="cell-name"><div class="name-wrap"><button type="button" class="row-open" tabindex="' + (r.receiptNo === roveNo ? 0 : -1) + '" title="' + esc(r.name) + '">' + esc(r.name) +
         '<span class="sr-only"> · ' + esc(r.receiptNo) + ' 상세 열기</span></button>' + (r.lang === 'en' ? '<span class="lang" title="영문 화면 신청">EN</span>' : '') + '</div></td>' +
-        '<td data-col="org" class="cell-org" title="' + esc(affOrgText(r)) + '">' + (r.affType ? '<span class="aff-tag">' + esc(affLabel(r.affType)) + '</span>' : '') + esc(r.org) + '</td>' +
+        '<td data-col="org" class="cell-org" title="' + esc(affOrgText(r)) + '">' + (r.affiliation ? '<span class="aff-tag">' + esc(affLabel(r.affiliation)) + '</span>' : '') + esc(r.org) + '</td>' +
+        '<td data-col="ptype" class="cell-ptype" title="' + esc(typeLabel(r.participantType)) + '">' + (r.participantType ? esc(typeLabel(r.participantType)) : '<span class="muted">미입력</span>') + '</td>' +
         '<td data-col="phone" class="tnum">' + esc(r.phoneMasked) + '</td>' +
-        '<td data-col="day"><span class="day-chip' + (r.day === 'both' ? ' day-chip--both' : '') + '" title="' + esc(DAY_LABEL[r.day] + (r.programs && r.programs.length ? ' — ' + progNames(r.programs) : '')) + '">' + DAY_SHORT[r.day] + '</span></td>' +
+        '<td data-col="day"><span class="day-chip' + (r.day === 'both' ? ' day-chip--both' : '') + '" title="' + esc(DAY_LABEL[r.day || ''] + (r.programs && r.programs.length ? ' — ' + progNames(r.programs) : '')) + '">' + DAY_SHORT[r.day || ''] + '</span></td>' +
         '<td data-col="status"><span class="st st--' + r.status + '">' + STATUS_LABEL[r.status] + '</span></td></tr>';
-    }).join('') : '<tr class="list-empty"><td colspan="7"><p>조건에 맞는 신청이 없어요. 검색어나 필터를 바꿔 보세요.</p>' +
+    }).join('') : '<tr class="list-empty"><td colspan="8"><p>조건에 맞는 신청이 없어요. 검색어나 필터를 바꿔 보세요.</p>' +
       (isDefaultFilter() ? '' : '<button type="button" class="btn btn--outline btn--sm" data-reset-filter>필터 초기화</button>') + '</td></tr>';
 
     var pager = $('#pager');
@@ -756,6 +847,7 @@
     radioGroup($('#dayChips'), 'data-day', function (v) { setFilter({ day: v }); });
     $('#includeBoth').addEventListener('change', function () { setFilter({ includeBoth: this.checked }); });
     $('#fAff').addEventListener('change', function () { setFilter({ aff: this.value }); });
+    $('#fType').addEventListener('change', function () { setFilter({ ptype: this.value }); });
     $('#fProg').addEventListener('change', function () { setFilter({ program: this.value }); });
     $all('#listTable th[data-sort] button').forEach(function (btn) {
       btn.addEventListener('click', function () {
@@ -826,19 +918,21 @@
     var r = S.drawer, canceled = r.status === 'canceled';
     $('#drawerNo').textContent = r.receiptNo;
     var dis = canceled ? ' disabled' : '';
-    var dayRadios = ['day1', 'day2', 'both'].map(function (k) {
-      return '<label class="radio"><input type="radio" name="d-day" value="' + k + '"' + (r.day === k ? ' checked' : '') + dis + '>' + esc(DAY_LABEL[k]) + '</label>';
+    var curDay = r.day || '';
+    var dayRadios = ['day1', 'day2', 'both', ''].map(function (k) {
+      return '<label class="radio"><input type="radio" name="d-day" value="' + k + '"' + (curDay === k ? ' checked' : '') + dis + '>' + esc(DAY_LABEL[k]) + '</label>';
     }).join('');
-    // 소속 구분: 설정에 없는 값(빈 값·지워진 구분)이면 그 값을 첫 선택지로 남겨 '바뀌지 않음'으로 둔다
-    var affs = refAffs(), affKnown = !!affOf(r.affType);
-    var affOpts = (affKnown ? '' : '<option value="' + esc(r.affType || '') + '" selected>' + (r.affType ? esc(r.affType) + ' (설정에 없음)' : '선택해 주세요') + '</option>') +
-      affs.map(function (a) { return '<option value="' + esc(a.id) + '"' + (a.id === r.affType ? ' selected' : '') + '>' + esc(a.ko) + '</option>'; }).join('');
-    // 세부 프로그램: 날짜별 묶음, 고른 참석일의 묶음만 보인다
+    // 소속·참여자 유형: 설정에 없는 값(빈 값·지워진 항목)이면 그 값을 첫 선택지로 남겨 '바뀌지 않음'으로 둔다
+    function selOpts(key, cur) {
+      return (itemOf(key, cur) ? '' : '<option value="' + esc(cur || '') + '" selected>' + (cur ? esc(cur) + ' (설정에 없음)' : '선택해 주세요') + '</option>') +
+        refList(key).map(function (a) { return '<option value="' + esc(a.id) + '"' + (a.id === cur ? ' selected' : '') + '>' + esc(a.ko) + '</option>'; }).join('');
+    }
+    // 세부 프로그램: 날짜별 묶음, 고른 참석일의 묶음만 보인다 (선택 항목 — 안 골라도 된다)
     var mine = r.programs || [];
     var progGroups = ['day1', 'day2'].map(function (dk) {
       var items = progItems(S.ref, dk);
       var gone = mine.filter(function (id) { return !progInfo(id) && progDayOf(id) === dk; });
-      return '<div class="prog-pick" data-prog-group="' + dk + '"' + (dayHas(r.day, dk) ? '' : ' hidden') + '>' +
+      return '<div class="prog-pick" data-prog-group="' + dk + '"' + (dayHas(curDay, dk) ? '' : ' hidden') + '>' +
         '<p class="prog-pick__day">' + esc(DAY_LABEL[dk]) + '</p>' +
         (items.length ? items.map(function (it) {
           return '<label class="radio"><input type="checkbox" name="d-prog" value="' + esc(it.id) + '"' + (mine.indexOf(it.id) >= 0 ? ' checked' : '') + dis + '>' + esc(it.ko || it.id) + '</label>';
@@ -851,12 +945,15 @@
       '<dt>상태</dt><dd><span class="st st--' + r.status + '">' + STATUS_LABEL[r.status] + '</span></dd>' +
       '<dt>신청일시</dt><dd class="tnum">' + fmtDT(r.createdAt, true) + '</dd>' +
       '<dt>수정일시</dt><dd class="tnum">' + fmtDT(r.updatedAt, true) + '</dd>' +
-      '<dt>소속</dt><dd>' + (r.affType ? '' : '<span class="muted">구분 미입력 · </span>') + esc(affOrgText(r)) + '</dd>' +
+      '<dt>소속</dt><dd>' + (r.affiliation ? '' : '<span class="muted">소속 미입력 · </span>') + esc(affOrgText(r)) + '</dd>' +
+      '<dt>참여자 유형</dt><dd>' + (r.participantType ? esc(typeLabel(r.participantType)) : '<span class="muted">미입력</span>') + '</dd>' +
       '<dt>이메일</dt><dd>' + (r.email ? '<a href="mailto:' + esc(r.email) + '">' + esc(r.email) + '</a>' : '<span class="muted">미입력</span>') + '</dd>' +
-      '<dt>참석일</dt><dd>' + esc(DAY_LABEL[r.day]) + '</dd>' +
+      '<dt>참석일</dt><dd>' + esc(DAY_LABEL[curDay]) + '</dd>' +
       '<dt>세부 프로그램</dt><dd>' + (mine.length ? '<ul class="dd-list">' + mine.map(function (id) {
         return '<li>' + DAY_SHORT[progDayOf(id)] + ' · ' + esc(progName(id)) + (progInfo(id) ? '' : ' <span class="tag tag--muted">삭제됨</span>') + '</li>';
-      }).join('') + '</ul>' : '<span class="muted">미입력</span>') + '</dd>' +
+      }).join('') + '</ul>' : '<span class="muted">선택 안 함</span>') + '</dd>' +
+      '<dt>확인 메일</dt><dd>' + mailHtml(r.mailConfirm, r) + '</dd>' +
+      '<dt>리마인드 메일</dt><dd>' + mailHtml(r.mailReminder, r) + '</dd>' +
       '<dt>휴대전화번호</dt><dd class="tnum">' + esc(r.phoneMasked) + '</dd>' +
       '<dt>개인정보 동의</dt><dd class="tnum">' + fmtDT(r.consentAt, true) + '</dd>' +
       '<dt>신청 화면</dt><dd>' + (r.lang === 'en' ? '영문' : '국문') + ' · 유입 ' + SRC_LABEL[r.src] + '</dd></dl></section>' +
@@ -866,16 +963,18 @@
       '<form class="form-stack" id="editForm" novalidate>' +
       '<div class="field"><label for="d-name">이름</label><input id="d-name" type="text" maxlength="40" autocomplete="off" value="' + esc(r.name) + '"' + dis + ' aria-describedby="d-name-err"><p class="field__error" id="d-name-err" hidden>이름을 입력해 주세요.</p></div>' +
       '<div class="field-pair">' +
-      '<div class="field"><label for="d-aff">소속 구분</label><select id="d-aff"' + dis + ' aria-describedby="d-aff-err">' + affOpts + '</select><p class="field__error" id="d-aff-err" hidden>소속 구분을 선택해 주세요.</p></div>' +
-      '<div class="field"><label for="d-org">세부 소속</label><input id="d-org" type="text" maxlength="60" autocomplete="off" value="' + esc(r.org) + '"' + dis + ' aria-describedby="d-org-err"><p class="field__error" id="d-org-err" hidden>소속을 입력해 주세요.</p></div>' +
+      '<div class="field"><label for="d-aff">소속</label><select id="d-aff"' + dis + ' aria-describedby="d-aff-err">' + selOpts('affiliations', r.affiliation) + '</select><p class="field__error" id="d-aff-err" hidden>소속을 선택해 주세요.</p></div>' +
+      '<div class="field"><label for="d-org">세부 소속</label><input id="d-org" type="text" maxlength="60" autocomplete="off" value="' + esc(r.org) + '"' + dis + ' aria-describedby="d-org-err"><p class="field__error" id="d-org-err" hidden>세부 소속을 입력해 주세요.</p></div>' +
       '</div>' +
+      '<div class="field"><label for="d-type">참여자 유형</label><select id="d-type"' + dis + ' aria-describedby="d-type-err">' + selOpts('participantTypes', r.participantType) + '</select><p class="field__error" id="d-type-err" hidden>참여자 유형을 선택해 주세요.</p></div>' +
       '<div class="field"><label for="d-phone">휴대전화번호 (바꿀 때만 입력)</label><input id="d-phone" type="tel" inputmode="numeric" autocomplete="off" placeholder="현재 ' + esc(r.phoneMasked) + '"' + dis + ' aria-describedby="d-phone-help d-phone-err">' +
       '<p class="field__help" id="d-phone-help">목록에서는 전체 번호를 보여 주지 않아요. 새 번호를 넣으면 바뀌어요.</p><p class="field__error" id="d-phone-err" hidden>휴대전화번호를 확인해 주세요.</p></div>' +
       '<div class="field"><label for="d-email">이메일</label><input id="d-email" type="email" maxlength="100" autocomplete="off" placeholder="예시) name@example.com" value="' + esc(r.email || '') + '"' + dis + ' aria-describedby="d-email-err"><p class="field__error" id="d-email-err" hidden>이메일 주소를 확인해 주세요.</p></div>' +
-      '<fieldset class="radio-list"><legend>참석일</legend>' + dayRadios + '</fieldset>' +
-      '<fieldset class="radio-list prog-fieldset" id="d-prog" aria-describedby="d-prog-help d-prog-err"><legend>세부 프로그램</legend>' +
-      '<p class="field__help" id="d-prog-help">고른 참석일마다 하나 이상 골라 주세요. 참석일을 바꾸면 그날 프로그램이 나와요.</p>' + progGroups +
-      '<p class="field__error" id="d-prog-err" hidden>참석하실 프로그램을 날짜별로 하나 이상 선택해 주세요.</p></fieldset>' +
+      '<fieldset class="radio-list"><legend>참석일 (선택)</legend>' + dayRadios + '</fieldset>' +
+      '<fieldset class="radio-list prog-fieldset" id="d-prog" aria-describedby="d-prog-help d-prog-err"><legend>세부 프로그램 (선택)</legend>' +
+      '<p class="field__help" id="d-prog-help">고른 참석일의 프로그램만 나와요. 안 골라도 돼요. 참석일을 ‘미정’으로 바꾸면 고른 프로그램이 모두 지워져요.</p>' + progGroups +
+      '<p class="field__help" data-prog-none' + (curDay ? ' hidden' : '') + '>참석일이 미정이라 고를 프로그램이 없어요.</p>' +
+      '<p class="field__error" id="d-prog-err" hidden>고른 참석일의 프로그램만 선택할 수 있어요.</p></fieldset>' +
       '<div class="form-actions"><button type="submit" class="btn btn--outline" id="btnEditSave" disabled' + (canceled ? ' hidden' : '') + '>수정 저장</button><p class="form-msg" id="editMsg" role="status"></p></div>' +
       '</form></section>' +
 
@@ -902,34 +1001,32 @@
   function editPatch() {
     var r = S.drawer, p = {};
     var name = $('#d-name').value.trim(), org = $('#d-org').value.trim(), phone = digits($('#d-phone').value);
-    var aff = $('#d-aff').value, email = $('#d-email').value.trim().toLowerCase();
-    var dayEl = $('input[name="d-day"]:checked'), day = dayEl && dayEl.value;
+    var aff = $('#d-aff').value, ptype = $('#d-type').value, email = $('#d-email').value.trim().toLowerCase();
+    var dayEl = $('input[name="d-day"]:checked'), day = dayEl ? dayEl.value : (r.day || '');
     if (name !== r.name) p.name = name;
-    if (aff !== (r.affType || '')) p.affType = aff;
+    if (aff !== (r.affiliation || '')) p.affiliation = aff;
+    if (ptype !== (r.participantType || '')) p.participantType = ptype;
     if (org !== r.org) p.org = org;
     if (phone) p.phone = phone;
     if (email !== (r.email || '')) p.email = email;
-    if (day && day !== r.day) p.day = day;
+    if (day !== (r.day || '')) p.day = day; // '' = 미정
     // 프로그램: 참석일이 바뀌었거나 고른 것이 달라졌을 때만 보낸다(지워진 프로그램 id 는 비교에서 뺀다 → 열자마자 '수정됨'이 되지 않게)
-    var progs = pickedPrograms(day || r.day);
+    var progs = pickedPrograms(day);
     var base = (r.programs || []).filter(function (id) { return !!progInfo(id); });
-    if (p.day || progs.join(',') !== base.join(',')) p.programs = progs;
+    if ('day' in p || progs.join(',') !== base.join(',')) p.programs = progs;
     return p;
-  }
-  // 고른 참석일마다(그날 프로그램이 있으면) 최소 1개
-  function programsOk(list, day) {
-    return ['day1', 'day2'].every(function (dk) {
-      if (!dayHas(day, dk) || !progItems(S.ref, dk).length) return true;
-      return list.some(function (id) { return progDayOf(id) === dk; });
-    });
   }
 
   function bindDrawer() {
     var form = $('#editForm');
     function onEdit(e) {
       if (e.target.id === 'd-phone') e.target.value = hyphenPhone(e.target.value);
+      // 고친 칸의 오류 표시는 바로 지운다 (다시 저장할 때 다시 확인)
+      var errEl = e.target.id && $('#' + e.target.id + '-err');
+      if (errEl && !errEl.hidden) { errEl.hidden = true; e.target.setAttribute('aria-invalid', 'false'); }
       if (e.target.name === 'd-day') {
         $all('[data-prog-group]', form).forEach(function (g) { g.hidden = !dayHas(e.target.value, g.getAttribute('data-prog-group')); });
+        $('[data-prog-none]', form).hidden = !!e.target.value;
       }
       var dirty = Object.keys(editPatch()).length > 0;
       $('#btnEditSave').disabled = !dirty;
@@ -943,11 +1040,11 @@
       e.preventDefault();
       var p = editPatch(), errs = {};
       if ('name' in p && (!p.name || p.name.length > 40)) errs.name = 1;
-      if ('affType' in p && !affOf(p.affType)) errs.affType = 1;
+      if ('affiliation' in p && !affOf(p.affiliation)) errs.affiliation = 1;
+      if ('participantType' in p && !itemOf('participantTypes', p.participantType)) errs.participantType = 1;
       if ('org' in p && (!p.org || p.org.length > 60)) errs.org = 1;
       if ('phone' in p && !/^01[016789]\d{7,8}$/.test(p.phone)) errs.phone = 1;
       if ('email' in p && (!p.email || p.email.length > 100 || !EMAIL_RE.test(p.email))) errs.email = 1;
-      if ('programs' in p && !programsOk(p.programs, p.day || S.drawer.day)) errs.programs = 1;
       showFieldErrors(errs);
       if (Object.keys(errs).length) return;
       var btn = $('#btnEditSave'); busy(btn, true);
@@ -976,7 +1073,7 @@
   }
 
   // 오류 키(서버 fields 와 같음) → 입력칸 id
-  var EDIT_FIELDS = [['name', 'd-name'], ['affType', 'd-aff'], ['org', 'd-org'], ['phone', 'd-phone'], ['email', 'd-email'], ['programs', 'd-prog']];
+  var EDIT_FIELDS = [['name', 'd-name'], ['affiliation', 'd-aff'], ['org', 'd-org'], ['participantType', 'd-type'], ['phone', 'd-phone'], ['email', 'd-email'], ['programs', 'd-prog']];
   function showFieldErrors(errs) {
     var first = null;
     EDIT_FIELDS.forEach(function (x) {
@@ -1003,17 +1100,19 @@
     API.adminGetSummary().then(function (s) { S.summary = s; if (currentView() === 'dashboard') renderSummary(); }).catch(function () {});
   }
 
-  var HIST_FIELD = { name: '이름', affType: '소속 구분', org: '세부 소속', phone: '휴대전화번호', email: '이메일', day: '참석일', programs: '세부 프로그램', status: '상태' };
-  // 이력 값: 소속 구분은 이름으로, 세부 프로그램(쉼표 문자열 또는 배열)은 이름 목록으로, 이메일은 서버가 가린 값 그대로
+  // affType: 피드백 2 때의 '소속 구분' 이력(지금은 없는 필드) — 남아 있으면 그대로 보여 준다
+  var HIST_FIELD = { name: '이름', affiliation: '소속', participantType: '참여자 유형', affType: '소속 구분(이전)', org: '세부 소속', phone: '휴대전화번호', email: '이메일', day: '참석일', programs: '세부 프로그램', status: '상태' };
+  // 이력 값: 소속·참여자 유형은 이름으로, 세부 프로그램(쉼표 문자열 또는 배열)은 이름 목록으로, 참석일 ''·'미정' 은 미정, 이메일은 서버가 가린 값 그대로
   function histVal(k, v) {
     if (k === 'programs') {
       var ids = (Array.isArray(v) ? v : String(v == null ? '' : v).split(',')).filter(function (x) { return x; });
       return ids.length ? progNames(ids) : '없음';
     }
+    if (k === 'day') return v == null || v === '' ? '미정' : DAY_SHORT[v] || v;
     if (v == null || v === '') return '없음';
-    if (k === 'day') return DAY_SHORT[v] || v;
     if (k === 'status') return STATUS_LABEL[v] || v;
-    if (k === 'affType') return affLabel(v);
+    if (k === 'affiliation') return affLabel(v);
+    if (k === 'participantType') return typeLabel(v);
     return v;
   }
   function loadHistory(no) {
@@ -1054,22 +1153,25 @@
   /* =========================================================
      3. 내보내기
      ========================================================= */
-  var COLS = ['접수번호', '신청일시', '수정일시', '상태', '이름', '소속 구분', '세부 소속', '휴대전화번호', '이메일', '참석일', '세부 프로그램', '참석일(저장값)', '언어', '유입경로', '개인정보동의시각'];
-  var COL_W = [16, 17, 17, 6, 12, 12, 32, 15, 28, 34, 48, 10, 6, 10, 17];
-  // 사람이 적은 값(이름·소속·이메일·프로그램 이름)은 CSV 에서 csvCell 이 수식 주입을 막는다
+  var COLS = ['접수번호', '신청일시', '수정일시', '상태', '이름', '소속', '세부 소속', '참여자 유형', '휴대전화번호', '이메일', '참석일', '세부 프로그램', '확인 메일', '리마인드 메일', '참석일(저장값)', '언어', '유입경로', '개인정보동의시각'];
+  var COL_W = [16, 17, 17, 6, 12, 12, 28, 18, 15, 28, 34, 48, 17, 17, 10, 6, 10, 17];
+  // 사람이 적은 값(이름·소속·이메일·프로그램 이름)은 CSV 에서 csvCell 이 수식 주입을 막는다.
+  // 참석일 미정은 '미정 · …', 저장값 칸은 빈 값. 메일 칸: 보낸 시각 | 실패: 이유 | 보내지 않음 | 빈 값(아직)
   function rowAoa(r) {
-    return [r.receiptNo, fmtDT(r.createdAt, true), fmtDT(r.updatedAt, true), STATUS_LABEL[r.status], r.name, affLabel(r.affType), r.org, r.phone, r.email || '',
-      DAY_LABEL[r.day], progNames(r.programs), r.day, r.lang === 'en' ? '영문' : '국문', SRC_LABEL[r.src], fmtDT(r.consentAt, true)];
+    return [r.receiptNo, fmtDT(r.createdAt, true), fmtDT(r.updatedAt, true), STATUS_LABEL[r.status], r.name, affLabel(r.affiliation), r.org, typeLabel(r.participantType), r.phone, r.email || '',
+      DAY_LABEL[r.day || ''], progNames(r.programs), mailExport(r.mailConfirm), mailExport(r.mailReminder), r.day || '', r.lang === 'en' ? '영문' : '국문', SRC_LABEL[r.src], fmtDT(r.consentAt, true)];
   }
-  // 명찰 시트: 22일 = day1 + both, 23일 = day2 + both (취소 제외), 이름 가나다순
+  // 명찰 시트: 22일 = day1 + both, 23일 = day2 + both, 미정 = 참석일 미정 (모두 취소 제외), 이름 가나다순
   function badgeSplit(rows) {
     var act = rows.filter(function (r) { return r.status === 'active'; });
     return {
       all: act,
-      d22: act.filter(function (r) { return r.day !== 'day2'; }),
-      d23: act.filter(function (r) { return r.day !== 'day1'; })
+      d22: act.filter(function (r) { return dayHas(r.day, 'day1'); }),
+      d23: act.filter(function (r) { return dayHas(r.day, 'day2'); }),
+      none: act.filter(function (r) { return !r.day; })
     };
   }
+  function badgeSub(bs) { return '22일 시트 ' + fmtN(bs.d22.length) + ' · 23일 시트 ' + fmtN(bs.d23.length) + (bs.none.length ? ' · 미정 시트 ' + fmtN(bs.none.length) : ''); }
 
   function setCard(kind, countHtml, why) {
     $('#cnt-' + kind).innerHTML = countHtml;
@@ -1085,11 +1187,12 @@
     syncFilterUI();
     setRadios($('#exportDays'), 'data-xday', f.day);
     var tags = ['<span class="tag' + (f.status !== 'active' ? ' tag--warn' : '') + '">상태: ' + STATUS_LABEL[f.status] + '</span>', '<span class="tag">' + esc(dayFilterText()) + '</span>'];
-    if (f.aff) tags.push('<span class="tag tag--warn">소속 구분: ' + esc(affLabel(f.aff)) + '</span>');
+    if (f.aff) tags.push('<span class="tag tag--warn">소속: ' + esc(affLabel(f.aff)) + '</span>');
+    if (f.ptype) tags.push('<span class="tag tag--warn">참여자 유형: ' + esc(typeLabel(f.ptype)) + '</span>');
     if (f.program) tags.push('<span class="tag tag--warn">프로그램: ' + esc(progName(f.program)) + '</span>');
     if (f.q) tags.push('<span class="tag tag--warn">검색어: ' + esc(f.q) + '</span>');
-    var stale = f.q || f.status !== 'active' || f.aff || f.program;
-    $('#filterSummary').innerHTML = tags.join('') + (stale ? '<span class="filter-summary__warn">검색어·상태·소속 구분·프로그램 조건이 남아 있어요. 필요 없으면 ‘조건 초기화’를 눌러 주세요.</span>' : '');
+    var stale = f.q || f.status !== 'active' || f.aff || f.ptype || f.program;
+    $('#filterSummary').innerHTML = tags.join('') + (stale ? '<span class="filter-summary__warn">검색어·상태·소속·참여자 유형·프로그램 조건이 남아 있어요. 필요 없으면 ‘조건 초기화’를 눌러 주세요.</span>' : '');
     $('#btnResetFilter').disabled = isDefaultFilter() && f.includeBoth;
     $('#cols-xlsx').textContent = '열 ' + COLS.length + '개: ' + COLS.join(' · ') + '. 휴대전화번호와 이메일은 전체 값이에요. 두 번째 시트에 내보낸 조건과 담당자를 적어요.';
     ['xlsx', 'csv', 'badge', 'stats'].forEach(function (k) { $('#cnt-' + k).textContent = '세는 중…'; });
@@ -1101,7 +1204,7 @@
       var n = res.rows.length, bs = badgeSplit(res.rows), none = n ? '' : '현재 조건에 맞는 신청이 없어 내려받을 수 없어요. 조건을 바꾸거나 초기화해 주세요.';
       setCard('xlsx', '<b>' + fmtN(n) + '</b>건', none);
       setCard('csv', '<b>' + fmtN(n) + '</b>건', none);
-      setCard('badge', '<b>' + fmtN(bs.all.length) + '</b>명 <span class="export-card__sub">취소 제외 · 22일 시트 ' + fmtN(bs.d22.length) + ' · 23일 시트 ' + fmtN(bs.d23.length) + '</span>',
+      setCard('badge', '<b>' + fmtN(bs.all.length) + '</b>명 <span class="export-card__sub">취소 제외 · ' + badgeSub(bs) + '</span>',
         bs.all.length ? '' : (n ? '현재 조건의 ' + fmtN(n) + '건이 모두 취소 건이라 명찰에 넣을 사람이 없어요. 상태를 ‘신청’으로 바꿔 주세요.' : none));
     }).catch(function (e) {
       if (req !== S.exportReq) return;
@@ -1153,18 +1256,20 @@
       } else if (kind === 'badge') {
         var bs = badgeSplit(rows), byName = function (a, b) { return a.name.localeCompare(b.name, 'ko'); };
         var wb2 = XLSX.utils.book_new();
-        [['22일', bs.d22], ['23일', bs.d23]].forEach(function (x) {
+        // 명찰 열: 이름 | 소속 · 세부 소속 | 참여자 유형 | 참석일
+        [['22일', bs.d22], ['23일', bs.d23], ['미정', bs.none]].forEach(function (x) {
           if (!x[1].length) return;
           var list = x[1].slice().sort(byName);
-          var sh = XLSX.utils.aoa_to_sheet([['이름', '소속 구분', '세부 소속', '참석일']].concat(list.map(function (r) { return [r.name, affLabel(r.affType), r.org, DAY_SHORT[r.day]]; })));
-          sh['!cols'] = [{ wch: 18 }, { wch: 12 }, { wch: 40 }, { wch: 8 }];
+          var sh = XLSX.utils.aoa_to_sheet([['이름', '소속 · 세부 소속', '참여자 유형', '참석일']].concat(list.map(function (r) { return [r.name, affOrgText(r), typeLabel(r.participantType), DAY_SHORT[r.day || '']]; })));
+          sh['!cols'] = [{ wch: 18 }, { wch: 44 }, { wch: 20 }, { wch: 8 }];
           XLSX.utils.book_append_sheet(wb2, sh, x[0] + ' 명찰');
         });
-        var ws4 = XLSX.utils.aoa_to_sheet(meta.concat([['명단 인원', bs.all.length + '명 (취소 제외)'], ['22일 시트', bs.d22.length + '명 (22일만 + 양일)'], ['23일 시트', bs.d23.length + '명 (23일만 + 양일)'], ['참고', '양일 신청자는 두 시트에 모두 들어 있어요.']]));
+        var ws4 = XLSX.utils.aoa_to_sheet(meta.concat([['명단 인원', bs.all.length + '명 (취소 제외)'], ['22일 시트', bs.d22.length + '명 (22일만 + 양일)'], ['23일 시트', bs.d23.length + '명 (23일만 + 양일)'],
+          ['미정 시트', bs.none.length + '명 (참석일 미정)'], ['참고', '양일 신청자는 22일·23일 시트에 모두 들어 있어요. 미정 시트는 인원이 있을 때만 만들어요.']]));
         ws4['!cols'] = [{ wch: 12 }, { wch: 60 }];
         XLSX.utils.book_append_sheet(wb2, ws4, '내보내기 정보');
         XLSX.writeFile(wb2, 'RFW2026_명찰_' + stamp() + '.xlsx');
-        done = fmtN(bs.all.length) + '명(22일 시트 ' + fmtN(bs.d22.length) + ' · 23일 시트 ' + fmtN(bs.d23.length) + ')';
+        done = fmtN(bs.all.length) + '명(' + badgeSub(bs) + ')';
       }
       $('#exportNotice').textContent = KIND_LABEL[kind] + ' 파일로 ' + done + '을 내려받았어요. (' + fmtDT(res.entry.at, true) + ')';
       loadExportLog();
@@ -1183,7 +1288,7 @@
   function loadConfig() {
     return Promise.all([API.adminGetConfig(), S.summary ? Promise.resolve(S.summary) : API.adminGetSummary().catch(function () { return null; })]).then(function (res) {
       if (res[1]) S.summary = res[1];
-      S.config = res[0]; S.draft = clone(res[0]); setRef(res[0]);
+      S.config = normCfg(res[0]); S.draft = clone(S.config); setRef(res[0]);
       renderSettings(); updateDirty();
     }).catch(function (e) {
       $('#settingsBody').innerHTML = '<div class="load-error" role="alert"><p><strong>설정을 불러오지 못했어요.</strong> ' + esc(errMsg(e)) + '</p><button type="button" class="btn btn--outline" id="btnRetryConfig">다시 불러오기</button></div>';
@@ -1235,8 +1340,16 @@
       capField('s-cap1', '22일(화) 정원', c1, 'day1', s ? s.perDate.d22 : null) +
       capField('s-cap2', '23일(수) 정원', c2, 'day2', s ? s.perDate.d23 : null) + '</div></section>' +
 
-      '<section class="set-section" aria-labelledby="sh-aff"><header><h2 id="sh-aff">소속 구분</h2><p>접수 페이지 \'소속 구분\' 선택지예요. 위에서부터 이 순서로 나와요. 이름을 고쳐도 집계는 이어지지만, 구분을 지우면 이미 그 구분으로 신청한 분은 집계에서 \'' + AFF_OTHER + '\'(으)로 잡혀요.</p></header>' +
+      '<section class="set-section" aria-labelledby="sh-aff"><header><h2 id="sh-aff">소속</h2><p>접수 페이지 \'소속\' 선택지예요. 위에서부터 이 순서로 나와요. 이름을 고쳐도 집계는 이어지지만, 항목을 지우면 이미 그 소속으로 신청한 분은 집계에서 \'' + AFF_OTHER + '\'(으)로 잡혀요.</p></header>' +
       '<div id="affPanel"></div></section>' +
+
+      '<section class="set-section" aria-labelledby="sh-type"><header><h2 id="sh-type">참여자 유형</h2><p>접수 페이지 \'참여자 유형\' 선택지예요. 위에서부터 이 순서로 나와요. ID 는 저장값이라 바꿀 수 없고, 항목을 지우면 이미 그 유형으로 신청한 분은 집계에서 \'' + AFF_OTHER + '\'(으)로 잡혀요.</p></header>' +
+      '<div id="typePanel"></div></section>' +
+
+      '<section class="set-section" aria-labelledby="sh-ben"><header><h2 id="sh-ben">사전등록 혜택</h2><p>접수 페이지 신청서 위 \'사전등록 혜택\' 상자에 이 순서로 나와요. 국문은 꼭 넣고, 영문을 비워 두면 영문 화면에는 국문이 나와요. 모두 지우면 혜택 상자가 숨겨져요.</p></header>' +
+      '<div id="benPanel"></div></section>' +
+
+      mailSection(d) +
 
       '<section class="set-section" aria-labelledby="sh-prog"><header><h2 id="sh-prog">세부 프로그램 안내</h2><p>접수 페이지의 이틀 프로그램 표에 그대로 나와요. 시간·장소·연사가 정해지면 여기서 고쳐 주세요. 시간을 비워 두면 접수 페이지에 시간이 나오지 않아요. 강조한 행은 하늘색 글씨로 표시돼요.</p></header>' +
       '<div class="day-tabs" role="tablist" aria-label="프로그램 날짜">' +
@@ -1262,51 +1375,110 @@
       '<dt>제목</dt><dd>' + esc(ORIGINAL.title) + '</dd>' +
       '<dt>소개 문단</dt><dd>' + esc(ORIGINAL.intro) + '</dd>' +
       '<dt>일정·장소</dt><dd>' + esc(ORIGINAL.when) + '</dd>' +
-      '<dt>폼 안내</dt><dd>' + esc(ORIGINAL.lead) + '<br>' + esc(ORIGINAL.notice) + '</dd>' +
+      '<dt>폼 안내</dt><dd>' + esc(ORIGINAL.lead) + '<br><span class="muted">그 아래 ‘사전등록 혜택’ 상자 문구는 위 ‘사전등록 혜택’ 설정에서 고쳐요.</span></dd>' +
       ORIGINAL.fields.map(function (f, i) { return '<dt>' + (i + 1) + '. ' + f[0] + '</dt><dd>' + esc(f[1]) + '</dd>'; }).join('') +
-      '<dt>참석일 선택지</dt><dd>' + ['day1', 'day2', 'both'].map(function (k) { return esc(DAY_LABEL[k]); }).join('<br>') + '</dd>' +
+      '<dt>참석일 선택지</dt><dd>' + esc(ORIGINAL.days) + '</dd>' +
       '</dl></section>';
 
-    renderAffEditor();
+    Object.keys(LISTS).forEach(function (k) { renderListEditor(k); });
     renderProgram();
     renderTagPreview();
+    showRemindWarn();
   }
 
-  /* ---------- 소속 구분 편집 (이름 국문·영문, 순서, 추가·삭제. id 는 자동이고 고칠 수 없다) ---------- */
-  function affCount(id) { var b = S.summary && S.summary.byAff; return b && b[id] != null ? b[id] : null; }
-  function renderAffEditor(focusSel) {
-    var items = S.draft.affiliations || [], n = items.length;
-    var saved = {}; ((S.config && S.config.affiliations) || []).forEach(function (a) { saved[a.id] = 1; });
-    $('#affPanel').innerHTML = '<ol class="prog-list">' + items.map(function (a, i) {
-      var p = 'affiliations.' + i + '.', id = 'af-' + i + '-', cnt = affCount(a.id);
-      return '<li class="prog-item aff-item" aria-label="' + (i + 1) + '번째 구분">' +
+  /* ---------- 목록 편집: 소속 · 참여자 유형 · 사전등록 혜택 (국문·영문, 순서, 추가·삭제)
+     소속·참여자 유형의 id 는 자동으로 정해지고 저장한 뒤에는 고칠 수 없다. 혜택 문구에는 id 가 없다. ---------- */
+  function listCount(key, id) { var k = LISTS[key].countKey, b = k && S.summary && S.summary[k]; return b && b[id] != null ? b[id] : null; }
+  function renderListEditor(key, focusSel) {
+    var L = LISTS[key], items = S.draft[key] || [], n = items.length;
+    var saved = {}; ((S.config && S.config[key]) || []).forEach(function (a) { if (a.id) saved[a.id] = 1; });
+    var act = ' data-list="' + key + '" data-list-act=';
+    function btn(a, i, label, path, off) {
+      return '<button type="button" class="icon-btn"' + act + '"' + a + '" data-i="' + i + '" aria-label="' + (i + 1) + '번째 ' + L.noun + ' ' + label + '"' + off + '><svg viewBox="0 0 20 20" aria-hidden="true"><path d="' + path + '"/></svg></button>';
+    }
+    $('#' + L.el).innerHTML = (n ? '<ol class="prog-list">' + items.map(function (a, i) {
+      var p = key + '.' + i + '.', id = L.pre + '-' + i + '-', cnt = L.ids ? listCount(key, a.id) : null;
+      var meta = !L.ids ? '' : '<p class="item-meta">ID <code>' + esc(a.id) + '</code>' +
+        (saved[a.id] ? (cnt != null ? ' · 지금 신청 ' + fmtN(cnt) + '명' : '') : ' · 새 항목 (저장하면 접수 페이지 선택지에 나와요)') + '</p>';
+      return '<li class="prog-item aff-item" aria-label="' + (i + 1) + '번째 ' + L.noun + '">' +
         '<span class="prog-item__idx tnum" aria-hidden="true">' + (i + 1) + '</span>' +
         '<div class="aff-item__fields">' +
-        '<div class="field"><label for="' + id + 'ko">이름 (국문)</label><input id="' + id + 'ko" type="text" maxlength="30" data-bind="' + p + 'ko" placeholder="예) 대학원" value="' + esc(a.ko || '') + '" aria-describedby="' + id + 'ko-err"><p class="field__error" id="' + id + 'ko-err" hidden>국문 이름을 입력해 주세요.</p></div>' +
-        '<div class="field"><label for="' + id + 'en">이름 (영문)</label><input id="' + id + 'en" type="text" maxlength="40" data-bind="' + p + 'en" placeholder="e.g. Graduate School" value="' + esc(a.en || '') + '"></div>' +
-        '<p class="item-meta">ID <code>' + esc(a.id) + '</code>' + (saved[a.id] ? (cnt != null ? ' · 지금 신청 ' + fmtN(cnt) + '명' : '') : ' · 새 구분 (저장하면 생겨요)') + '</p>' +
-        '</div><div class="prog-item__actions">' +
-        '<button type="button" class="icon-btn" data-aff-act="up" data-i="' + i + '" aria-label="' + (i + 1) + '번째 구분 위로"' + (i === 0 ? ' disabled' : '') + '><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 12l5-5 5 5"/></svg></button>' +
-        '<button type="button" class="icon-btn" data-aff-act="down" data-i="' + i + '" aria-label="' + (i + 1) + '번째 구분 아래로"' + (i === n - 1 ? ' disabled' : '') + '><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8l5 5 5-5"/></svg></button>' +
-        '<button type="button" class="icon-btn" data-aff-act="del" data-i="' + i + '" aria-label="' + (i + 1) + '번째 구분 삭제"' + (n <= 1 ? ' disabled title="소속 구분은 1개 이상 있어야 해요."' : '') + '><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 6h10M8 6V4h4v2M6.5 6l.7 10h5.6l.7-10"/></svg></button>' +
+        '<div class="field"><label for="' + id + 'ko">' + L.koLabel + '</label><input id="' + id + 'ko" type="text" maxlength="' + L.koMax + '" data-bind="' + p + 'ko" placeholder="' + esc(L.koPh) + '" value="' + esc(a.ko || '') + '" aria-describedby="' + id + 'ko-err"><p class="field__error" id="' + id + 'ko-err" hidden>' + L.koErr + '</p></div>' +
+        '<div class="field"><label for="' + id + 'en">' + L.enLabel + '</label><input id="' + id + 'en" type="text" maxlength="' + L.enMax + '" data-bind="' + p + 'en" placeholder="' + esc(L.enPh) + '" value="' + esc(a.en || '') + '"></div>' +
+        meta + '</div><div class="prog-item__actions">' +
+        btn('up', i, '위로', 'M5 12l5-5 5 5', i === 0 ? ' disabled' : '') +
+        btn('down', i, '아래로', 'M5 8l5 5 5-5', i === n - 1 ? ' disabled' : '') +
+        btn('del', i, '삭제', 'M5 6h10M8 6V4h4v2M6.5 6l.7 10h5.6l.7-10', n <= L.min ? ' disabled title="' + L.nounTop + ' ' + L.min + '개 이상 있어야 해요."' : '') +
         '</div></li>';
-    }).join('') + '</ol>' +
-      '<div class="prog-add"><button type="button" class="btn btn--ghost btn--sm" data-aff-act="add"' + (n >= 20 ? ' disabled' : '') + '>구분 추가</button>' +
-      '<span class="field__help">' + (n >= 20 ? '최대 20개까지 둘 수 있어요.' : '1~20개 · 국문 이름은 꼭 넣어 주세요.') + '</span></div>';
-    if (focusSel) { var el = $(focusSel); el && !el.disabled ? el.focus() : $('[data-aff-act="add"]').focus(); }
+    }).join('') + '</ol>' : '<p class="empty">' + (key === 'benefits' ? '혜택 문구가 없어요. 접수 페이지에 혜택 상자가 나오지 않아요.' : '항목이 없어요.') + '</p>') +
+      '<div class="prog-add"><button type="button" class="btn btn--ghost btn--sm"' + act + '"add"' + (n >= L.max ? ' disabled' : '') + '>' + L.noun + ' 추가</button>' +
+      '<span class="field__help">' + (n >= L.max ? '최대 ' + L.max + '개까지 둘 수 있어요.' : L.min + '~' + L.max + '개 · 국문은 ' + L.koMax + '자, 영문은 ' + L.enMax + '자까지예요.') + '</span></div>';
+    if (focusSel) { var el = $(focusSel); el && !el.disabled ? el.focus() : $('[data-list="' + key + '"][data-list-act="add"]').focus(); }
   }
-  // 저장 전 확인: 국문 이름 1~30자, 영문 40자까지. 틀린 첫 칸으로 이동
-  function checkAffDraft() {
-    var bad = -1;
-    (S.draft.affiliations || []).forEach(function (a, i) {
-      var ko = String(a.ko || '').trim(), on = !ko || ko.length > 30 || String(a.en || '').trim().length > 40;
-      var err = $('#af-' + i + '-ko-err'), inp = $('#af-' + i + '-ko');
+  // 저장 전 확인: 국문 1~koMax자, 영문 enMax자까지. 틀린 칸 아래 오류 문구, 첫 칸 요소를 돌려준다
+  function checkListDraft(key) {
+    var L = LISTS[key], first = null;
+    (S.draft[key] || []).forEach(function (a, i) {
+      var ko = String(a.ko || '').trim(), on = !ko || ko.length > L.koMax || String(a.en || '').trim().length > L.enMax;
+      var err = $('#' + L.pre + '-' + i + '-ko-err'), inp = $('#' + L.pre + '-' + i + '-ko');
       if (err) err.hidden = !on;
       if (inp) inp.setAttribute('aria-invalid', String(on));
-      if (on && bad < 0) bad = i;
+      if (on && !first) first = inp;
     });
-    if (bad >= 0) { var el = $('#af-' + bad + '-ko'); el && el.focus(); return false; }
-    return true;
+    return first;
+  }
+  function onListAction(b) {
+    var key = b.getAttribute('data-list'), L = LISTS[key], list = S.draft[key] || (S.draft[key] = []);
+    var i = +b.getAttribute('data-i'), a = b.getAttribute('data-list-act'), focus, sel = '[data-list="' + key + '"][data-list-act=';
+    if (a === 'add' && list.length < L.max) {
+      if (L.ids) {
+        var taken = {}; list.concat((S.config && S.config[key]) || []).forEach(function (x) { taken[x.id] = 1; });
+        list.push({ id: randId(L.newId, taken), ko: '', en: '' });
+      } else list.push({ ko: '', en: '' });
+      focus = '#' + L.pre + '-' + (list.length - 1) + '-ko';
+    }
+    if (a === 'del' && list.length > L.min) {
+      var gone = list.splice(i, 1)[0], gn = L.ids ? listCount(key, gone.id) : 0;
+      focus = list.length ? sel + '"del"][data-i="' + Math.min(i, list.length - 1) + '"]' : sel + '"add"]';
+      toast('‘' + (gone.ko || '빈 항목') + '’ ' + L.nounObj + ' 지웠어요.' + (gn ? ' 이미 신청한 ' + fmtN(gn) + '명은 집계에서 ‘' + AFF_OTHER + '’(으)로 잡혀요.' : '') + ' 저장 전에는 되돌리기로 복구할 수 있어요.');
+    }
+    if (a === 'up' && i > 0) { list.splice(i - 1, 0, list.splice(i, 1)[0]); focus = sel + '"up"][data-i="' + (i - 1) + '"]'; }
+    if (a === 'down' && i < list.length - 1) { list.splice(i + 1, 0, list.splice(i, 1)[0]); focus = sel + '"down"][data-i="' + (i + 1) + '"]'; }
+    renderListEditor(key, focus); updateDirty();
+  }
+
+  /* ---------- 메일 설정 (메일은 접수 서버가 보낸다 — 여기서는 켜고 끄기·예약·링크만) ---------- */
+  function mailSection(d) {
+    var m = S.summary && S.summary.mail;
+    return '<section class="set-section" aria-labelledby="sh-mail"><header><h2 id="sh-mail">메일</h2><p>메일은 관리자 화면이 아니라 접수 서버가 보내요. 신청 확인 메일은 신청 직후, 리마인드 메일은 예약 시각이 지난 뒤 매시간 나눠 보내요. 보낸 현황과 남은 하루 한도는 ‘접수 현황’에서 볼 수 있어요.</p></header>' +
+      '<div class="set-row--switches set-row">' + sw('s-confirm', d.confirmMail, '<strong>신청 확인 메일 자동 발송</strong> (끄면 새 신청에 확인 메일을 보내지 않아요)', 'confirmMail') + '</div>' +
+      '<div class="set-row">' +
+      '<div class="field"><label for="s-remind">리마인드 메일 발송 시각 (한국 시간)</label>' +
+      '<div class="input-clear"><input id="s-remind" type="datetime-local" data-bind="reminderAt" value="' + toLocalInput(d.reminderAt) + '" aria-describedby="s-remind-help s-remind-warn s-remind-err">' +
+      '<button type="button" class="btn btn--ghost btn--sm" id="btnRemindClear"' + (d.reminderAt ? '' : ' disabled') + '>예약 지우기</button></div>' +
+      '<p class="field__help" id="s-remind-help">지금 저장된 값: ' + esc(S.config.reminderAt ? fmtCloseAt(S.config.reminderAt) : '예약 없음') +
+      (m ? ' · 보냄 ' + fmtN(m.reminderSent) + '명 · 대기 ' + fmtN(m.reminderPending) + '명' : '') + '. 이메일이 있는 유효 신청자에게 한 번씩 보내고, 12월 23일(수) 18:00 이후에는 보내지 않아요.</p>' +
+      '<p class="field__warn" id="s-remind-warn" hidden></p><p class="field__error" id="s-remind-err" hidden>발송 시각을 확인해 주세요.</p></div>' +
+      '<div class="field"><label for="s-materials">행사 자료 링크</label><input id="s-materials" type="text" inputmode="url" autocapitalize="off" spellcheck="false" maxlength="500" data-bind="materialsUrl" placeholder="https://" value="' + esc(d.materialsUrl || '') + '" aria-describedby="s-materials-help s-materials-err">' +
+      '<p class="field__help" id="s-materials-help">리마인드 메일에 ‘행사 자료 보기’ 링크로 들어가요. 비워 두면 링크 없이 보내요.</p>' +
+      '<p class="field__error" id="s-materials-err" hidden>https:// 로 시작하는 주소를 넣어 주세요. (500자까지, 띄어쓰기 없이)</p></div>' +
+      '</div></section>';
+  }
+  function urlOk(u) { return !u || (u.length <= 500 && /^https:\/\/[^\s]+$/.test(u)); }
+  // 리마인드 시각 안내: 이미 지난 시각이면 저장 즉시(다음 매시간 작업) 보내기 시작, 행사 끝난 뒤면 보내지 않음
+  function remindWarn(iso) {
+    if (!iso) return '';
+    var t = Date.parse(iso);
+    if (isNaN(t)) return '';
+    if (t >= Date.parse(EVENT_END)) return '행사가 끝난 뒤(12월 23일 18:00 이후)라 리마인드 메일이 나가지 않아요.';
+    if (t <= nowMs()) return '이미 지난 시각이에요. 저장하면 다음 매시간 작업(1시간 안)에 바로 보내기 시작해요.';
+    return '';
+  }
+  function showRemindWarn() {
+    var w = $('#s-remind-warn'); if (!w) return;
+    var msg = remindWarn(S.draft.reminderAt);
+    w.hidden = !msg; w.textContent = msg;
+    $('#btnRemindClear').disabled = !S.draft.reminderAt;
   }
   function allProgIds(cfg) {
     var t = {};
@@ -1378,6 +1550,11 @@
     if (!bind) return;
     var d = S.draft;
     if (bind === 'closeAt') d.closeAt = el.value ? el.value + ':00+09:00' : '';
+    else if (bind === 'reminderAt') { d.reminderAt = el.value ? el.value + ':00+09:00' : ''; $('#s-remind-err').hidden = true; el.setAttribute('aria-invalid', 'false'); showRemindWarn(); }
+    else if (bind === 'materialsUrl') {
+      d.materialsUrl = el.value.trim();
+      if (urlOk(d.materialsUrl)) { $('#s-materials-err').hidden = true; el.setAttribute('aria-invalid', 'false'); }
+    }
     else if (bind.indexOf('cap.') === 0) {
       var v = el.value.trim(), day = bind.slice(4);
       dayCfg(d, day).capacity = v === '' ? null : Math.max(0, Math.floor(Number(v)));
@@ -1393,7 +1570,7 @@
     }
     else {
       setPath(d, bind, el.value);
-      if (/^affiliations\.\d+\.ko$/.test(bind) && el.value.trim()) { el.setAttribute('aria-invalid', 'false'); var er = $('#' + el.id + '-err'); if (er) er.hidden = true; }
+      if (/^(affiliations|participantTypes|benefits)\.\d+\.ko$/.test(bind) && el.value.trim()) { el.setAttribute('aria-invalid', 'false'); var er = $('#' + el.id + '-err'); if (er) er.hidden = true; }
     }
     updateDirty();
   }
@@ -1402,7 +1579,10 @@
   var SECTIONS = [
     ['접수 상태', function (c) { return [c.open, c.closeAt]; }],
     ['날짜별 정원', function (c) { return [dayCfg(c, 'day1').capacity, dayCfg(c, 'day2').capacity]; }],
-    ['소속 구분', function (c) { return c.affiliations || []; }],
+    ['소속', function (c) { return c.affiliations || []; }],
+    ['참여자 유형', function (c) { return c.participantTypes || []; }],
+    ['사전등록 혜택', function (c) { return c.benefits || []; }],
+    ['메일', function (c) { return [c.confirmMail, c.reminderAt, c.materialsUrl]; }],
     ['세부 프로그램 안내', function (c) { return [c.program, c.showSpeakers]; }],
     ['태그라인', function (c) { return c.tagline; }],
     ['문의처', function (c) { return c.contact; }]
@@ -1438,13 +1618,30 @@
       else if (cb === cur) out.push({ what: what, effect: x[1] + ' 정원이 현재 인원(' + fmtN(cur) + '명)과 같아요 — ' + opts + ' 선택지가 바로 마감돼요.', warn: true });
       else out.push({ what: what, effect: '접수 페이지에 ' + x[1] + ' 남은 자리 ' + fmtN(cb - cur) + '석으로 나와요.' + (ca != null && ca <= cur ? ' 마감됐던 ' + opts + ' 선택지가 다시 열려요.' : ''), warn: false });
     });
-    // 이미 신청이 있는 소속 구분·세부 프로그램을 지우면 집계가 갈라지므로 먼저 알린다
-    var keepAff = {}; (b.affiliations || []).forEach(function (x) { keepAff[x.id] = 1; });
-    (a.affiliations || []).forEach(function (x) {
-      var n = affCount(x.id);
-      if (keepAff[x.id] || !n) return;
-      out.push({ what: '소속 구분 삭제: ' + x.ko, effect: '접수 페이지 선택지에서 빠져요. 이미 이 구분으로 신청한 ' + fmtN(n) + '명은 그대로 남고, 집계에서는 ‘' + AFF_OTHER + '’(으)로 잡혀요.', warn: true });
+    // 이미 신청이 있는 소속·참여자 유형·세부 프로그램을 지우면 집계가 갈라지므로 먼저 알린다
+    ['affiliations', 'participantTypes'].forEach(function (key) {
+      var keep = {}; (b[key] || []).forEach(function (x) { keep[x.id] = 1; });
+      (a[key] || []).forEach(function (x) {
+        var n = listCount(key, x.id);
+        if (keep[x.id] || !n) return;
+        out.push({ what: LISTS[key].noun + ' 삭제: ' + x.ko, effect: '접수 페이지 선택지에서 빠져요. 이미 이 ' + LISTS[key].noun + '(으)로 신청한 ' + fmtN(n) + '명은 그대로 남고, 집계에서는 ‘' + AFF_OTHER + '’(으)로 잡혀요.', warn: true });
+      });
     });
+    if ((a.benefits || []).length && !(b.benefits || []).length) {
+      out.push({ what: '사전등록 혜택 문구: 모두 지움', effect: '접수 페이지 신청서 위의 ‘사전등록 혜택’ 상자가 사라져요.', warn: true });
+    }
+    // 메일: 관리자 화면이 아니라 서버가 보내지만, 저장하는 순간부터 동작이 바뀌므로 먼저 알린다
+    if (a.confirmMail !== b.confirmMail) {
+      out.push(b.confirmMail
+        ? { what: '신청 확인 메일: 꺼짐 → 켜짐', effect: '저장한 뒤 들어오는 신청부터 확인 메일을 보내요. 꺼져 있던 동안 들어온 신청에는 보내지 않아요.', warn: false }
+        : { what: '신청 확인 메일: 켜짐 → 꺼짐', effect: '저장한 뒤 들어오는 신청에는 확인 메일을 보내지 않아요. 완료 화면 안내도 ‘행사 전에 자료를 보내 드릴게요’로 바뀌어요.', warn: true });
+    }
+    if ((a.reminderAt || '') !== (b.reminderAt || '')) {
+      var rw = '리마인드 메일 예약: ' + (a.reminderAt ? fmtCloseAt(a.reminderAt) : '없음') + ' → ' + (b.reminderAt ? fmtCloseAt(b.reminderAt) : '없음');
+      var pend = S.summary && S.summary.mail ? S.summary.mail.reminderPending : null, late = remindWarn(b.reminderAt);
+      if (!b.reminderAt) out.push({ what: rw, effect: '예약이 없어져 리마인드 메일을 더 보내지 않아요. 이미 보낸 메일은 그대로예요.', warn: false });
+      else out.push({ what: rw, effect: (late || fmtCloseAt(b.reminderAt) + '부터 매시간 작업에서 보내요.') + ' 아직 받지 않은 유효 신청자' + (pend != null ? ' ' + fmtN(pend) + '명' : '') + '에게 한 번씩 가고, 이미 받은 사람에게는 다시 보내지 않아요.', warn: !!late });
+    }
     var keepProg = allProgIds(b);
     ['day1', 'day2'].forEach(function (dk) {
       progItems(a, dk).forEach(function (it) {
@@ -1483,11 +1680,16 @@
   function doSave() {
     var btn = $('#btnSave'); busy(btn, true); busy($('#btnConfirmSave'), true);
     API.adminSaveConfig(clone(S.draft)).then(function (c) {
-      S.config = c; S.draft = clone(c); setRef(c);
-      renderAffEditor(); renderProgram(); // 새 항목 표시를 지우고 서버가 정한 id 를 보여 준다
+      S.config = normCfg(c); S.draft = clone(S.config); setRef(c);
+      renderSettings(); // 새 항목 표시를 지우고 서버가 정한 id 와 '지금 저장된 값' 줄을 새 값으로 보여 준다
       hideConfirm(false); updateDirty();
       renderOpenPill(c.open, c.closeAt);
-      S.summary = null;
+      // 집계를 새 설정 기준으로 다시 받아 둔다 — 항목별 신청 수(삭제 경고에 쓰임)가 저장 뒤에도 이어지게.
+      // 받는 동안 고치기 시작했으면 다시 그리지 않는다(입력 중인 칸의 초점 유지)
+      API.adminGetSummary().then(function (s) {
+        S.summary = s;
+        if (currentView() === 'settings' && !isDirty()) Object.keys(LISTS).forEach(function (k) { renderListEditor(k); });
+      }).catch(function () { S.summary = null; });
       toast('설정을 저장했어요. 접수 페이지에 반영돼요.');
       loadSettingsLogs();
       btn.focus();
@@ -1501,21 +1703,10 @@
     form.addEventListener('click', function (e) {
       var tab = e.target.closest('[data-prog-day]');
       if (tab) { S.progDay = tab.getAttribute('data-prog-day'); $all('[data-prog-day]').forEach(function (t) { var on = t === tab; t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1; }); renderProgram(); return; }
-      var ab = e.target.closest('[data-aff-act]');
-      if (ab) {
-        var list = S.draft.affiliations || (S.draft.affiliations = []), ai = +ab.getAttribute('data-i'), aact = ab.getAttribute('data-aff-act'), afocus;
-        if (aact === 'add' && list.length < 20) {
-          var taken = {}; list.concat((S.config && S.config.affiliations) || []).forEach(function (x) { taken[x.id] = 1; });
-          list.push({ id: randId('aff-', taken), ko: '', en: '' }); afocus = '#af-' + (list.length - 1) + '-ko';
-        }
-        if (aact === 'del' && list.length > 1) {
-          var gone = list.splice(ai, 1)[0], gn = affCount(gone.id);
-          afocus = '[data-aff-act="del"][data-i="' + Math.min(ai, list.length - 1) + '"]';
-          toast('‘' + (gone.ko || '이름 없는 구분') + '’ 구분을 지웠어요.' + (gn ? ' 이미 신청한 ' + fmtN(gn) + '명은 집계에서 ‘' + AFF_OTHER + '’(으)로 잡혀요.' : '') + ' 저장 전에는 되돌리기로 복구할 수 있어요.');
-        }
-        if (aact === 'up' && ai > 0) { list.splice(ai - 1, 0, list.splice(ai, 1)[0]); afocus = '[data-aff-act="up"][data-i="' + (ai - 1) + '"]'; }
-        if (aact === 'down' && ai < list.length - 1) { list.splice(ai + 1, 0, list.splice(ai, 1)[0]); afocus = '[data-aff-act="down"][data-i="' + (ai + 1) + '"]'; }
-        renderAffEditor(afocus); updateDirty();
+      var lb = e.target.closest('[data-list-act]');
+      if (lb) { onListAction(lb); return; }
+      if (e.target.closest('#btnRemindClear')) {
+        S.draft.reminderAt = ''; $('#s-remind').value = ''; showRemindWarn(); updateDirty(); $('#s-remind').focus();
         return;
       }
       var b = e.target.closest('[data-prog-act]'); if (!b) return;
@@ -1552,7 +1743,16 @@
       var email = S.draft.contact.email, emailBad = email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
       $('#s-email-err').hidden = !emailBad; $('#s-email').setAttribute('aria-invalid', String(!!emailBad));
       if (emailBad) { $('#s-email').focus(); return; }
-      if (!checkAffDraft()) return; // 틀린 칸 아래 오류 문구 + 그 칸으로 이동
+      // 목록(소속·참여자 유형·혜택 문구): 틀린 칸마다 오류 문구, 화면 위쪽 첫 칸으로 이동
+      var firstBad = null;
+      Object.keys(LISTS).forEach(function (k) { var el = checkListDraft(k); if (el && !firstBad) firstBad = el; });
+      // 메일: 발송 시각은 날짜로 읽혀야 하고, 자료 링크는 https:// 만
+      var remBad = !!S.draft.reminderAt && isNaN(Date.parse(S.draft.reminderAt)), urlBad = !urlOk(S.draft.materialsUrl);
+      $('#s-remind-err').hidden = !remBad; $('#s-remind').setAttribute('aria-invalid', String(remBad));
+      $('#s-materials-err').hidden = !urlBad; $('#s-materials').setAttribute('aria-invalid', String(urlBad));
+      if (!firstBad && remBad) firstBad = $('#s-remind');
+      if (!firstBad && urlBad) firstBad = $('#s-materials');
+      if (firstBad) { firstBad.focus(); return; }
       var pub = publicChanges();
       if (pub.length) { showConfirm(pub); return; } // 공개 화면에 바로 드러나는 변경은 먼저 확인
       doSave();
@@ -1582,7 +1782,7 @@
       var v = currentView();
       if (v === 'dashboard' && S.summary) renderSummary();
       if (v === 'list' && S.listAsOf) renderList();
-      if (v === 'export' && (S.filter.aff || S.filter.program)) renderExport();
+      if (v === 'export' && (S.filter.aff || S.filter.ptype || S.filter.program)) renderExport();
     }).catch(function () {});
     function start(deep) {
       if (deep) history.replaceState(null, '', '#' + deep); // Apps Script: 최상위 주소(…/exec#/list?…)의 깊은 링크

@@ -26,22 +26,35 @@ window.RFW_CONFIG = {
     ],
     en: "From Phase 4 to Phase 5"
   },
-  // 참석일 선택지 — 저장값 day1/day2/both. capacity: null 이면 정원 없음.
+  // 참석일 — 저장값 '' (미정) | day1 | day2 | both. 신청 폼은 22일·23일 토글 두 개(둘 다 = both, 안 고르면 '').
+  // 정원은 날짜별(day1·day2)로 본다. both 의 remaining 은 두 날 중 적은 쪽. capacity: null 이면 정원 없음.
   // remaining: 서버가 계산해 내려주는 남은 자리(정원 있을 때만). 0이면 '마감'.
   days: [
     { value: "day1", capacity: null, remaining: null },
     { value: "day2", capacity: null, remaining: null },
     { value: "both", capacity: null, remaining: null }
   ],
-  // 소속 구분 — 순서 = 화면 순서. 관리자 '설정'에서 수정. id 는 저장값이라 바꾸지 않는다.
+  // 소속 — 순서 = 화면 순서. 관리자 '설정'에서 수정. id 는 저장값이라 바꾸지 않는다.
   affiliations: [
-    { id: "group", ko: "교육연구단", en: "BK21 Research Group" },
-    { id: "grad", ko: "대학원", en: "Graduate School" },
-    { id: "prof", ko: "교수", en: "Faculty" },
-    { id: "student", ko: "학생", en: "Student" },
-    { id: "external", ko: "외부참여자", en: "External Participant" }
+    { id: "jbnu", ko: "전북대학교", en: "Jeonbuk National University" },
+    { id: "external", ko: "외부기관", en: "External Organization" }
   ],
-  // 이틀 프로그램 안내 (확정 전). 신청 폼의 '참석할 프로그램' 선택지도 이 items 를 그대로 쓴다.
+  // 참여자 유형 — 순서 = 화면 순서. id 는 저장값이라 바꾸지 않는다.
+  participantTypes: [
+    { id: "faculty", ko: "교수·교원", en: "Faculty" },
+    { id: "researcher", ko: "연구원", en: "Researcher" },
+    { id: "grad", ko: "대학원생(석사·박사)", en: "Graduate Student (Master's/PhD)" },
+    { id: "postdoc", ko: "박사후연구원", en: "Postdoctoral Researcher" },
+    { id: "undergrad", ko: "학부생", en: "Undergraduate Student" },
+    { id: "other", ko: "기타", en: "Other" }
+  ],
+  // 사전등록 혜택 — 폼 머리 강조 상자(0개면 숨김), 0~5개. 문구 확정 전 기본값 — 관리자 '설정'에서 수정
+  benefits: [
+    { ko: "신청하시면 행사 전에 행사 관련 자료를 이메일로 보내 드려요.", en: "We'll email you the event materials before the event." },
+    { ko: "사전 등록 후 현장 참석자 대상 기념품 제공", en: "Souvenirs for pre-registered attendees on site" }
+  ],
+  confirmMail: true,                            // 신청 확인 메일 자동 발송 (관리자 설정) — 완료 화면 안내 문구가 달라진다
+  // 이틀 프로그램 안내 (확정 전). 신청 폼의 '참석할 프로그램' 카드도 이 items 를 그대로 쓴다.
   // id: 세부 프로그램 저장·집계 기준 — 한 번 정해지면 이름을 바꿔도 유지(새 항목은 d1-/d2- + 무작위 4~6자)
   program: {
     day1: {
