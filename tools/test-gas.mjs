@@ -1301,7 +1301,7 @@ section('메일: mailJobs 확인 메일 재시도 · 리마인드 · 한도 · �
   check('testMail: 신청 탭 그대로', JSON.stringify([...tab('신청').cells]) === regSnap);
   api.state.user = '';
   let tmErr = ''; try { api.ctx.testMail(); } catch (e) { tmErr = e.message; }
-  check('testMail: 계정 주소를 못 읽으면 한국어 오류', /이메일 주소를 확인하지 못했어요/.test(tmErr), tmErr);
+  check('testMail: 계정 주소를 못 읽으면 한국어 오류', /받을 주소를 찾지 못했어요/.test(tmErr), tmErr);
   check('setup 은 메일을 보내지 않음', (() => { const n = M.sent.length; api.ctx.setup(); return M.sent.length === n; })());
 
   const rc2 = getCfg(); rc2.reminderAt = ''; rc2.materialsUrl = ''; A('adminSaveConfig', rc2);

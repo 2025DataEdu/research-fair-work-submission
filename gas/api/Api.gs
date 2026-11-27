@@ -528,10 +528,19 @@ function runMailJobs_(nowMs) {
 /** 편집기에서 실행: 실행한 계정 주소로 확인 메일·리마인드 메일 예시 두 통을 보내고 남은 하루 한도를 로그에 남긴다.
     신청 탭은 건드리지 않는다. 남은 한도는 관리자 화면에서도 보이게 _mailStatus 의 quota·checkedAt 만 고친다. */
 function testMail() {
-  var to = '';
-  try { to = String(Session.getEffectiveUser().getEmail() || ''); } catch (err) { /* 아래에서 알림 */ }
-  if (!to) throw new Error('실행한 계정의 이메일 주소를 확인하지 못했어요. 권한 승인 창에서 허용했는지 확인해 주세요.');
+  // 받는 주소: 스크립트 속성 TEST_MAIL_TO → 실행한 계정 → 접속 계정 → 시트 소유자 순으로 찾는다
+  // (개인 Gmail 계정은 권한 설정에 따라 getEffectiveUser().getEmail() 이 빈 값일 수 있다)
   var ss = rfwSpreadsheet_(), cfg = readConfig_(ss);
+  var to = normEmail_(prop_('TEST_MAIL_TO'));
+  [function () { return Session.getEffectiveUser().getEmail(); },
+   function () { return Session.getActiveUser().getEmail(); },
+   function () { return ss.getOwner().getEmail(); }].forEach(function (get) {
+    if (to) return;
+    try { to = normEmail_(get() || ''); } catch (err) { /* 다음 방법으로 */ }
+  });
+  if (!to || !emailOk_(to)) {
+    throw new Error('받을 주소를 찾지 못했어요. 프로젝트 설정 → 스크립트 속성에 TEST_MAIL_TO(받을 이메일 주소)를 넣고 다시 실행해 주세요.');
+  }
   var p1 = (cfg.program.day1.items[0] || {}).id, p2 = (cfg.program.day2.items[0] || {}).id;
   var sample = {
     receiptNo: 'RF26-0000-0000', name: '홍길동(예시)', org: '컴퓨터공학과', email: to, lang: 'ko', token: 'example-token',
