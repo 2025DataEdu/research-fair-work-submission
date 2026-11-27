@@ -1346,7 +1346,7 @@
       '<section class="set-section" aria-labelledby="sh-type"><header><h2 id="sh-type">참여자 유형</h2><p>접수 페이지 \'참여자 유형\' 선택지예요. 위에서부터 이 순서로 나와요. ID 는 저장값이라 바꿀 수 없고, 항목을 지우면 이미 그 유형으로 신청한 분은 집계에서 \'' + AFF_OTHER + '\'(으)로 잡혀요.</p></header>' +
       '<div id="typePanel"></div></section>' +
 
-      '<section class="set-section" aria-labelledby="sh-ben"><header><h2 id="sh-ben">사전등록 혜택</h2><p>접수 페이지 신청서 위 \'사전등록 혜택\' 상자에 이 순서로 나와요. 국문은 꼭 넣고, 영문을 비워 두면 영문 화면에는 국문이 나와요. 모두 지우면 혜택 상자가 숨겨져요.</p></header>' +
+      '<section class="set-section" aria-labelledby="sh-ben"><header><h2 id="sh-ben">사전등록 혜택</h2><p>접수 페이지 신청서 위 \'사전등록 혜택\' 상자에 이 순서로 나와요. 문구마다 앞에 붙는 아이콘을 고를 수 있어요. 국문은 꼭 넣고, 영문을 비워 두면 영문 화면에는 국문이 나와요. 모두 지우면 혜택 상자가 숨겨져요.</p></header>' +
       '<div id="benPanel"></div></section>' +
 
       mailSection(d) +
@@ -1388,6 +1388,13 @@
 
   /* ---------- 목록 편집: 소속 · 참여자 유형 · 사전등록 혜택 (국문·영문, 순서, 추가·삭제)
      소속·참여자 유형의 id 는 자동으로 정해지고 저장한 뒤에는 고칠 수 없다. 혜택 문구에는 id 가 없다. ---------- */
+  // 혜택 문구 앞 대표 아이콘 (피드백 4) — 접수 페이지 혜택 상자에 그대로 나온다
+  var BENEFIT_ICONS = [['doc', '사전 안내자료 (문서 그림)'], ['gift', '경품·기념품 (선물상자 그림)'], ['', '기본 (별 모양)']];
+  function benefitIconField(id, p, cur) {
+    return '<div class="field"><label for="' + id + 'icon">아이콘</label><select id="' + id + 'icon" data-bind="' + p + 'icon">' +
+      BENEFIT_ICONS.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === cur ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') +
+      '</select></div>';
+  }
   function listCount(key, id) { var k = LISTS[key].countKey, b = k && S.summary && S.summary[k]; return b && b[id] != null ? b[id] : null; }
   function renderListEditor(key, focusSel) {
     var L = LISTS[key], items = S.draft[key] || [], n = items.length;
@@ -1405,6 +1412,7 @@
         '<div class="aff-item__fields">' +
         '<div class="field"><label for="' + id + 'ko">' + L.koLabel + '</label><input id="' + id + 'ko" type="text" maxlength="' + L.koMax + '" data-bind="' + p + 'ko" placeholder="' + esc(L.koPh) + '" value="' + esc(a.ko || '') + '" aria-describedby="' + id + 'ko-err"><p class="field__error" id="' + id + 'ko-err" hidden>' + L.koErr + '</p></div>' +
         '<div class="field"><label for="' + id + 'en">' + L.enLabel + '</label><input id="' + id + 'en" type="text" maxlength="' + L.enMax + '" data-bind="' + p + 'en" placeholder="' + esc(L.enPh) + '" value="' + esc(a.en || '') + '"></div>' +
+        (key === 'benefits' ? benefitIconField(id, p, a.icon || '') : '') +
         meta + '</div><div class="prog-item__actions">' +
         btn('up', i, '위로', 'M5 12l5-5 5 5', i === 0 ? ' disabled' : '') +
         btn('down', i, '아래로', 'M5 8l5 5 5-5', i === n - 1 ? ' disabled' : '') +
@@ -1434,7 +1442,7 @@
       if (L.ids) {
         var taken = {}; list.concat((S.config && S.config[key]) || []).forEach(function (x) { taken[x.id] = 1; });
         list.push({ id: randId(L.newId, taken), ko: '', en: '' });
-      } else list.push({ ko: '', en: '' });
+      } else list.push({ ko: '', en: '', icon: '' });
       focus = '#' + L.pre + '-' + (list.length - 1) + '-ko';
     }
     if (a === 'del' && list.length > L.min) {

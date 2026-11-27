@@ -33,9 +33,10 @@ var RFW_DEFAULT_CONFIG = {
     { id: 'other', ko: '기타', en: 'Other' }
   ],
   // 사전등록 혜택 (폼 머리 강조 상자). 0~5개. 관리자 '설정'에서 수정
+  // icon: 문구 앞 대표 아이콘 — 'doc'(사전 안내자료) · 'gift'(경품·기념품) · ''(기본 별 모양). 피드백 4
   benefits: [
-    { ko: '신청하시면 행사 전에 행사 관련 자료를 이메일로 보내 드려요.', en: 'We\'ll email you the event materials before the event.' },
-    { ko: '사전 등록 후 현장 참석자 대상 기념품 제공', en: 'Souvenirs for pre-registered attendees on site' }
+    { ko: '신청하시면 행사 전에 행사 관련 자료를 이메일로 보내 드려요.', en: 'We\'ll email you the event materials before the event.', icon: 'doc' },
+    { ko: '사전 등록 후 현장 참석자 대상 기념품 제공', en: 'Souvenirs for pre-registered attendees on site', icon: 'gift' }
   ],
   confirmMail: true,     // 신청 확인 메일 자동 발송 (완료 화면 문구도 이 값을 따른다)
   // 세부 프로그램 items[].id 는 참석 프로그램 선택·집계 기준. 한 번 정하면 이름을 바꿔도 유지한다.
@@ -134,11 +135,18 @@ function readIdList_(v, dflt) {
   if (!list.length) return clone_(dflt);
   return list.map(function (a) { return { id: String(a.id), ko: String(a.ko == null ? '' : a.ko), en: String(a.en == null ? '' : a.en) }; });
 }
-/** 설정 칸의 혜택 문구 → [{ko, en}]. 항목이 없으면 기본값, 빈 배열은 그대로(혜택 상자 숨김). */
+var RFW_BENEFIT_ICONS = ['doc', 'gift'];
+/** 설정 칸의 혜택 문구 → [{ko, en, icon}]. 항목이 없으면 기본값, 빈 배열은 그대로(혜택 상자 숨김).
+ *  icon 칸이 없는 예전 값(피드백 3)은 국문이 기본 문구와 같으면 그 기본 아이콘을 붙인다. 모르는 아이콘은 ''. */
 function readBenefits_(v) {
   if (!Array.isArray(v)) return clone_(RFW_DEFAULT_CONFIG.benefits);
   return v.filter(function (b) { return b && typeof b === 'object' && String(b.ko == null ? '' : b.ko).trim(); }).map(function (b) {
-    return { ko: String(b.ko), en: String(b.en == null ? '' : b.en) };
+    var ko = String(b.ko), icon = b.icon;
+    if (icon == null) {
+      icon = '';
+      RFW_DEFAULT_CONFIG.benefits.forEach(function (d) { if (d.ko === ko.trim()) icon = d.icon; });
+    }
+    return { ko: ko, en: String(b.en == null ? '' : b.en), icon: RFW_BENEFIT_ICONS.indexOf(icon) >= 0 ? icon : '' };
   });
 }
 /** _mailStatus 칸 → {quota, checkedAt, lastRunAt, lastError} 또는 null */

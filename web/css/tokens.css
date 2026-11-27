@@ -22,6 +22,11 @@
   --underline: #5C6569;     /* 글자 버튼 밑줄 */
   --tagline-rest: #8AA3A0;  /* 태그라인 강조 밖 글자 — #000 위 7.8:1 */
   --error: #FF6B6B;       /* 오류 문구 */
+  /* 사전등록 혜택 강조색 (피드백 4) — 고객사 경품 아이콘의 노랑·주황에서. 혜택 상자·히어로 '혜택 보기'에만 쓴다 */
+  --warm: #FFB547;                       /* 소제목·아이콘 — #0F1416 위 10:1 */
+  --warm-surface: rgba(255, 181, 71, 0.07); /* 혜택 상자 면 */
+  --warm-tile: rgba(255, 181, 71, 0.14);    /* 아이콘 받침 */
+  --warm-line: rgba(255, 181, 71, 0.5);     /* 혜택 상자·버튼 테두리 — #0F1416 위 3:1 이상 */
   --gradient: linear-gradient(90deg, var(--green), var(--cyan));
 
   /* 타이포 — 국문 Pretendard Bold~Black */

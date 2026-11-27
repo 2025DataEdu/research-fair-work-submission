@@ -49,9 +49,10 @@ window.RFW_CONFIG = {
     { id: "other", ko: "기타", en: "Other" }
   ],
   // 사전등록 혜택 — 폼 머리 강조 상자(0개면 숨김), 0~5개. 문구 확정 전 기본값 — 관리자 '설정'에서 수정
+  // icon: 'doc'(사전 안내자료) · 'gift'(경품·기념품) · ''(기본 별 모양) — 피드백 4
   benefits: [
-    { ko: "신청하시면 행사 전에 행사 관련 자료를 이메일로 보내 드려요.", en: "We'll email you the event materials before the event." },
-    { ko: "사전 등록 후 현장 참석자 대상 기념품 제공", en: "Souvenirs for pre-registered attendees on site" }
+    { ko: "신청하시면 행사 전에 행사 관련 자료를 이메일로 보내 드려요.", en: "We'll email you the event materials before the event.", icon: "doc" },
+    { ko: "사전 등록 후 현장 참석자 대상 기념품 제공", en: "Souvenirs for pre-registered attendees on site", icon: "gift" }
   ],
   confirmMail: true,                            // 신청 확인 메일 자동 발송 (관리자 설정) — 완료 화면 안내 문구가 달라진다
   // 이틀 프로그램 안내 (확정 전). 신청 폼의 '참석할 프로그램' 카드도 이 items 를 그대로 쓴다.

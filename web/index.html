@@ -78,6 +78,13 @@
           <li data-i18n="intro.schedule"></li>
           <li data-i18n="intro.venue"></li>
         </ul>
+
+        <!-- 1단 화면(≤900px)에서만 — 폼 머리 '사전등록 혜택' 상자로 내려간다. 상자가 없으면(혜택 0개·마감·완료 화면) 숨김 (app.js updateCta) -->
+        <a class="benefit-jump" id="benefit-jump" href="#benefits" hidden>
+          <img class="benefit-jump__img" src="assets/benefit-gift.png" alt="" width="42" height="29" decoding="async">
+          <span data-i18n="intro.benefitsJump"></span>
+          <svg class="i" aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 20 20"><path d="M5.5 8l4.5 4.5L14.5 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </a>
       </section>
 
       <!-- 프로그램 안내 표 — 휴대폰(≤720px)에서는 접어 둔다(신청 폼 카드에 같은 내용). PC 는 늘 펼침, 요약 줄 숨김 (app.js syncProgramFold) -->

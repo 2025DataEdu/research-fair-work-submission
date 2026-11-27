@@ -24,7 +24,8 @@ window.RFW_I18N = {
       schedule: "▪일정 : 2026년 12월 22일(화)~23일(수)",
       venue: "▪장소 : 전북대학교 진수당",
       more: "더 보기",   // 피드백 3 — 휴대폰에서 소개 문단 펼치기
-      less: "접기"
+      less: "접기",
+      benefitsJump: "사전등록 혜택 보기"   // 피드백 4 — 1단 화면(≤900px) 히어로에서 폼 머리 혜택 상자로
     },
     form: {
       lead: "참가를 희망하시는 분은 아래 항목을 작성해 주세요.",
@@ -152,7 +153,8 @@ window.RFW_I18N = {
       schedule: "▪Date : Dec 22 (Tue) – 23 (Wed), 2026",
       venue: "▪Venue : Jinsudang, Jeonbuk National University",
       more: "Read more",
-      less: "Show less"
+      less: "Show less",
+      benefitsJump: "See pre-registration benefits"
     },
     form: {
       lead: "If you would like to attend, please fill out the form below.",

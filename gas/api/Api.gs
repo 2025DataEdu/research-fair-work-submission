@@ -2,7 +2,7 @@
    Cloudflare Worker 만 호출한다. 본문: {action, k, ...payload} (docs/api.md).
    k 가 스크립트 속성 GAS_KEY 와 다르면 FORBIDDEN. 응답은 {ok:true,data} / {ok:false,code,message?,fields?}. */
 
-var API_CONFIG_CACHE_KEY = 'cfg:public:v3';   // 설정 모양이 바뀌면 올린다(v2: 소속 구분·프로그램 id, v3: 소속·참여자 유형·혜택·확인 메일)
+var API_CONFIG_CACHE_KEY = 'cfg:public:v4';   // 설정 모양이 바뀌면 올린다(v2: 소속 구분·프로그램 id, v3: 소속·참여자 유형·혜택·확인 메일, v4: 혜택 아이콘)
 var API_CONFIG_CACHE_SEC = 30;      // 설정 응답 캐시. 관리자 설정 변경은 최대 30초 뒤 참가자 화면에 반영된다.
 var API_PHONE_LIMIT = 5;            // 같은 번호로 10분에 신청·재발송 5회까지
 var API_PHONE_WINDOW_SEC = 600;

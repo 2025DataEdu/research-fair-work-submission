@@ -30,7 +30,7 @@ Worker가 IP당 횟수 제한을 하고, Apps Script에는 Worker만 아는 비�
 - `email`: 필수. 앞뒤 공백을 빼고 소문자로 저장. 100자 이내, `^[^\s@]+@[^\s@]+\.[^\s@]{2,}$`
 - `programs`: 고른 세부 프로그램 id 배열(`program.day1.items[].id` / `program.day2.items[].id`). **선택 항목**(빈 배열 가능, 날마다 최소 1개 규칙 없음). 고른 참석일(day1 → 22일 항목, day2 → 23일 항목, both → 둘 다)에 속한 id 만 허용하고, 참석일이 미정(`''`)이면 빈 배열만. 정원 없이 인원 집계만. 중복을 빼고 설정 순서(22일 먼저, items 순)로 정렬해 저장
 - 새 칸이 빈 옛 신청은 `affiliation: ""`, `participantType: ""`, `email: ""`, `programs: []` 로 읽는다. 본인이 수정(`update`)하려면 새 규칙대로 채워야 저장된다
-- `config` 응답에 `affiliations`·`participantTypes`(`[{id, ko, en}]`, 화면 순서), `benefits`(`[{ko, en}]`, 0~5개 — 폼 머리 '사전등록 혜택' 상자, 0개면 숨김), `confirmMail`(true 면 완료 화면에 '확인 메일을 보냈어요' 문구)과 프로그램 항목 `id` 가 들어 있다. 캐시 키 `cfg:public:v3`
+- `config` 응답에 `affiliations`·`participantTypes`(`[{id, ko, en}]`, 화면 순서), `benefits`(`[{ko, en, icon}]`, 0~5개 — 폼 머리 '사전등록 혜택' 상자, 0개면 숨김. `icon` 은 `doc`(사전 안내자료)·`gift`(경품·기념품)·`''`(별 모양)), `confirmMail`(true 면 완료 화면에 '확인 메일을 보냈어요' 문구)과 프로그램 항목 `id` 가 들어 있다. 캐시 키 `cfg:public:v4`
 - `submit` 성공 뒤 `confirmMail` 이 true 면 신청 확인 메일을 보낸다(아래 '메일'). 메일이 실패해도 신청은 성공
 - `src`: 유입 경로 `?src=` 값(`sms` | `qr` | `web` | 없으면 `direct`). 이 넷이 아니면 `direct` 로 저장
 - `config` 에 `src` 를 붙이면 그날 그 유입경로의 방문수를 센다(없으면 세지 않음). 참가자 화면은 탭 세션의 첫 `config` 에만 `src` 를 붙인다(sessionStorage) — 방문 = 브라우저 탭 단위, 개인 식별 없음. 방문수는 캐시에 모았다가 시트에 더하는 근사치, 신청수는 신청 저장 때 바로 더해 정확
@@ -57,7 +57,7 @@ Worker가 IP당 횟수 제한을 하고, Apps Script에는 Worker만 아는 비�
 - 예전 머리행(피드백 2 의 15열, 그보다 옛 12열 — 5열 '소속', 12열 '소속구분')이면 `setup()` 이 머리행 전체를 새 18열로 덮어쓴다(데이터 행은 그대로). 여러 번 실행해도 안전
 - 운영 중 이 탭의 행을 지우거나 정렬하지 않는다(보기 정렬은 필터 보기). 상태를 시트에서 직접 바꾸면 변경이력이 남지 않아 일별 누적이 어긋난다
 **변경이력**: 일시 | 접수번호 | 변경자(본인/관리자 이메일) | 구분(수정/취소/복원) | 변경 전 | 변경 후 — 변경 전·후는 바뀐 항목만 담은 JSON(`name`·`affiliation`·`participantType`·`org`·`phone`·`email`·`day`·`programs`). 번호는 가린 값(`010-****-5678`), 이메일도 가린 값(`ab***@example.com`, @ 앞 2자만), 세부 프로그램은 쉼표 문자열, 참석일 미정은 `미정`
-**설정** (항목 | 값 | 설명): `open`, `closeAt`, `showSpeakers`, `capacity_day1`, `capacity_day2`(비우면 정원 없음), `tagline`·`affiliations`(소속 목록 `[{id, ko, en}]`)·`participantTypes`(참여자 유형 목록 `[{id, ko, en}]`)·`benefits`(사전등록 혜택 `[{ko, en}]`)·`program_day1`·`program_day2`(제목·날짜)·`contact`(JSON), `privacyUrl`, `confirmMail`(true/false), `dailyNotes`(관리자 일별 현황 메모 JSON `{"2026-12-01":"접수 오픈"}`)
+**설정** (항목 | 값 | 설명): `open`, `closeAt`, `showSpeakers`, `capacity_day1`, `capacity_day2`(비우면 정원 없음), `tagline`·`affiliations`(소속 목록 `[{id, ko, en}]`)·`participantTypes`(참여자 유형 목록 `[{id, ko, en}]`)·`benefits`(사전등록 혜택 `[{ko, en, icon}]` — `icon` 칸이 없는 예전 값은 국문이 기본 문구와 같으면 기본 아이콘)·`program_day1`·`program_day2`(제목·날짜)·`contact`(JSON), `privacyUrl`, `confirmMail`(true/false), `dailyNotes`(관리자 일별 현황 메모 JSON `{"2026-12-01":"접수 오픈"}`)
 - 관리자 전용(참가자 `config` 에 안 나감): `dailyNotes`, `reminderAt`(리마인드 발송 시각 +09:00 ISO, 빈 값 = 예약 없음), `materialsUrl`(리마인드 메일에 넣을 행사 자료 링크, 빈 값 또는 `https://…`), `_mailStatus`(메일 현황 JSON `{quota, checkedAt, lastRunAt, lastError}` — api 프로젝트 `mailJobs`·`testMail` 이 이 한 행만 고쳐 쓴다. 손대지 않는다)
 - 목록 항목이 없거나 비면 기본값(`benefits` 는 빈 배열 `[]` 이면 그대로 0개). id 는 신청 데이터·집계 기준이라 바꾸지 않는다
 - `setup()` 이전: `affiliations` 가 피드백 2 기본값(id 가 정확히 `group,grad,prof,student,external`)이면 새 기본값(`jbnu`·`external`)으로 바꾸고, `participantTypes`·`benefits`·`confirmMail`·`reminderAt`·`materialsUrl` 행이 없으면 기본값으로 붙인다
@@ -87,7 +87,7 @@ Worker가 IP당 횟수 제한을 하고, Apps Script에는 Worker만 아는 비�
 - `adminGetConfig()` / `adminSaveConfig(cfg)` 응답은 참가자 설정에 관리자 전용 `reminderAt`·`materialsUrl` 을 더한 모양(`_mailStatus`·`dailyNotes` 는 빠짐)
 - `adminSaveConfig(cfg)` 검증 — 틀리면 `VALIDATION` + `fields.<항목>`. 항목을 빼고 보내면 지금 값 유지
   - `affiliations`·`participantTypes`: 각각 1~20개, id `^[a-z0-9_-]{1,20}$` 고유(`_other` 는 집계용이라 쓸 수 없음), 국문 이름 1~30자, 영문 0~60자
-  - `benefits`: 0~5개, 국문 1~80자, 영문 0~160자
+  - `benefits`: 0~5개, 국문 1~80자, 영문 0~160자, `icon` 은 `doc`·`gift`·`''`(없으면 `''`)
   - `confirmMail`: true/false
   - `reminderAt`: `''` 또는 날짜로 읽히는 문자열 — `+09:00` ISO 로 맞춰 저장
   - `materialsUrl`: `''` 또는 `https://` 로 시작하는 500자 이내(공백 없음)

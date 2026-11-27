@@ -441,7 +441,7 @@ function cleanConfig_(cfg, cur) {
       return { id: id, ko: ko, en: en };
     });
   }
-  /* 사전등록 혜택: 0~5개, 국문 1~80자, 영문 160자 이내. 없으면 지금 값 유지 */
+  /* 사전등록 혜택: 0~5개, 국문 1~80자, 영문 160자 이내, 아이콘 doc·gift·빈 값. 없으면 지금 값 유지 */
   function benefits() {
     if (cfg.benefits == null) return clone_(cur.benefits);
     var badB = function () {
@@ -451,8 +451,9 @@ function cleanConfig_(cfg, cur) {
     return cfg.benefits.map(function (b) {
       if (!b || typeof b !== 'object') throw badB();
       var ko = String(b.ko == null ? '' : b.ko).trim(), en = String(b.en == null ? '' : b.en).trim();
-      if (!ko || ko.length > 80 || en.length > 160) throw badB();
-      return { ko: ko, en: en };
+      var icon = b.icon == null ? '' : b.icon;
+      if (!ko || ko.length > 80 || en.length > 160 || (icon !== '' && RFW_BENEFIT_ICONS.indexOf(icon) < 0)) throw badB();
+      return { ko: ko, en: en, icon: icon };
     });
   }
   function confirmMail() {

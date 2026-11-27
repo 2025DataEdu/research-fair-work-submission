@@ -207,6 +207,20 @@ button { cursor: pointer; }
   margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--line);
   font-size: 16px; font-weight: 600;
 }
+/* 히어로 '사전등록 혜택 보기' (피드백 4) — 1단 화면(≤900px)에서만. 채운 버튼은 '신청하기'뿐이라 테두리만 */
+.benefit-jump { display: none; }
+@media (max-width: 900px) {
+  .benefit-jump:not([hidden]) {
+    display: flex; align-items: center; gap: 10px;
+    min-height: 52px; margin-top: 20px; padding: 0 12px 0 8px;
+    border: 1px solid var(--warm-line); border-radius: var(--radius-sm);
+    font-size: 16px; font-weight: 700; color: var(--text); text-decoration: none;
+  }
+  .benefit-jump:hover { border-color: var(--warm); }
+  .benefit-jump:focus-visible { outline-color: var(--warm); }
+  .benefit-jump__img { flex: none; width: 42px; height: auto; }
+  .benefit-jump .i { flex: none; margin-left: auto; color: var(--warm); }
+}
 
 /* ── 프로그램 표 ── */
 .program { margin-top: 64px; }
@@ -277,23 +291,32 @@ button { cursor: pointer; }
 .card__title { font-size: 22px; font-weight: 800; line-height: 1.38; letter-spacing: -0.025em; text-wrap: balance; }
 @media (min-width: 1200px) { .card__title { font-size: 24px; } }
 .card__lead { margin-top: 8px; font-size: 15px; color: var(--text-sub); line-height: 1.6; }
-/* 안내 한 줄 (정보 아이콘) — 폼 머리 '사전등록 혜택', 완료 화면 이메일 안내 */
+/* 안내 한 줄 (정보 아이콘) — 완료 화면 이메일 안내 */
 .info-line {
   display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px;
   background: rgba(0, 180, 240, 0.08); border-radius: var(--radius-sm);
   font-size: 15px; font-weight: 600; line-height: 1.55; color: var(--text);
 }
 .info-line .i { flex: none; color: var(--cyan); margin-top: 2px; }
-.card__mail { margin-top: 16px; }
-/* 사전등록 혜택 상자 — 안내 한 줄과 같은 면, 소제목 + 목록 */
-.benefits__body { flex: 1; min-width: 0; }
-.benefits__title { font-size: 15px; font-weight: 800; line-height: 1.55; color: var(--text); }
-.benefits__list { display: grid; gap: 4px; margin-top: 4px; }
-.benefits__list li { position: relative; padding-left: 14px; font-weight: 500; color: var(--text-sub); }
-.benefits__list li::before {
-  content: ""; position: absolute; left: 0; top: 0.72em;
-  width: 5px; height: 5px; border-radius: 50%; background: var(--cyan);
+/* 사전등록 혜택 상자 (피드백 4) — 폼의 하늘색 안내와 다른 따뜻한 강조색 + 혜택마다 대표 아이콘 */
+.benefits {
+  margin-top: 20px; padding: 16px 16px 18px;
+  background: var(--warm-surface); border: 1px solid var(--warm-line); border-radius: var(--radius);
+  scroll-margin-top: 16px;
 }
+.benefits:focus { outline: none; }
+.benefits:focus-visible { outline: 2px solid var(--warm); outline-offset: 2px; }
+.benefits__title { font-size: 15px; font-weight: 800; line-height: 1.4; color: var(--warm); }
+.benefits__list { display: grid; gap: 12px; margin-top: 14px; }
+.benefit { display: flex; align-items: center; gap: 14px; }
+.benefit__icon {
+  flex: none; display: grid; place-items: center;
+  width: 56px; height: 56px; border-radius: 14px; background: var(--warm-tile);
+}
+.benefit__icon img { width: 52px; height: auto; }   /* 고객사 경품 그림 — 가로로 긴 그림(300×207) */
+.benefit__svg { width: 32px; height: 32px; color: var(--warm); }
+.benefit__icon--star .benefit__svg { width: 26px; height: 26px; }
+.benefit__text { min-width: 0; font-size: 16px; font-weight: 700; line-height: 1.5; color: var(--text); text-wrap: pretty; }
 
 .field { margin: 0 0 24px; min-width: 0; }
 fieldset.field { border: 0; padding: 0; }

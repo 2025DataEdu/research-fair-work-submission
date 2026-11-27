@@ -1038,7 +1038,12 @@ section('설정: 소속 · 참여자 유형 · 혜택 · 메일 설정 (adminSav
   const pub = post({ action: 'config' }).data;
   check('공개 config: reminderAt·materialsUrl·_mailStatus·_dailyNotes 없음', !['reminderAt', 'materialsUrl', '_mailStatus', '_dailyNotes'].some((k) => k in pub), Object.keys(pub));
   check('공개 config: affiliations·participantTypes·benefits·confirmMail', deepEq(pub.affiliations, D.affiliations) && deepEq(pub.participantTypes, D.participantTypes) && deepEq(pub.benefits, D.benefits) && pub.confirmMail === true);
-  check('설정 캐시 키 cfg:public:v3', api.ctx.API_CONFIG_CACHE_KEY === 'cfg:public:v3' && api.cache.has('cfg:public:v3') && !api.cache.has('cfg:public:v2'));
+  check('설정 캐시 키 cfg:public:v4', api.ctx.API_CONFIG_CACHE_KEY === 'cfg:public:v4' && api.cache.has('cfg:public:v4') && !api.cache.has('cfg:public:v3'));
+  // 피드백 4 — 혜택 아이콘: 예전 값(icon 칸 없음)은 기본 문구와 같으면 기본 아이콘, 다르면 '', 모르는 값은 ''
+  const rb = api.ctx.readBenefits_;
+  check('혜택 아이콘: 예전 값·모르는 값 정리', deepEq(JSON.parse(JSON.stringify(rb([{ ko: D.benefits[0].ko, en: '' }, { ko: D.benefits[1].ko + ' ', en: 'x' }, { ko: '다른 혜택', en: '' }, { ko: '별', en: '', icon: 'star' }, { ko: '선물', en: '', icon: 'gift' }]))),
+    [{ ko: D.benefits[0].ko, en: '', icon: 'doc' }, { ko: D.benefits[1].ko + ' ', en: 'x', icon: 'gift' }, { ko: '다른 혜택', en: '', icon: '' }, { ko: '별', en: '', icon: '' }, { ko: '선물', en: '', icon: 'gift' }]) &&
+    D.benefits[0].icon === 'doc' && D.benefits[1].icon === 'gift');
 
   const nLog = A('adminConfigLog').data.length;
   const bad = (key, value, label) => {
@@ -1066,6 +1071,7 @@ section('설정: 소속 · 참여자 유형 · 혜택 · 메일 설정 (adminSav
   bad('benefits', [{ ko: '가'.repeat(81), en: '' }], '국문 81자');
   bad('benefits', [{ ko: '가', en: 'e'.repeat(161) }], '영문 161자');
   bad('benefits', [null], '항목이 객체 아님');
+  bad('benefits', [{ ko: '가', en: '', icon: 'star' }], '모르는 아이콘');
   bad('confirmMail', 'yes', 'boolean 아님');
   bad('reminderAt', '다음 주쯤', '날짜 아님');
   bad('materialsUrl', 'http://drive.example/x', 'https 아님');
@@ -1096,13 +1102,13 @@ section('설정: 소속 · 참여자 유형 · 혜택 · 메일 설정 (adminSav
   c.participantTypes = c.participantTypes.filter((a) => a.id !== 'other');
   c.program.day1.items.push({ time: '', ko: '새 세션', en: 'New Session', place: '진수당', placeEn: 'Jinsudang', highlight: false, speaker: '' });
   c.program.day1.items[1].ko = '컨퍼런스 세션';
-  c.benefits = [{ ko: ' 기념품 ', en: 'Souvenir' }];
+  c.benefits = [{ ko: ' 기념품 ', en: 'Souvenir', icon: 'gift' }];
   c.confirmMail = false;
   c.reminderAt = '2026-12-21T01:00:00Z';                 // 날짜로 읽히면 +09:00 ISO 로 맞춰 저장
   c.materialsUrl = ' https://drive.example/rfw ';
   const s = A('adminSaveConfig', c);
   check('저장: 소속 3개(앞뒤 공백 정리)·참여자 유형 5개', s.ok && s.data.affiliations.length === 3 && s.data.affiliations[2].ko === '연구기관' && s.data.participantTypes.length === 5, s);
-  check('저장: 혜택·확인 메일·리마인드 예약(+09:00)·자료 링크', s.ok && deepEq(s.data.benefits, [{ ko: '기념품', en: 'Souvenir' }]) && s.data.confirmMail === false &&
+  check('저장: 혜택·확인 메일·리마인드 예약(+09:00)·자료 링크', s.ok && deepEq(s.data.benefits, [{ ko: '기념품', en: 'Souvenir', icon: 'gift' }]) && s.data.confirmMail === false &&
     s.data.reminderAt === '2026-12-21T10:00:00+09:00' && s.data.materialsUrl === 'https://drive.example/rfw', s.data);
   const newId = s.data.program.day1.items[3].id;
   check('저장: 새 항목 id 채움(d1- + base36)', /^d1-[0-9a-z]{4,6}$/.test(newId), newId);

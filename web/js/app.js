@@ -406,16 +406,32 @@
     "</div>";
   }
 
-  // 폼 머리 '사전등록 혜택' 상자 — 설정 benefits (0개면 숨김)
+  // 혜택 대표 아이콘 (피드백 4) — gift: 고객사 제공 그림(투명 PNG), doc: 고객사 제공 '사전 안내자료' 그림을 SVG 로 옮겨 강조색으로, 그 밖: 별 모양
+  function benefitIcon(name, i) {
+    if (name === "gift") return '<img src="assets/benefit-gift.png" alt="" width="52" height="36" decoding="async">';
+    if (name === "doc") {
+      var m = "bn-doc-" + i;
+      return '<svg class="benefit__svg" aria-hidden="true" focusable="false" viewBox="150 50 900 1100">' +
+        '<mask id="' + m + '"><rect x="150" y="50" width="900" height="1100" fill="#fff"/><g fill="none" stroke="#000" stroke-width="75" stroke-linecap="round" stroke-linejoin="round">' +
+          '<path d="M362 590L600 380l237 210M362 762h125M362 912h125"/></g><circle cx="787" cy="287" r="62" fill="#000"/></mask>' +
+        '<path fill="currentColor" mask="url(#' + m + ')" d="M312 100H888A112 112 0 0 1 1000 212V700H712A112 112 0 0 0 600 812V1100H312A112 112 0 0 1 200 988V212A112 112 0 0 1 312 100Z"/>' +
+        '<path fill="currentColor" d="M712 775H977L675 1077V812A37 37 0 0 1 712 775Z"/></svg>';
+    }
+    return '<svg class="benefit__svg" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2.5c.7 5 2.5 7.3 7.5 8-5 .7-6.8 3-7.5 8-.7-5-2.5-7.3-7.5-8 5-.7 6.8-3 7.5-8z"/></svg>';
+  }
+  // 폼 머리 '사전등록 혜택' 상자 — 설정 benefits (0개면 숨김). 히어로 '사전등록 혜택 보기'가 #benefits 로 내려온다
   function benefitsBox() {
     var list = ((state.config && state.config.benefits) || []).map(function (b) {
-      return b ? String(state.lang === "en" ? (b.en || b.ko || "") : (b.ko || "")).trim() : "";
+      var text = b ? String(state.lang === "en" ? (b.en || b.ko || "") : (b.ko || "")).trim() : "";
+      return text ? { text: text, icon: b.icon } : null;
     }).filter(Boolean);
     if (!list.length) return "";
-    return '<div class="info-line benefits card__mail">' + icon("info") +
-      '<div class="benefits__body"><p class="benefits__title">' + esc(t("form.benefitsTitle")) + "</p>" +
-        '<ul class="benefits__list">' + list.map(function (s) { return "<li>" + esc(s) + "</li>"; }).join("") + "</ul>" +
-      "</div></div>";
+    return '<section class="benefits" id="benefits" tabindex="-1" aria-labelledby="benefits-title">' +
+      '<h3 class="benefits__title" id="benefits-title">' + esc(t("form.benefitsTitle")) + "</h3>" +
+      '<ul class="benefits__list">' + list.map(function (b, i) {
+        return '<li class="benefit"><span class="benefit__icon benefit__icon--' + (b.icon === "gift" || b.icon === "doc" ? b.icon : "star") + '">' + benefitIcon(b.icon, i) + "</span>" +
+          '<span class="benefit__text">' + esc(b.text) + "</span></li>";
+      }).join("") + "</ul></section>";
   }
 
   function fieldBlock(id, no, opts) {
@@ -1099,6 +1115,7 @@
     bar.hidden = formInView || !(isNew || isEdit);
     $("#cta-label").textContent = isEdit ? t("ctaEdit") : t("cta");
     $("#footer-apply").hidden = !isNew;
+    $("#benefit-jump").hidden = !$("#benefits");   // 혜택 상자가 있는 폼일 때만 (CSS 가 1단 화면에서만 보여 준다)
 
     var status = $("#hero-status");
     var closed = state.view !== "loading" && isClosed(state.config);
@@ -1145,7 +1162,7 @@
       (c.days || []).map(function (d) { return [d.value, d.capacity, d.remaining]; }),
       (c.affiliations || []).map(function (a) { return [a.id, a.ko, a.en]; }),
       (c.participantTypes || []).map(function (a) { return [a.id, a.ko, a.en]; }),
-      (c.benefits || []).map(function (b) { return [b && b.ko, b && b.en]; }),
+      (c.benefits || []).map(function (b) { return [b && b.ko, b && b.en, b && b.icon]; }),
       items("day1"), items("day2"),
       [prog.day1 && prog.day1.ko, prog.day1 && prog.day1.en, prog.day2 && prog.day2.ko, prog.day2 && prog.day2.en]   // 프로그램 묶음 머리(날짜·제목)
     ]);
@@ -1189,6 +1206,13 @@
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(syncIntroMore);
     $("#cta").addEventListener("click", goToForm);
     $("#footer-apply").addEventListener("click", goToForm);
+    $("#benefit-jump").addEventListener("click", function (ev) {
+      var box = $("#benefits");
+      if (!box) return;
+      ev.preventDefault();
+      scrollToEl(box);
+      box.focus({ preventScroll: true });
+    });
     $(".skip").addEventListener("click", goToForm);
     $("#footer-privacy").addEventListener("click", function (ev) {
       var href = this.getAttribute("href") || "";

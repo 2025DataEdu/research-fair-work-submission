@@ -203,8 +203,8 @@
     { id: 'other', ko: '기타', en: 'Other' }
   ];
   var DEFAULT_BENEFITS = [
-    { ko: '신청하시면 행사 전에 행사 관련 자료를 이메일로 보내 드려요.', en: 'We\'ll email you the event materials before the event.' },
-    { ko: '사전 등록 후 현장 참석자 대상 기념품 제공', en: 'Souvenirs for pre-registered attendees on site' }
+    { ko: '신청하시면 행사 전에 행사 관련 자료를 이메일로 보내 드려요.', en: 'We\'ll email you the event materials before the event.', icon: 'doc' },
+    { ko: '사전 등록 후 현장 참석자 대상 기념품 제공', en: 'Souvenirs for pre-registered attendees on site', icon: 'gift' }
   ];
   var OLD_AFF_IDS = 'group,grad,prof,student,external'; // 피드백 2 기본값이면 새 기본값으로 바꾼다 (서버 setupSheets_ 와 같음)
   function progItem(id, ko, en, hl) { return { id: id, time: '', ko: ko, en: en, place: '진수당', placeEn: 'Jinsudang', highlight: !!hl, speaker: '' }; }
@@ -681,9 +681,9 @@
       var types = cleanList(cfg.participantTypes);
       if (!types) return fail('VALIDATION', '참여자 유형을 확인해 주세요. 1~20개, 국문 이름은 1~30자, 영문 이름은 60자까지예요.', { fields: { participantTypes: true } });
       cfg.affiliations = affs; cfg.participantTypes = types;
-      // 사전등록 혜택: 0~5개, 국문 1~80자 필수, 영문 0~160자
-      var bens = Array.isArray(cfg.benefits) && cfg.benefits.length <= 5 ? cfg.benefits.map(function (x) { return { ko: String((x && x.ko) || '').trim(), en: String((x && x.en) || '').trim() }; }) : null;
-      if (!bens || bens.some(function (x) { return !x.ko || x.ko.length > 80 || x.en.length > 160; })) {
+      // 사전등록 혜택: 0~5개, 국문 1~80자 필수, 영문 0~160자, 아이콘 doc·gift·''
+      var bens = Array.isArray(cfg.benefits) && cfg.benefits.length <= 5 ? cfg.benefits.map(function (x) { return { ko: String((x && x.ko) || '').trim(), en: String((x && x.en) || '').trim(), icon: (x && x.icon) || '' }; }) : null;
+      if (!bens || bens.some(function (x) { return !x.ko || x.ko.length > 80 || x.en.length > 160 || ['', 'doc', 'gift'].indexOf(x.icon) < 0; })) {
         return fail('VALIDATION', '사전등록 혜택 문구를 확인해 주세요. 5개까지, 국문은 1~80자, 영문은 160자까지예요.', { fields: { benefits: true } });
       }
       cfg.benefits = bens;
