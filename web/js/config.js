@@ -57,23 +57,27 @@ window.RFW_CONFIG = {
   confirmMail: true,                            // 신청 확인 메일 자동 발송 (관리자 설정) — 완료 화면 안내 문구가 달라진다
   // 이틀 프로그램 안내 (확정 전). 신청 폼의 '참석할 프로그램' 카드도 이 items 를 그대로 쓴다.
   // id: 세부 프로그램 저장·집계 기준 — 한 번 정해지면 이름을 바꿔도 유지(새 항목은 d1-/d2- + 무작위 4~6자)
+  // 2026-12-01 키비주얼(refs/키비주얼 확정.png) 기준: 22일 BK21 BRIDGE FORUM(국문 'BK21 성과공유회'), 23일 JBNU Research & Innovation Conference(국문 '리서치 컨퍼런스').
+  // 운영 값은 시트(관리자 '설정')에 있다 — 여기는 모의 모드·새 시트의 기본값.
   program: {
     day1: {
-      ko: { title: "리서치 컨퍼런스", date: "12. 22.", dow: "Tue" },
-      en: { title: "Research Conference", date: "12. 22.", dow: "Tue" },
+      ko: { title: "BK21 성과공유회", date: "12. 22.", dow: "Tue" },
+      en: { title: "BK21 BRIDGE FORUM", date: "12. 22.", dow: "Tue" },
       items: [
-        { id: "d1-1", time: "13:00~14:05", ko: "개막식·기조강연", en: "Opening Ceremony & Keynote", place: "진수당", placeEn: "Jinsudang", highlight: true, speaker: "" },
-        { id: "d1-2", time: "14:30~17:30", ko: "컨퍼런스 Session 1·2", en: "Conference Sessions 1 & 2", place: "진수당", placeEn: "Jinsudang", highlight: true, speaker: "" },
-        { id: "d1-3", time: "", ko: "외국인 유학생 특강", en: "Special Lecture for International Students", place: "진수당", placeEn: "Jinsudang", highlight: false, speaker: "" }
+        { id: "d1-1", time: "", ko: "BK21 4단계 성과공유·운영사례", en: "BK21 Phase 4 Achievements & Operating Cases", place: "진수당", placeEn: "Jinsudang", highlight: true, speaker: "" },
+        { id: "d1-2", time: "", ko: "교내·외 교육연구단(팀)의 준비 및 선정 경험과 운영 노하우 공유", en: "Research Groups (Teams) Share Preparation, Selection & Operating Know-how", place: "진수당", placeEn: "Jinsudang", highlight: false, speaker: "" },
+        { id: "d1-3", time: "", ko: "BK21 5단계 추진 방향·동향 안내", en: "BK21 Phase 5 Direction & Trends", place: "진수당", placeEn: "Jinsudang", highlight: false, speaker: "" },
+        { id: "d1-4", time: "", ko: "BK21 발전 방향 모색 패널토론", en: "Panel Discussion on the Future of BK21", place: "진수당", placeEn: "Jinsudang", highlight: false, speaker: "" }
       ]
     },
     day2: {
-      ko: { title: "BK21 성과공유회", date: "12. 23.", dow: "Wed" },
-      en: { title: "BK21 Achievement Sharing", date: "12. 23.", dow: "Wed" },
+      ko: { title: "리서치 컨퍼런스", date: "12. 23.", dow: "Wed" },
+      en: { title: "JBNU Research & Innovation Conference", date: "12. 23.", dow: "Wed" },
       items: [
-        { id: "d2-1", time: "", ko: "BK21 4단계 성과공유회", en: "BK21 Phase 4 Achievement Sharing", place: "진수당", placeEn: "Jinsudang", highlight: true, speaker: "" },
-        { id: "d2-2", time: "", ko: "대학원생 토크콘서트", en: "Graduate Student Talk Concert", place: "진수당", placeEn: "Jinsudang", highlight: false, speaker: "" },
-        { id: "d2-3", time: "", ko: "교육연구단 학술행사", en: "Research Group Academic Sessions", place: "진수당", placeEn: "Jinsudang", highlight: false, speaker: "" }
+        { id: "d2-1", time: "", ko: "대학 연구역량·우수 연구성과 및 확산 콘퍼런스", en: "Conference on University Research Capacity & Outstanding Achievements", place: "진수당", placeEn: "Jinsudang", highlight: true, speaker: "" },
+        { id: "d2-2", time: "", ko: "BK21 교육연구단(팀) 우수 성과 시상식", en: "BK21 Research Group (Team) Excellence Awards", place: "진수당", placeEn: "Jinsudang", highlight: false, speaker: "" },
+        { id: "d2-3", time: "", ko: "연구자 간 네트워킹·교류", en: "Researcher Networking", place: "진수당", placeEn: "Jinsudang", highlight: false, speaker: "" },
+        { id: "d2-4", time: "", ko: "폐회 및 기념 촬영", en: "Closing & Group Photo", place: "진수당", placeEn: "Jinsudang", highlight: false, speaker: "" }
       ]
     }
   },

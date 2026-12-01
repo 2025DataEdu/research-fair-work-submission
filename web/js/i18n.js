@@ -9,8 +9,11 @@ window.RFW_I18N = {
 
     hero: {
       rfwAlt: "RFW — 리서치페어 위크 대표 그래픽",
-      nameKo: "2026 JBNU-BK 리서치페어 위크",   // 작은 국문 행사명
-      nameEn: "2026 JBNU-BK RFW",               // 초대형 영문 행사명
+      // 제목 3줄 — 2026-12-01 키비주얼식(사용자 확정): 빨강 연도·기관 → 가장 큰 국문 행사명 → 가는 영문 행사명.
+      // 큰 제목은 키비주얼 로고처럼 '리서치 페어 위크'(띄어 씀). 본문·신청서 제목의 공식 명칭('리서치페어 위크')은 고객사 확인 전까지 그대로
+      kicker: "2026 JBNU-BK",
+      main: "리서치 페어 위크",
+      sub: "2026 JBNU-BK Research Fair Week",
       dateStart: { y: "2026.", md: "12. 22.", dow: "Tue" },
       dateEnd: { md: "12. 23.", dow: "Wed" },
       place: "전북대학교 진수당",
@@ -66,8 +69,8 @@ window.RFW_I18N = {
       remaining: "남은 자리 {n}석"
     },
     days: {
-      day1: "12월 22일(화) · 리서치 컨퍼런스",
-      day2: "12월 23일(수) · BK21 성과공유회",
+      day1: "12월 22일(화) · BK21 성과공유회",   // 2026-12-01 키비주얼 기준으로 22·23일 프로그램 교체 (사용자 확정)
+      day2: "12월 23일(수) · 리서치 컨퍼런스",
       both: "12월 22일(화)~23일(수) · 양일 모두 참석"
     },
     // ── 원문 끝 ──
@@ -140,8 +143,9 @@ window.RFW_I18N = {
     topbar: { brand: "JBNU BK21 · Research Fair Week", dates: "Dec 22 – 23, 2026", langGroup: "언어 선택 / Language" },
     hero: {
       rfwAlt: "RFW — Research Fair Week key graphic",
-      nameKo: "2026 JBNU-BK Research Fair Week",
-      nameEn: "2026 JBNU-BK RFW",
+      kicker: "2026 JBNU-BK",
+      main: "Research Fair Week",
+      sub: "",   // 영문 화면은 큰 제목이 이미 영문 — 셋째 줄 없음 (빈 값이면 숨김)
       dateStart: { y: "2026.", md: "12. 22.", dow: "Tue" },
       dateEnd: { md: "12. 23.", dow: "Wed" },
       place: "Jinsudang, Jeonbuk National University",
@@ -193,8 +197,8 @@ window.RFW_I18N = {
       remaining: "{n} seats left"
     },
     days: {
-      day1: "Dec 22 (Tue) · Research Conference",
-      day2: "Dec 23 (Wed) · BK21 Achievement Sharing",
+      day1: "Dec 22 (Tue) · BK21 BRIDGE FORUM",
+      day2: "Dec 23 (Wed) · JBNU Research & Innovation Conference",
       both: "Dec 22 (Tue) – 23 (Wed) · Both days"
     },
     privacy: {

@@ -214,8 +214,8 @@
       tagline: { ko: [[{ t: '4단계', em: true }, { t: '의 ' }, { t: '성과', em: true }], [{ t: '5단계', em: true }, { t: '의 ' }, { t: '미래', em: true }, { t: '로 ' }, { t: '잇다', em: true }]], en: 'From Phase 4 to Phase 5' },
       days: [{ value: 'day1', capacity: null, remaining: null }, { value: 'day2', capacity: null, remaining: null }, { value: 'both', capacity: null, remaining: null }],
       program: {
-        day1: { ko: { title: '리서치 컨퍼런스' }, items: [progItem('d1-1', '개막식·기조강연', 'Opening Ceremony & Keynote', 1), progItem('d1-2', '컨퍼런스 Session 1·2', 'Conference Sessions 1 & 2', 1), progItem('d1-3', '외국인 유학생 특강', 'Special Lecture for International Students')] },
-        day2: { ko: { title: 'BK21 성과공유회' }, items: [progItem('d2-1', 'BK21 4단계 성과공유회', 'BK21 Phase 4 Achievement Sharing', 1), progItem('d2-2', '대학원생 토크콘서트', 'Graduate Student Talk Concert'), progItem('d2-3', '교육연구단 학술행사', 'Research Group Academic Sessions')] }
+        day1: { ko: { title: 'BK21 성과공유회' }, items: [progItem('d1-1', 'BK21 4단계 성과공유·운영사례', 'BK21 Phase 4 Achievements & Operating Cases', 1), progItem('d1-2', '교내·외 교육연구단(팀)의 준비 및 선정 경험과 운영 노하우 공유', 'Research Groups (Teams) Share Preparation, Selection & Operating Know-how'), progItem('d1-3', 'BK21 5단계 추진 방향·동향 안내', 'BK21 Phase 5 Direction & Trends'), progItem('d1-4', 'BK21 발전 방향 모색 패널토론', 'Panel Discussion on the Future of BK21')] },
+        day2: { ko: { title: '리서치 컨퍼런스' }, items: [progItem('d2-1', '대학 연구역량·우수 연구성과 및 확산 콘퍼런스', 'Conference on University Research Capacity & Outstanding Achievements', 1), progItem('d2-2', 'BK21 교육연구단(팀) 우수 성과 시상식', 'BK21 Research Group (Team) Excellence Awards'), progItem('d2-3', '연구자 간 네트워킹·교류', 'Researcher Networking'), progItem('d2-4', '폐회 및 기념 촬영', 'Closing & Group Photo')] }
       },
       contact: { phone: '', email: '' }, privacyUrl: '#privacy'
     };

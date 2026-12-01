@@ -90,6 +90,7 @@
     var end = Date.parse(cfg.closeAt);
     return !isNaN(end) && Date.now() > end;
   }
+  function nowrapName(text) { return esc(text).replace(/JBNU-BK/g, '<span class="nowrap">JBNU-BK</span>'); }
   function icon(name) {
     var p = {
       check: '<path d="M5 10.5l3.2 3.2L15 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>',
@@ -106,6 +107,9 @@
     html.lang = state.lang;
     document.title = t("intro.title");
     $all("[data-i18n]").forEach(function (el) { el.textContent = t(el.getAttribute("data-i18n")); });
+    // 소개 문단의 'JBNU-BK' 가 하이픈에서 줄바꿈되지 않게 (768px 에서 'JBNU-' / 'BK') — 글자는 원문 그대로, 묶음만
+    var intro = $("#intro-body");
+    intro.innerHTML = nowrapName(intro.textContent);
 
     // 언어 전환 분할 버튼 — 두 단추의 글자(한국어 / English)는 고정, 현재 언어 쪽만 눌린 상태
     var toggle = $("#lang-toggle");
@@ -266,6 +270,7 @@
   }
   function safeId(s) { return String(s).replace(/[^a-z0-9_-]/gi, "_"); }
   // 세부 소속 placeholder — 고른 소속에 따라 바뀐다. 안 골랐거나 문구가 없는 소속이면 비움
+  // (소속을 고르면 그에 맞는 예시가 나타나는 방식 — 2026-12-01 사용자 확인, 기본 예시를 넣지 않는다)
   function orgPlaceholder(aff) {
     var p = ((I18N[state.lang] || {}).form || {}).org;
     p = p && p.placeholder;
@@ -399,7 +404,7 @@
         '<div class="pcards">' + cards + "</div></fieldset>";
     }).join("");
     if (!groups) return "";
-    return '<div class="progs' + (before && !before.length ? " is-new" : "") + '" data-field="programs" id="f-programs" role="group" aria-labelledby="f-day-label" aria-describedby="f-programs-hint">' +
+    return '<div class="progs' + (before && !before.length ? " is-new" : "") + '" data-field="programs" id="f-programs" role="group" aria-describedby="f-programs-hint">' +
       '<p class="field__hint" id="f-programs-hint">' + esc(t("form.programs.hint")) + "</p>" +
       groups +
       '<p class="field__error" id="f-programs-err" hidden></p>' +
@@ -501,7 +506,7 @@
               '<input class="check__input" type="checkbox" id="f-consent" name="consent" aria-required="true"' +
                 (edit || d.consent ? " checked" : "") + (edit ? ' disabled aria-describedby="f-consent-note"' : "") + ">" +
               '<span class="check__box">' + icon("check") + "</span>" +
-              '<span class="check__text">' + esc(t("form.consent.label")) + ' <span class="check__req">' + esc(t("form.consent.required")) + "</span></span>" +
+              '<span class="check__text">' + esc(t("form.consent.label")) + '&nbsp;<span class="check__req">' + esc(t("form.consent.required")) + "</span></span>" +
             "</label>" +
             '<button type="button" class="disclose" id="consent-more" aria-expanded="false" aria-controls="consent-panel">' +
               '<span class="disclose__text"><span class="disclose__more">' + esc(t("form.consent.more")) + "</span>" +
@@ -536,6 +541,7 @@
       "</div></div>";
   }
 
+  var KO_DOW = { Mon: "월", Tue: "화", Wed: "수", Thu: "목", Fri: "금", Sat: "토", Sun: "일" };
   // 고른 참석일의 날짜(+확정된 시작 시간)와 장소 — 설정(program)과 문구(hero.place)에서 만든다
   // 예) "12. 23. Wed · 전북대학교 진수당", 양일은 "12. 22. Tue ~ 12. 23. Wed · …"
   function whenWhere(day) {
@@ -547,7 +553,9 @@
       var h = p[L] || p.ko || {};
       var first = (p.items || [])[0];
       var time = first && first.time ? " " + first.time.split("~")[0] : "";
-      return '<span class="nowrap">' + esc(h.date) + " " + '<span lang="en">' + esc(h.dow) + "</span>" + esc(time) + "</span>";
+      // 국문 화면은 '12. 22.(화)' — 영문 요일(Tue)을 섞지 않는다 (2026-12-01 critique)
+      var dow = L === "ko" && KO_DOW[h.dow] ? "(" + KO_DOW[h.dow] + ")" : " " + '<span lang="en">' + esc(h.dow) + "</span>";
+      return '<span class="nowrap">' + esc(h.date) + dow + esc(time) + "</span>";
     };
     var keys = day === "both" ? ["day1", "day2"] : [day];
     var dates = keys.map(part).filter(Boolean);
@@ -596,7 +604,8 @@
         "<div><dt>" + esc(t("done.programs")) + "</dt><dd>" + (progs || none("done.programsNone")) + "</dd></div>" +
         (when ? "<div><dt>" + esc(t("done.when")) + '</dt><dd class="summary__when">' + when + "</dd></div>" : "") +
       "</dl>" +
-      (mail ? '<p class="info-line done__mail">' + icon("info") + "<span>" + mail + "</span></p>" : "") +
+      // 확인 메일을 보냈으면 '완료' 표시(체크), 행사 전에 보낼 예정이면 안내(i)
+      (mail ? '<p class="info-line done__mail">' + icon(state.config && state.config.confirmMail ? "check" : "info") + "<span>" + mail + "</span></p>" : "") +
       (SMS_ON ? '<p class="done__sms">' + icon("info") + "<span>" + esc(t("done.sms")) + "</span></p>" : "") +
       '<button type="button" class="btn-outline" id="to-edit">' + esc(t("done.edit")) + "</button>" +
       "</div>";
@@ -952,9 +961,17 @@
       renderNotice();
       showErrors(state.errors, true);
     } else if (code === "DUPLICATE") {
-      state.notice = { type: "duplicate" };
-      renderNotice();
-      var r = $("#resend") || $("#f-phone"); if (r) r.focus();
+      if (SMS_ON) {
+        // 신청하기 위 알림 + '수정 링크 다시 받기' 버튼으로 포커스 (버튼이 화면 안으로 스크롤된다)
+        state.notice = { type: "duplicate" };
+        renderNotice();
+        var r = $("#resend"); if (r) r.focus();
+      } else {
+        // 문자 연동 전: 다시 받기 버튼이 없으니 안내를 전화번호 칸 바로 아래에 — 포커스가 가는 곳에서 보이게.
+        // (예전에는 알림이 신청하기 위에 뜨고 포커스는 전화번호 칸이라 휴대폰에서 화면 밖이었다 — 2026-12-01 critique P1)
+        setFieldError("phone", "duplicate.messageNoSms");
+        var p = $("#f-phone"); if (p) { p.focus({ preventScroll: true }); p.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "center" }); }
+      }
     } else if (code === "DAY_FULL") {
       // 정원이 찬 날만 빼고(그날 프로그램도) 다시 그린다 — 남은 날 선택은 그대로
       state.errors = { day: "errors.dayFull" };

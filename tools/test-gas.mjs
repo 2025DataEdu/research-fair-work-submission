@@ -299,10 +299,10 @@ check('신청 탭 18열 글자 서식', tab('신청').fmt(2, 18) === '@' && tab(
   check('설정 새 항목(participantTypes·benefits·confirmMail·reminderAt·materialsUrl)', ['affiliations', 'participantTypes', 'benefits', 'confirmMail', 'reminderAt', 'materialsUrl'].every((k) => keys.includes(k)) && !keys.includes('_mailStatus'), keys);
 }
 check('프로그램 머리행 9열(ID)', deepEq(tab('프로그램').getRange(1, 1, 1, 9).getValues()[0], ['날짜', '시간', '국문', '영문', '장소', '장소(영문)', '강조', '연사', 'ID']));
-check('프로그램 ID 기본값', deepEq(tab('프로그램').getRange(2, 9, 6, 1).getValues().map((r) => r[0]), ['d1-1', 'd1-2', 'd1-3', 'd2-1', 'd2-2', 'd2-3']));
+check('프로그램 ID 기본값', deepEq(tab('프로그램').getRange(2, 9, 8, 1).getValues().map((r) => r[0]), ['d1-1', 'd1-2', 'd1-3', 'd1-4', 'd2-1', 'd2-2', 'd2-3', 'd2-4']));
 check('설정 affiliations 항목', tab('설정').getRange(2, 1, tab('설정').getLastRow() - 1, 1).getValues().some((r) => r[0] === 'affiliations'));
 const confRows = tab('설정').getLastRow(), progRows = tab('프로그램').getLastRow();
-check('프로그램 기본 6행', progRows === 7, progRows);
+check('프로그램 기본 8행 (키비주얼 날마다 4개)', progRows === 9, progRows);
 const key1 = api.props.get('GAS_KEY');
 api.ctx.setup();
 check('setup 재실행: 설정·프로그램 그대로, 키 유지', tab('설정').getLastRow() === confRows && tab('프로그램').getLastRow() === progRows && api.props.get('GAS_KEY') === key1);
@@ -529,7 +529,7 @@ section('adminUpdate · adminCancel · adminRestore · adminHistory');
 section('설정 · 정원 · 마감');
 {
   const g = A('adminGetConfig');
-  check('adminGetConfig', g.ok && g.data.days.length === 3 && g.data.program.day1.items.length === 3);
+  check('adminGetConfig', g.ok && g.data.days.length === 3 && g.data.program.day1.items.length === 4);
   const cfg = plain(g.data);
   const cur = A('adminGetSummary').data.perDate;       // 지금 22일 4, 23일 2
   cfg.days[0].capacity = cur.d22 + 1;                  // 22일 한 자리 남김
@@ -539,8 +539,8 @@ section('설정 · 정원 · 마감');
   check('설정 저장', s.ok, s);
   check('저장 응답 remaining', s.data.days[0].remaining === 1 && s.data.days[1].remaining === 48 && s.data.days[2].remaining === 1 && s.data.days[2].capacity === null, s.data.days);
   const log = A('adminConfigLog').data;
-  check('설정변경 기록 changes', log.length === 1 && deepEq(log[0].changes, [`22일 정원: 없음 → ${cur.d22 + 1}명`, '23일 정원: 없음 → 50명', '세부 프로그램(23일): 항목 3개 → 4개']), log);
-  check('설정 시트 → 참가자 config 반영', (() => { api.cache.clear(); const c = post({ action: 'config' }).data; return c.days[0].capacity === cur.d22 + 1 && c.program.day2.items.length === 4; })());
+  check('설정변경 기록 changes', log.length === 1 && deepEq(log[0].changes, [`22일 정원: 없음 → ${cur.d22 + 1}명`, '23일 정원: 없음 → 50명', '세부 프로그램(23일): 항목 4개 → 5개']), log);
+  check('설정 시트 → 참가자 config 반영', (() => { api.cache.clear(); const c = post({ action: 'config' }).data; return c.days[0].capacity === cur.d22 + 1 && c.program.day2.items.length === 5; })());
   check('정원 남은 1자리 신청', post({ action: 'submit', ...person({ day: 'day1' }) }).ok);
   check('22일 꽉 참 → day1 DAY_FULL', post({ action: 'submit', ...person({ day: 'day1' }) }).code === 'DAY_FULL');
   check('22일 꽉 참 → both DAY_FULL', post({ action: 'submit', ...person({ day: 'both' }) }).code === 'DAY_FULL');
@@ -1110,18 +1110,18 @@ section('설정: 소속 · 참여자 유형 · 혜택 · 메일 설정 (adminSav
   check('저장: 소속 3개(앞뒤 공백 정리)·참여자 유형 5개', s.ok && s.data.affiliations.length === 3 && s.data.affiliations[2].ko === '연구기관' && s.data.participantTypes.length === 5, s);
   check('저장: 혜택·확인 메일·리마인드 예약(+09:00)·자료 링크', s.ok && deepEq(s.data.benefits, [{ ko: '기념품', en: 'Souvenir', icon: 'gift' }]) && s.data.confirmMail === false &&
     s.data.reminderAt === '2026-12-21T10:00:00+09:00' && s.data.materialsUrl === 'https://drive.example/rfw', s.data);
-  const newId = s.data.program.day1.items[3].id;
+  const newId = s.data.program.day1.items[4].id;
   check('저장: 새 항목 id 채움(d1- + base36)', /^d1-[0-9a-z]{4,6}$/.test(newId), newId);
   check('저장: 이름 바꾼 항목 id 유지', s.data.program.day1.items[1].id === 'd1-2' && s.data.program.day1.items[1].ko === '컨퍼런스 세션');
-  check('저장: 시트 프로그램 탭 ID 열', tab('프로그램').getRange(2, 9, 4, 1).getValues().map((r) => r[0]).join() === ['d1-1', 'd1-2', 'd1-3', newId].join());
+  check('저장: 시트 프로그램 탭 ID 열', tab('프로그램').getRange(2, 9, 5, 1).getValues().map((r) => r[0]).join() === ['d1-1', 'd1-2', 'd1-3', 'd1-4', newId].join());
   const log = A('adminConfigLog').data;
   check('설정변경 기록: 소속·참여자 유형·프로그램·혜택·확인 메일·리마인드·자료 링크 요약', log.length === nLog2 + 1 &&
-    deepEq(log[0].changes, ['소속: 추가 연구기관 · 이름 수정 외부기관 → 외부 기관', '참여자 유형: 삭제 기타', '세부 프로그램(22일): 항목 3개 → 4개',
+    deepEq(log[0].changes, ['소속: 추가 연구기관 · 이름 수정 외부기관 → 외부 기관', '참여자 유형: 삭제 기타', '세부 프로그램(22일): 항목 4개 → 5개',
       '사전등록 혜택 문구: 2개 → 1개', '신청 확인 메일: 켜짐 → 꺼짐', '리마인드 메일 예약: 없음 → 2026.12.21 10:00', '행사 자료 링크: 없음 → 넣음']), log[0]);
   api.cache.clear();
   const pc = post({ action: 'config' }).data;
   check('참가자 config: 새 설정 반영, 관리자 전용 항목은 없음', pc.affiliations.length === 3 && pc.affiliations[2].id === 'inst' && pc.participantTypes.length === 5 &&
-    pc.confirmMail === false && pc.benefits.length === 1 && pc.program.day1.items[3].id === newId && !('reminderAt' in pc) && !('materialsUrl' in pc), pc);
+    pc.confirmMail === false && pc.benefits.length === 1 && pc.program.day1.items[4].id === newId && !('reminderAt' in pc) && !('materialsUrl' in pc), pc);
   const nMail = api.mail.sent.length;
   const sub = post({ action: 'submit', ...person({ affiliation: 'inst', participantType: 'postdoc', day: 'day1', programs: [newId] }) });
   check('새 소속·새 프로그램으로 신청', sub.ok && sub.data.affiliation === 'inst' && deepEq(sub.data.programs, [newId]), sub);
@@ -1164,7 +1164,7 @@ section('메일: 확인 메일 내용 · 이스케이프 · 영문 · 회신 주
   check('일반 텍스트 본문은 원문', m.body.includes(`<b>김&"'</b>님, 2026 JBNU-BK 리서치페어 위크 참가 신청이 접수됐어요.`));
   check('본문: 접수번호·소속 · 세부 소속·참여자 유형·참석일·프로그램·일시 장소', m.body.includes('접수번호 ' + x.data.receiptNo) &&
     m.body.includes('소속: 전북대학교 · <script>alert(1)</script>') && m.body.includes('참여자 유형: 대학원생(석사·박사)') && m.body.includes('참석일: 12. 22.(화)') &&
-    m.body.includes('참석 프로그램: 개막식·기조강연 (13:00~14:05)') && m.body.includes('일시·장소: 2026년 12월 22일(화)~23일(수) · 전북대학교 진수당'), m.body);
+    m.body.includes('참석 프로그램: BK21 4단계 성과공유·운영사례') && m.body.includes('일시·장소: 2026년 12월 22일(화)~23일(수) · 전북대학교 진수당'), m.body);
   check('본문: 혜택 목록·수정 링크, 확인 메일에는 자료 링크 없음', m.body.includes('사전등록 혜택\n- ' + D.benefits[0].ko) && m.body.includes('신청 내용 확인·수정·취소: https://rfw.example/?t=' + x.data.token) &&
     !m.body.includes('행사 자료 보기') && !m.body.includes('문의:'));
   const nd = post({ action: 'submit', ...person({ day: '', programs: [], email: 'nd@example.com' }) });
@@ -1173,7 +1173,7 @@ section('메일: 확인 메일 내용 · 이스케이프 · 영문 · 회신 주
   const me = lastMail();
   check('영문 확인 메일: 제목·보내는 이름', en.ok && me.subject === '[2026 JBNU-BK Research Fair Week] Registration confirmed (' + en.data.receiptNo + ')' && me.name === '2026 JBNU-BK Research Fair Week', me.subject);
   check('영문 확인 메일: 본문', me.body.startsWith('Dear 김전북, your registration') && me.body.includes('Affiliation: Jeonbuk National University · ') &&
-    me.body.includes('Participant type: Faculty') && me.body.includes('Date: Dec 22-23 (both days)') && me.body.includes('Programs: BK21 Phase 4 Achievement Sharing') &&
+    me.body.includes('Participant type: Faculty') && me.body.includes('Date: Dec 22-23 (both days)') && me.body.includes('Programs: Conference on University Research Capacity & Outstanding Achievements') &&
     me.body.includes('Pre-registration benefits\n- ' + D.benefits[0].en), me.body);
   // 문의처 이메일이 있으면 회신 주소
   const cc = getCfg(); cc.contact = { phone: '063-270-0000', email: 'Office@Example.ac.kr' };
