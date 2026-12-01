@@ -2,19 +2,19 @@
 <title id="rfw-title">RFW</title>
 <defs>
 <linearGradient id="rfw-grad-r" gradientUnits="userSpaceOnUse" x1="12" y1="200" x2="342" y2="50">
-<stop offset="0" stop-color="#1FB37A"/>
-<stop offset="0.6" stop-color="#00B4F0"/>
-<stop offset="1" stop-color="#1E8FE0"/>
+<stop offset="0" stop-color="#C62931"/>
+<stop offset="0.6" stop-color="#DE3F52"/>
+<stop offset="1" stop-color="#EF5B76"/>
 </linearGradient>
 <linearGradient id="rfw-grad-f" gradientUnits="userSpaceOnUse" x1="372" y1="200" x2="680" y2="50">
-<stop offset="0" stop-color="#1FB37A"/>
-<stop offset="0.6" stop-color="#00B4F0"/>
-<stop offset="1" stop-color="#1E8FE0"/>
+<stop offset="0" stop-color="#C62931"/>
+<stop offset="0.6" stop-color="#DE3F52"/>
+<stop offset="1" stop-color="#EF5B76"/>
 </linearGradient>
 <linearGradient id="rfw-grad-w" gradientUnits="userSpaceOnUse" x1="704" y1="200" x2="1096" y2="50">
-<stop offset="0" stop-color="#1FB37A"/>
-<stop offset="0.6" stop-color="#00B4F0"/>
-<stop offset="1" stop-color="#1E8FE0"/>
+<stop offset="0" stop-color="#C62931"/>
+<stop offset="0.6" stop-color="#DE3F52"/>
+<stop offset="1" stop-color="#EF5B76"/>
 </linearGradient>
 </defs>
 <g fill="none" stroke-linecap="round" stroke-linejoin="round">

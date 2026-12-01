@@ -312,7 +312,7 @@ function smsProviderSend_(provider, phone, text) {
    메일 칸은 이 프로젝트만 쓰고(writeReg_ 는 메일 칸을 건드리지 않음), 쓸 때는 스크립트 잠금 안에서 한꺼번에 쓴다. */
 var MAIL_FROM_NAME = { ko: '2026 JBNU-BK 리서치페어 위크', en: '2026 JBNU-BK Research Fair Week' };
 var MAIL_EVENT_END = '2026-12-23T18:00:00+09:00';   // 리마인드는 이 시각 전까지만 보낸다
-var MAIL_ACCENT = '#0B6E99';
+var MAIL_ACCENT = '#C62931';   // 2026 키비주얼 빨강 (참가자 화면 --accent 와 같음), 흰 바탕 5.6:1
 var MAIL_RETRY_DAYS = 3;                  // 확인 메일 재시도: 신청일시가 3일 이내인 건만
 var MAIL_RETRY_MIN_AGE_MS = 10 * 60000;   // 방금 들어온 신청은 submit 이 보내는 중일 수 있어 10분 뒤부터 재시도
 var MAIL_BUDGET_MS = 4 * 60000;           // 한 번 실행에 4분까지만 보낸다(Apps Script 실행 한도 6분)

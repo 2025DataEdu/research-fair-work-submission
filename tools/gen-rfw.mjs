@@ -12,7 +12,7 @@ const r1 = (n) => Math.round(n * 10) / 10;
 
 // A family: outer/inner are arrays of [x, y, cornerRadius]; must have equal length.
 // k lines; t=0 → outer contour, t=1 → inner contour. Families are grouped per letter;
-// each letter gets its own green→cyan→blue gradient (as on the poster).
+// each letter gets its own crimson→rose gradient (2026 key visual; was green→cyan on the 2025 poster).
 const letters = [
   {
     id: 'r', x0: 12, x1: 342,
@@ -128,9 +128,9 @@ for (const L of letters) {
   }
   // slight diagonal: bottom-left → top-right across the letter
   grads.push(`<linearGradient id="rfw-grad-${L.id}" gradientUnits="userSpaceOnUse" x1="${L.x0}" y1="${H * 0.8}" x2="${L.x1}" y2="${H * 0.2}">
-<stop offset="0" stop-color="#1FB37A"/>
-<stop offset="0.6" stop-color="#00B4F0"/>
-<stop offset="1" stop-color="#1E8FE0"/>
+<stop offset="0" stop-color="#C62931"/>
+<stop offset="0.6" stop-color="#DE3F52"/>
+<stop offset="1" stop-color="#EF5B76"/>
 </linearGradient>`);
   groups.push(`<g stroke="url(#rfw-grad-${L.id})">\n${paths.join('\n')}\n</g>`);
 }

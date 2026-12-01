@@ -359,7 +359,7 @@ check('토큰 32자 이상', s1.data.token.length >= 32);
   const m = api.mail.sent[api.mail.sent.length - 1];
   check('확인 메일 발송: 받는 사람·제목·보내는 이름', m && m.to === 'hong.gd@example.com' && m.subject === '[2026 JBNU-BK 리서치페어 위크] 참가 신청이 접수됐어요 (' + s1.data.receiptNo + ')' && m.name === '2026 JBNU-BK 리서치페어 위크', m && { to: m.to, subject: m.subject, name: m.name });
   check('확인 메일: 문의 이메일 없으면 replyTo 없음', m && !('replyTo' in m));
-  check('확인 메일 본문: 접수번호·수정 링크·혜택', m && m.body.includes(s1.data.receiptNo) && m.body.includes('https://rfw.example/?t=' + s1.data.token) && m.body.includes('사전등록 혜택') && m.htmlBody.includes('#0B6E99'));
+  check('확인 메일 본문: 접수번호·수정 링크·혜택', m && m.body.includes(s1.data.receiptNo) && m.body.includes('https://rfw.example/?t=' + s1.data.token) && m.body.includes('사전등록 혜택') && m.htmlBody.includes('#C62931'));
   check('시트: 번호는 0 으로 시작하는 문자열', row[6] === '01012345678', row[6]);
   check('시트: 상태 신청, 시각 +09:00', row[3] === '신청' && /\+09:00$/.test(row[1]), row);
   const v = tab('방문집계').getRange(2, 1, tab('방문집계').getLastRow() - 1, 4).getValues().find((r) => r[1] === 'sms');
@@ -1160,7 +1160,7 @@ section('메일: 확인 메일 내용 · 이스케이프 · 영문 · 회신 주
   check('이스케이프 신청 저장', x.ok && m.to === 'esc@example.com', x);
   check('HTML 본문: 사용자 값 태그가 그대로 들어가지 않음', !m.htmlBody.includes('<script>') && !m.htmlBody.includes('<b>김') &&
     m.htmlBody.includes('&lt;script&gt;alert(1)&lt;/script&gt;') && m.htmlBody.includes('&lt;b&gt;김&amp;&quot;&#39;&lt;/b&gt;'), m.htmlBody);
-  check('HTML 본문: 흰 바탕·강조색·인라인 스타일, 스크립트 없음', /background:#ffffff/.test(m.htmlBody) && m.htmlBody.includes('#0B6E99') && !/<script|<style|class=/.test(m.htmlBody));
+  check('HTML 본문: 흰 바탕·강조색·인라인 스타일, 스크립트 없음', /background:#ffffff/.test(m.htmlBody) && m.htmlBody.includes('#C62931') && !/<script|<style|class=/.test(m.htmlBody));
   check('일반 텍스트 본문은 원문', m.body.includes(`<b>김&"'</b>님, 2026 JBNU-BK 리서치페어 위크 참가 신청이 접수됐어요.`));
   check('본문: 접수번호·소속 · 세부 소속·참여자 유형·참석일·프로그램·일시 장소', m.body.includes('접수번호 ' + x.data.receiptNo) &&
     m.body.includes('소속: 전북대학교 · <script>alert(1)</script>') && m.body.includes('참여자 유형: 대학원생(석사·박사)') && m.body.includes('참석일: 12. 22.(화)') &&
