@@ -1351,7 +1351,7 @@
 
       mailSection(d) +
 
-      '<section class="set-section" aria-labelledby="sh-prog"><header><h2 id="sh-prog">세부 프로그램 안내</h2><p>접수 페이지의 이틀 프로그램 표에 그대로 나와요. 시간·장소·연사가 정해지면 여기서 고쳐 주세요. 시간을 비워 두면 접수 페이지에 시간이 나오지 않아요. 강조한 행은 하늘색 글씨로 표시돼요.</p></header>' +
+      '<section class="set-section" aria-labelledby="sh-prog"><header><h2 id="sh-prog">세부 프로그램 안내</h2><p>접수 페이지의 이틀 프로그램 표와 참석일 카드에 그대로 나와요. 날짜별 제목과 시간·장소·연사가 정해지면 여기서 고쳐 주세요. 시간을 비워 두면 접수 페이지에 시간이 나오지 않아요. 강조한 행은 빨간 글씨로 표시돼요.</p></header>' +
       '<div class="day-tabs" role="tablist" aria-label="프로그램 날짜">' +
       ['day1', 'day2'].map(function (k) { return '<button type="button" role="tab" id="pt-' + k + '" aria-controls="progPanel" aria-selected="' + (S.progDay === k) + '" tabindex="' + (S.progDay === k ? 0 : -1) + '" data-prog-day="' + k + '">' + DAY_SHORT[k] + ' · ' + esc((d.program[k].ko || {}).title || '') + '</button>'; }).join('') +
       '</div><div id="progPanel" role="tabpanel" aria-labelledby="pt-' + S.progDay + '"></div>' +
@@ -1511,9 +1511,16 @@
   }
 
   function renderProgram(focusSel) {
-    var day = S.progDay, items = S.draft.program[day].items, n = items.length;
+    var day = S.progDay, P = S.draft.program[day], items = P.items, n = items.length;
+    P.ko = P.ko || {}; P.en = P.en || {};
     $('#progPanel').setAttribute('aria-labelledby', 'pt-' + day);
-    $('#progPanel').innerHTML = '<ol class="prog-list">' + items.map(function (it, i) {
+    // 날짜별 프로그램 제목 — 접수 페이지의 참석일 카드·프로그램 표 머리에 나온다 (2026-12-01 추가)
+    var tp = 'program.' + day + '.', tid = 'pt-' + day + '-';
+    var titleRow = '<div class="aff-item__fields prog-title-row">' +
+      '<div class="field"><label for="' + tid + 'ko">' + DAY_SHORT[day] + ' 프로그램 제목 (국문)</label><input id="' + tid + 'ko" type="text" maxlength="80" data-bind="' + tp + 'ko.title" placeholder="예) BK21 성과공유회" value="' + esc(P.ko.title || '') + '"></div>' +
+      '<div class="field"><label for="' + tid + 'en">' + DAY_SHORT[day] + ' 프로그램 제목 (영문)</label><input id="' + tid + 'en" type="text" maxlength="80" data-bind="' + tp + 'en.title" placeholder="e.g. BK21 BRIDGE FORUM" value="' + esc(P.en.title || '') + '"></div>' +
+      '</div>';
+    $('#progPanel').innerHTML = titleRow + '<ol class="prog-list">' + items.map(function (it, i) {
       var p = 'program.' + day + '.items.' + i + '.', id = 'pg-' + day + '-' + i + '-';
       function f(key, label, ph, wide) {
         return '<div class="field' + (wide ? ' field--wide' : '') + '"><label for="' + id + key + '">' + label + '</label><input id="' + id + key + '" type="text" data-bind="' + p + key + '" placeholder="' + ph + '" value="' + esc(it[key] || '') + '"></div>';
@@ -1578,6 +1585,8 @@
     }
     else {
       setPath(d, bind, el.value);
+      var tm = /^program\.(day1|day2)\.ko\.title$/.exec(bind);   // 날짜 탭 이름도 바로 바꾼다
+      if (tm) { var tab = $('#pt-' + tm[1]); if (tab) tab.textContent = DAY_SHORT[tm[1]] + ' · ' + el.value; }
       if (/^(affiliations|participantTypes|benefits)\.\d+\.ko$/.test(bind) && el.value.trim()) { el.setAttribute('aria-invalid', 'false'); var er = $('#' + el.id + '-err'); if (er) er.hidden = true; }
     }
     updateDirty();

@@ -458,6 +458,12 @@
       if (line) out.push(line);
     });
     [['day1', '22일'], ['day2', '23일']].forEach(function (x) {
+      var ha = a.program[x[0]] || {}, hb = b.program[x[0]] || {};
+      var ka = (ha.ko || {}).title || '', kb = (hb.ko || {}).title || '', ea = (ha.en || {}).title || '', eb = (hb.en || {}).title || '';
+      if (ka !== kb) out.push('프로그램 제목(' + x[1] + '): ' + (ka || '없음') + ' → ' + (kb || '없음'));
+      else if (ea !== eb) out.push('프로그램 제목(' + x[1] + '): 영문 수정');
+    });
+    [['day1', '22일'], ['day2', '23일']].forEach(function (x) {
       var ia = (a.program[x[0]] || {}).items || [], ib = (b.program[x[0]] || {}).items || [];
       if (JSON.stringify(ia) === JSON.stringify(ib)) return;
       out.push('세부 프로그램(' + x[1] + '): ' + (ia.length !== ib.length ? '항목 ' + ia.length + '개 → ' + ib.length + '개' : '내용 수정'));

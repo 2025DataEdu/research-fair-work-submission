@@ -1122,6 +1122,15 @@ section('설정: 소속 · 참여자 유형 · 혜택 · 메일 설정 (adminSav
   const pc = post({ action: 'config' }).data;
   check('참가자 config: 새 설정 반영, 관리자 전용 항목은 없음', pc.affiliations.length === 3 && pc.affiliations[2].id === 'inst' && pc.participantTypes.length === 5 &&
     pc.confirmMail === false && pc.benefits.length === 1 && pc.program.day1.items[4].id === newId && !('reminderAt' in pc) && !('materialsUrl' in pc), pc);
+  // 날짜별 프로그램 제목 — 관리자 설정에서 고칠 수 있다 (2026-12-01)
+  const c7 = getCfg(); c7.program.day1.ko.title = '포럼 제목 시험'; c7.program.day1.en.title = 'Forum Title Test';
+  const s7 = A('adminSaveConfig', c7);
+  check('저장: 날짜별 프로그램 제목(국문·영문)', s7.ok && s7.data.program.day1.ko.title === '포럼 제목 시험' && s7.data.program.day1.en.title === 'Forum Title Test' &&
+    s7.data.program.day1.ko.date === '12. 22.', s7.data && s7.data.program && s7.data.program.day1);
+  check('설정변경 기록: 프로그램 제목', A('adminConfigLog').data[0].changes.includes('프로그램 제목(22일): BK21 성과공유회 → 포럼 제목 시험'), A('adminConfigLog').data[0]);
+  api.cache.clear();
+  check('참가자 config: 프로그램 제목 반영', post({ action: 'config' }).data.program.day1.ko.title === '포럼 제목 시험');
+  const c8 = getCfg(); c8.program.day1.ko.title = 'BK21 성과공유회'; c8.program.day1.en.title = 'BK21 BRIDGE FORUM'; A('adminSaveConfig', c8); api.cache.clear();
   const nMail = api.mail.sent.length;
   const sub = post({ action: 'submit', ...person({ affiliation: 'inst', participantType: 'postdoc', day: 'day1', programs: [newId] }) });
   check('새 소속·새 프로그램으로 신청', sub.ok && sub.data.affiliation === 'inst' && deepEq(sub.data.programs, [newId]), sub);
