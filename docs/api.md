@@ -100,14 +100,14 @@ Worker가 IP당 횟수 제한을 하고, Apps Script에는 Worker만 아는 비�
 - 모의 전용: 주소에 `?mockFail=summary,list,export,config` 를 붙이면 해당 호출이 실패해 오류 화면을 확인할 수 있다
 
 ## 메일 (api 프로젝트)
-api 웹앱은 배포한 계정으로 실행되므로 그 계정 이름으로 `MailApp` 이 보낸다(권한 `script.send_mail`). 관리자 웹앱은 접속한 사용자로 실행되므로 메일을 보내지 않는다. 보내는 이름 `2026 JBNU-BK 리서치페어 위크` / `2026 JBNU-BK Research Fair Week`(신청 언어), 설정 `contact.email` 이 있으면 회신 주소(replyTo)
+api 웹앱은 배포한 계정으로 실행되므로 그 계정 이름으로 `MailApp` 이 보낸다(권한 `script.send_mail`). 관리자 웹앱은 접속한 사용자로 실행되므로 메일을 보내지 않는다. 보내는 이름 `2026 JBNU 리서치페어 위크` / `2026 JBNU Research Fair Week`(신청 언어), 설정 `contact.email` 이 있으면 회신 주소(replyTo)
 - **신청 확인 메일**: `submit` 저장 뒤 잠금 밖에서 바로 보내고 결과를 '확인메일' 칸에 남긴다(보낸 시각 / `ERR …` / `confirmMail` 이 꺼져 있으면 `SKIP`). 실패해도 신청은 성공
 - **매시간 트리거 `mailJobs`**(`installTriggers` 가 만든다)
   1. 확인 메일 재시도: 상태 신청 · 이메일 있음 · 확인메일 칸이 빈 칸이거나 `ERR` · 신청일시가 3일 이내인 건. 방금(10분 안) 들어온 신청은 `submit` 이 보내는 중일 수 있어 다음 차례로 미룬다. `confirmMail` 이 꺼져 있으면 건너뜀
   2. 리마인드: `reminderAt` 이 있고 `reminderAt` ≤ 지금 < 2026-12-23 18:00(KST) 이면 상태 신청 · 이메일 있음 · 리마인드메일 칸이 빈 건에 보낸다(`ERR` 은 다시 보내지 않음)
   3. 남은 하루 한도(`MailApp.getRemainingDailyQuota()`)가 0 이 되거나 4분이 지나면 멈추고 다음 실행 때 이어서 한다. 결과는 20통마다 몰아서 시트에 쓴다. 끝나면 설정 탭 `_mailStatus` 한 행만 `{quota, checkedAt, lastRunAt, lastError}` 로 고쳐 쓴다(한도로 멈췄으면 `lastError` 에 그 사실)
 - 편집기용 `testMail()`: 실행한 계정 주소로 확인 메일·리마인드 메일 예시 두 통을 보내고 남은 하루 한도를 로그에 남긴다(`_mailStatus` 의 `quota`·`checkedAt` 도 고침). 신청 탭은 건드리지 않는다. `setup()` 은 메일을 보내지 않는다
-- 제목: 확인 `[2026 JBNU-BK 리서치페어 위크] 참가 신청이 접수됐어요 (RF26-…)` / `[2026 JBNU-BK Research Fair Week] Registration confirmed (RF26-…)`, 리마인드 `[2026 JBNU-BK 리서치페어 위크] 행사 안내 — 12월 22일(화)~23일(수) 전북대학교 진수당` / `[2026 JBNU-BK Research Fair Week] See you on Dec 22–23 at Jinsudang, JBNU`
+- 제목: 확인 `[2026 JBNU 리서치페어 위크] 참가 신청이 접수됐어요 (RF26-…)` / `[2026 JBNU Research Fair Week] Registration confirmed (RF26-…)`, 리마인드 `[2026 JBNU 리서치페어 위크] 행사 안내 — 12월 22일(화)~23일(수) 전북대학교 진수당` / `[2026 JBNU Research Fair Week] See you on Dec 22–23 at Jinsudang, JBNU`
 - 본문(HTML + 일반 텍스트, 신청 언어): 인사 → 접수번호 → 신청 내용(이름, 소속 · 세부 소속, 참여자 유형, 참석일 — 미정이면 '미정 — 정해지면 아래 링크에서 고를 수 있어요', 참석 프로그램 — 없으면 '선택 안 함') → 일시·장소 → 사전등록 혜택(`benefits`) → (리마인드이고 `materialsUrl` 이 있으면) 행사 자료 보기 → 신청 내용 확인·수정·취소 링크(`{SITE_URL}/?t={token}`) → 문의(`contact`, 없으면 생략). HTML 은 인라인 스타일·흰 바탕·강조색 `#C62931`(키비주얼 빨강) 하나, 사용자 값은 모두 HTML 이스케이프
 
 ## 집계 규칙

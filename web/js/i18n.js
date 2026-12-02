@@ -5,14 +5,13 @@
    말투: '…해 주세요 / …했어요'. 버튼은 눌렀을 때 일어나는 일 그대로. */
 window.RFW_I18N = {
   ko: {
-    topbar: { brand: "JBNU BK21 · 리서치페어 위크", dates: "2026. 12. 22 – 23", langGroup: "언어 선택 / Language" },
+    topbar: { brand: "사전 참가 신청", langGroup: "언어 선택 / Language" },
 
     hero: {
       // 제목 3줄 — 2026-12-01 키비주얼식(사용자 확정): 빨강 연도·기관 → 가장 큰 국문 행사명 → 가는 영문 행사명.
       // 큰 제목은 키비주얼 로고처럼 '리서치 페어 위크'(띄어 씀). 본문·신청서 제목의 공식 명칭('리서치페어 위크')은 고객사 확인 전까지 그대로
-      kicker: "2026 JBNU-BK",
-      main: "리서치 페어 위크",
-      sub: "2026 JBNU-BK Research Fair Week",
+      kicker: "2026 JBNU",          // 2026-12-02 고객 피드백: 행사명 '2026 JBNU 리서치페어 위크'
+      main: "리서치페어 위크",
       dateStart: { y: "2026.", md: "12. 22.", dow: "Tue" },
       dateEnd: { md: "12. 23.", dow: "Wed" },
       place: "전북대학교 진수당",
@@ -21,10 +20,10 @@ window.RFW_I18N = {
 
     // ── 4장 양식 원문 (수정 금지) ──
     intro: {
-      title: "2026 JBNU-BK 리서치페어 위크 참가 신청",
-      body: "전북대학교의 연구성과를 나누고 대학과 지역의 미래 발전 방향을 함께 모색하는 2026 JBNU-BK 리서치페어 위크에 여러분을 초대합니다. 대학원생과 연구자의 발표를 통해 BK21 4단계의 성과를 살펴보고, 이를 바탕으로 5단계의 추진 과제와 지역 기업·연구기관과의 새로운 협력 기회를 논의합니다.",
+      title: "2026 JBNU 리서치페어 위크 참가 신청",
+      body: "전북대학교의 연구성과를 나누고 대학과 지역의 미래 발전 방향을 함께 모색하는 2026 JBNU 리서치페어 위크에 여러분을 초대합니다. 대학원생과 연구자의 발표를 통해 BK21 4단계의 성과를 살펴보고, 이를 바탕으로 5단계의 추진 과제와 지역 기업·연구기관과의 새로운 협력 기회를 논의합니다.",
       schedule: "▪일정 : 2026년 12월 22일(화)~23일(수)",
-      venue: "▪장소 : 전북대학교 진수당",
+      venue: "▪장소 : 전북대학교 진수당(77주년기념홀, 글로컬홀)",
       more: "더 보기",   // 피드백 3 — 휴대폰에서 소개 문단 펼치기
       less: "접기",
       benefitsJump: "사전등록 혜택 보기"   // 피드백 4 — 1단 화면(≤900px) 히어로에서 폼 머리 혜택 상자로
@@ -40,8 +39,8 @@ window.RFW_I18N = {
         placeholder: { jbnu: "예시) 컴퓨터공학과", external: "예시) ○○연구원 연구기획팀" }
       },
       participantType: { label: "참여자 유형", error: "참여자 유형을 선택해 주세요." },
-      phone: { label: "휴대전화번호", placeholder: "예시) 010-1234-5678", error: "휴대전화번호를 확인해 주세요.", hint: "" },  // hint: 영문 전용 — 국문 양식에는 안내 문구 없음 (빈 값이면 표시 안 함)
-      email: { label: "이메일", placeholder: "예시) name@example.com", error: "이메일 주소를 확인해 주세요." },   // 피드백 3 — 힌트 삭제(혜택 상자와 중복)
+      phone: { label: "휴대전화번호", placeholder: "예시) 010-1234-5678", error: "행사 운영 및 참가 안내를 위한 연락처로 활용됩니다.", hint: "" },  // hint: 영문 전용 — 국문 양식에는 안내 문구 없음 (빈 값이면 표시 안 함)
+      email: { label: "이메일", placeholder: "예시) name@example.com", error: "행사 자료를 받아보실 수 있게 정확한 이메일 주소를 입력해주세요" },   // 피드백 3 — 힌트 삭제(혜택 상자와 중복)
       // 피드백 3 — 참석일·프로그램은 선택 항목. 날짜 토글(누르면 선택, 다시 누르면 해제) + 고른 날의 프로그램 카드
       day: {
         label: "참석일·프로그램", optional: "(선택)",
@@ -68,8 +67,8 @@ window.RFW_I18N = {
       remaining: "남은 자리 {n}석"
     },
     days: {
-      day1: "12월 22일(화) · BK21 성과공유회",   // 2026-12-01 키비주얼 기준으로 22·23일 프로그램 교체 (사용자 확정)
-      day2: "12월 23일(수) · 리서치 컨퍼런스",
+      day1: "12월 22일(화)",   // 2026-12-02 고객 피드백: 날짜 옆 행사명(BK21 성과공유회·리서치 컨퍼런스) 삭제
+      day2: "12월 23일(수)",
       both: "12월 22일(화)~23일(수) · 양일 모두 참석"
     },
     // ── 원문 끝 ──
@@ -129,10 +128,13 @@ window.RFW_I18N = {
     ctaEdit: "신청 내용 수정",
     skip: "신청 폼으로 바로가기",
     footer: {
-      host: "주최·운영",
-      hostValue: "전북대학교 BK21 / 운영 케이브레인컴퍼니",
-      contact: "문의",
-      contactName: "운영사무국",
+      host: "주최주관",
+      coop: "공동협력",
+      hostLogo: "전북대학교 JBNU-BK혁신추진단",
+      coopLogo: "전북대학교 G-램프사업단",
+      orgs: "주최주관·공동협력",
+      contact: "운영문의",
+      contactName: "리서치페어 운영사무국",
       contactTbd: "운영사무국 연락처는 추후 안내해 드려요.",
       privacy: "개인정보 처리방침",
       logoAlt: "전북대학교 BK혁신추진단"
@@ -140,21 +142,20 @@ window.RFW_I18N = {
   },
 
   en: {
-    topbar: { brand: "JBNU BK21 · Research Fair Week", dates: "Dec 22 – 23, 2026", langGroup: "언어 선택 / Language" },
+    topbar: { brand: "Pre-registration", langGroup: "언어 선택 / Language" },
     hero: {
-      kicker: "2026 JBNU-BK",
+      kicker: "2026 JBNU",
       main: "Research Fair Week",
-      sub: "",   // 영문 화면은 큰 제목이 이미 영문 — 셋째 줄 없음 (빈 값이면 숨김)
       dateStart: { y: "2026.", md: "12. 22.", dow: "Tue" },
       dateEnd: { md: "12. 23.", dow: "Wed" },
       place: "Jinsudang, Jeonbuk National University",
       slogan: "Bridge to JeonbuK NU : From Phase 4 to Phase 5"
     },
     intro: {
-      title: "2026 JBNU-BK Research Fair Week Registration",
-      body: "You are invited to the 2026 JBNU-BK Research Fair Week, where we share Jeonbuk National University's research achievements and explore the future of the university and the region together. Through presentations by graduate students and researchers, we will review the achievements of BK21 Phase 4 and discuss Phase 5 initiatives and new opportunities for collaboration with local companies and research institutes.",
+      title: "2026 JBNU Research Fair Week Registration",
+      body: "You are invited to the 2026 JBNU Research Fair Week, where we share Jeonbuk National University's research achievements and explore the future of the university and the region together. Through presentations by graduate students and researchers, we will review the achievements of BK21 Phase 4 and discuss Phase 5 initiatives and new opportunities for collaboration with local companies and research institutes.",
       schedule: "▪Date : Dec 22 (Tue) – 23 (Wed), 2026",
-      venue: "▪Venue : Jinsudang, Jeonbuk National University",
+      venue: "▪Venue : Jinsudang (77th Anniversary Hall, Glocal Hall), Jeonbuk National University",
       more: "Read more",
       less: "Show less",
       benefitsJump: "See pre-registration benefits"
@@ -169,8 +170,8 @@ window.RFW_I18N = {
         placeholder: { jbnu: "e.g. Dept. of Computer Science", external: "e.g. Research Planning Team, ○○ Institute" }
       },
       participantType: { label: "Participant type", error: "Please choose your participant type." },
-      phone: { label: "Mobile phone", placeholder: "e.g. 010-1234-5678", error: "Please check your mobile phone number.", hint: "Korean mobile number (starts with 010)" },
-      email: { label: "Email", placeholder: "e.g. name@example.com", error: "Please check your email address." },
+      phone: { label: "Mobile phone", placeholder: "e.g. 010-1234-5678", error: "We use this number for event operations and attendance notices.", hint: "Korean mobile number (starts with 010)" },
+      email: { label: "Email", placeholder: "e.g. name@example.com", error: "Please enter an accurate email address so you can receive the event materials." },
       day: {
         label: "Date & programs", optional: "(optional)",
         hint: "Tap a date to see its programs. You can leave this blank if you haven't decided yet.",
@@ -196,8 +197,8 @@ window.RFW_I18N = {
       remaining: "{n} seats left"
     },
     days: {
-      day1: "Dec 22 (Tue) · BK21 BRIDGE FORUM",
-      day2: "Dec 23 (Wed) · JBNU Research & Innovation Conference",
+      day1: "Dec 22 (Tue)",
+      day2: "Dec 23 (Wed)",
       both: "Dec 22 (Tue) – 23 (Wed) · Both days"
     },
     privacy: {
@@ -253,10 +254,13 @@ window.RFW_I18N = {
     ctaEdit: "Edit registration",
     skip: "Skip to registration form",
     footer: {
-      host: "Hosted by",
-      hostValue: "Jeonbuk National University BK21 / Operated by KBrain Company",
+      host: "Host",
+      coop: "In cooperation with",
+      hostLogo: "JBNU BK21 Innovation Division, Jeonbuk National University",
+      coopLogo: "JBNU G-LAMP Project Group, Jeonbuk National University",
+      orgs: "Host and partner",
       contact: "Contact",
-      contactName: "Secretariat",
+      contactName: "Research Fair Secretariat",
       contactTbd: "Contact details will be announced.",
       privacy: "Privacy Policy",
       logoAlt: "Jeonbuk National University BK21 Innovation Division"

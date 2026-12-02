@@ -271,15 +271,15 @@ var API_DAY_TEXT = {
 function editLink_(r) { return String(prop_('SITE_URL')).replace(/\/+$/, '') + '/?t=' + encodeURIComponent(r.token); }
 function confirmText_(r) {
   if (r.lang === 'en') {
-    return '[2026 JBNU-BK Research Fair Week] ' + r.name + ', your registration is confirmed. No. ' + r.receiptNo +
+    return '[2026 JBNU Research Fair Week] ' + r.name + ', your registration is confirmed. No. ' + r.receiptNo +
       ' / ' + API_DAY_TEXT.en[r.day] + '. Edit or cancel: ' + editLink_(r);
   }
-  return '[2026 JBNU-BK 리서치페어 위크] ' + r.name + '님, 신청이 접수됐어요. 접수번호 ' + r.receiptNo +
+  return '[2026 JBNU 리서치페어 위크] ' + r.name + '님, 신청이 접수됐어요. 접수번호 ' + r.receiptNo +
     ' / 참석일 ' + API_DAY_TEXT.ko[r.day] + '. 수정·취소: ' + editLink_(r);
 }
 function linkText_(r) {
-  if (r.lang === 'en') return '[2026 JBNU-BK Research Fair Week] Your link to edit or cancel (' + r.receiptNo + '): ' + editLink_(r);
-  return '[2026 JBNU-BK 리서치페어 위크] 신청 확인·수정·취소 링크예요(' + r.receiptNo + '). ' + editLink_(r);
+  if (r.lang === 'en') return '[2026 JBNU Research Fair Week] Your link to edit or cancel (' + r.receiptNo + '): ' + editLink_(r);
+  return '[2026 JBNU 리서치페어 위크] 신청 확인·수정·취소 링크예요(' + r.receiptNo + '). ' + editLink_(r);
 }
 
 /** 문자 발송. SMS_PROVIDER 가 비어 있으면 로그만 남기는 스텁(성공으로 본다). 실패해도 예외를 던지지 않는다. */
@@ -310,7 +310,7 @@ function smsProviderSend_(provider, phone, text) {
    - 확인 메일: submit 성공 뒤 잠금 밖에서 바로. 결과(보낸 시각 / ERR … / SKIP)를 신청 탭 '확인메일' 칸에 남긴다.
    - 매시간 트리거 mailJobs: 실패·누락된 확인 메일 재시도 + 예약 시각(reminderAt) 뒤 리마인드 메일.
    메일 칸은 이 프로젝트만 쓰고(writeReg_ 는 메일 칸을 건드리지 않음), 쓸 때는 스크립트 잠금 안에서 한꺼번에 쓴다. */
-var MAIL_FROM_NAME = { ko: '2026 JBNU-BK 리서치페어 위크', en: '2026 JBNU-BK Research Fair Week' };
+var MAIL_FROM_NAME = { ko: '2026 JBNU 리서치페어 위크', en: '2026 JBNU Research Fair Week' };
 var MAIL_EVENT_END = '2026-12-23T18:00:00+09:00';   // 리마인드는 이 시각 전까지만 보낸다
 var MAIL_ACCENT = '#C62931';   // 2026 키비주얼 빨강 (참가자 화면 --accent 와 같음), 흰 바탕 5.6:1
 var MAIL_RETRY_DAYS = 3;                  // 확인 메일 재시도: 신청일시가 3일 이내인 건만
@@ -319,20 +319,20 @@ var MAIL_BUDGET_MS = 4 * 60000;           // 한 번 실행에 4분까지만 보
 var MAIL_FLUSH_EVERY = 20;                // 이만큼 보낼 때마다 시트에 몰아서 기록
 var MAIL_TEXT = {
   ko: {
-    confirmSubject: '[2026 JBNU-BK 리서치페어 위크] 참가 신청이 접수됐어요 ({no})',
-    reminderSubject: '[2026 JBNU-BK 리서치페어 위크] 행사 안내 — 12월 22일(화)~23일(수) 전북대학교 진수당',
-    confirmHello: '{name}님, 2026 JBNU-BK 리서치페어 위크 참가 신청이 접수됐어요.',
-    reminderHello: '{name}님, 2026 JBNU-BK 리서치페어 위크가 곧 열려요. 신청하신 내용을 다시 알려 드려요.',
+    confirmSubject: '[2026 JBNU 리서치페어 위크] 참가 신청이 접수됐어요 ({no})',
+    reminderSubject: '[2026 JBNU 리서치페어 위크] 행사 안내 — 12월 22일(화)~23일(수) 전북대학교 진수당',
+    confirmHello: '{name}님, 2026 JBNU 리서치페어 위크 참가 신청이 접수됐어요.',
+    reminderHello: '{name}님, 2026 JBNU 리서치페어 위크가 곧 열려요. 신청하신 내용을 다시 알려 드려요.',
     receipt: '접수번호', name: '이름', aff: '소속', ptype: '참여자 유형', day: '참석일', programs: '참석 프로그램',
     dayNone: '미정 — 정해지면 아래 링크에서 고를 수 있어요', progNone: '선택 안 함',
     whenWhere: '일시·장소', event: '2026년 12월 22일(화)~23일(수) · 전북대학교 진수당',
     benefits: '사전등록 혜택', materials: '행사 자료 보기', edit: '신청 내용 확인·수정·취소', contact: '문의', contactName: '운영사무국'
   },
   en: {
-    confirmSubject: '[2026 JBNU-BK Research Fair Week] Registration confirmed ({no})',
-    reminderSubject: '[2026 JBNU-BK Research Fair Week] See you on Dec 22–23 at Jinsudang, JBNU',
-    confirmHello: 'Dear {name}, your registration for the 2026 JBNU-BK Research Fair Week has been received.',
-    reminderHello: 'Dear {name}, the 2026 JBNU-BK Research Fair Week is coming up soon. Here are your registration details.',
+    confirmSubject: '[2026 JBNU Research Fair Week] Registration confirmed ({no})',
+    reminderSubject: '[2026 JBNU Research Fair Week] See you on Dec 22–23 at Jinsudang, JBNU',
+    confirmHello: 'Dear {name}, your registration for the 2026 JBNU Research Fair Week has been received.',
+    reminderHello: 'Dear {name}, the 2026 JBNU Research Fair Week is coming up soon. Here are your registration details.',
     receipt: 'Registration No.', name: 'Name', aff: 'Affiliation', ptype: 'Participant type', day: 'Date', programs: 'Programs',
     dayNone: 'Not decided yet — you can choose later using the link below', progNone: 'None selected',
     whenWhere: 'Date & venue', event: 'Tue, Dec 22 – Wed, Dec 23, 2026 · Jinsudang, Jeonbuk National University',

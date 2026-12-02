@@ -299,10 +299,10 @@ check('신청 탭 18열 글자 서식', tab('신청').fmt(2, 18) === '@' && tab(
   check('설정 새 항목(participantTypes·benefits·confirmMail·reminderAt·materialsUrl)', ['affiliations', 'participantTypes', 'benefits', 'confirmMail', 'reminderAt', 'materialsUrl'].every((k) => keys.includes(k)) && !keys.includes('_mailStatus'), keys);
 }
 check('프로그램 머리행 9열(ID)', deepEq(tab('프로그램').getRange(1, 1, 1, 9).getValues()[0], ['날짜', '시간', '국문', '영문', '장소', '장소(영문)', '강조', '연사', 'ID']));
-check('프로그램 ID 기본값', deepEq(tab('프로그램').getRange(2, 9, 8, 1).getValues().map((r) => r[0]), ['d1-1', 'd1-2', 'd1-3', 'd1-4', 'd2-1', 'd2-2', 'd2-3', 'd2-4']));
+check('프로그램 ID 기본값 (2026-12-02 날마다 세션 2개)', deepEq(tab('프로그램').getRange(2, 9, 4, 1).getValues().map((r) => r[0]), ['d1-1', 'd1-2', 'd2-1', 'd2-2']));
 check('설정 affiliations 항목', tab('설정').getRange(2, 1, tab('설정').getLastRow() - 1, 1).getValues().some((r) => r[0] === 'affiliations'));
 const confRows = tab('설정').getLastRow(), progRows = tab('프로그램').getLastRow();
-check('프로그램 기본 8행 (키비주얼 날마다 4개)', progRows === 9, progRows);
+check('프로그램 기본 4행 (날마다 세션 2개)', progRows === 5, progRows);
 const key1 = api.props.get('GAS_KEY');
 api.ctx.setup();
 check('setup 재실행: 설정·프로그램 그대로, 키 유지', tab('설정').getLastRow() === confRows && tab('프로그램').getLastRow() === progRows && api.props.get('GAS_KEY') === key1);
@@ -341,6 +341,21 @@ section('config');
   check('방문집계: 모아 둔 방문 flush, 모르는 src → direct', rows.find((r) => r[1] === 'sms')[2] === 2 && rows.find((r) => r[1] === 'direct')[2] === 1, rows);
 }
 
+/* 테스트 고정값 — 아래 시나리오는 날마다 프로그램 4개(d1-1~d1-4, d2-1~d2-4)로 쓰였다. 기본값(날마다 2개)과 따로 시트에 넣는다 */
+{
+  const fx = (id, ko, en) => ({ id, time: '', ko, en, place: '진수당', placeEn: 'Jinsudang', highlight: false, speaker: '' });
+  const cfg = api.ctx.readConfig_(book);
+  cfg.program.day1 = { ko: { title: 'BK21 성과공유회', date: '12. 22.', dow: 'Tue' }, en: { title: 'BK21 BRIDGE FORUM', date: '12. 22.', dow: 'Tue' },
+    items: [fx('d1-1', 'BK21 4단계 성과공유·운영사례', 'BK21 Phase 4 Achievements & Operating Cases'), fx('d1-2', '교내·외 교육연구단(팀)의 준비 및 선정 경험과 운영 노하우 공유', 'Research Groups (Teams) Share Preparation, Selection & Operating Know-how'),
+      fx('d1-3', 'BK21 5단계 추진 방향·동향 안내', 'BK21 Phase 5 Direction & Trends'), fx('d1-4', 'BK21 발전 방향 모색 패널토론', 'Panel Discussion on the Future of BK21')] };
+  cfg.program.day2 = { ko: { title: '리서치 컨퍼런스', date: '12. 23.', dow: 'Wed' }, en: { title: 'JBNU Research & Innovation Conference', date: '12. 23.', dow: 'Wed' },
+    items: [fx('d2-1', '대학 연구역량·우수 연구성과 및 확산 콘퍼런스', 'Conference on University Research Capacity & Outstanding Achievements'), fx('d2-2', 'BK21 교육연구단(팀) 우수 성과 시상식', 'BK21 Research Group (Team) Excellence Awards'),
+      fx('d2-3', '연구자 간 네트워킹·교류', 'Researcher Networking'), fx('d2-4', '폐회 및 기념 촬영', 'Closing & Group Photo')] };
+  api.ctx.writeConfig_(book, cfg, false);
+  api.cache.clear();
+  check('테스트 고정값: 프로그램 날마다 4개', post({ action: 'config' }).data.program.day1.items.length === 4);
+}
+
 /* =================== 5. submit =================== */
 section('submit');
 const p1 = person({ name: '  홍길동 ', phone: '010-1234-5678', email: ' Hong.GD@Example.COM ', day: 'both', programs: ['d2-1', 'd1-3', 'd1-1', 'd1-3'], src: 'sms' });
@@ -357,7 +372,7 @@ check('토큰 32자 이상', s1.data.token.length >= 32);
   check('시트: 소속·이메일·세부프로그램(쉼표)·참여자유형', row[12] === 'jbnu' && row[13] === 'hong.gd@example.com' && row[14] === 'd1-1,d1-3,d2-1' && row[15] === 'grad', row.slice(12));
   check('시트: 확인메일 칸 = 보낸 시각, 리마인드메일 칸 빈 값', /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+09:00$/.test(row[16]) && row[17] === '', row.slice(16));
   const m = api.mail.sent[api.mail.sent.length - 1];
-  check('확인 메일 발송: 받는 사람·제목·보내는 이름', m && m.to === 'hong.gd@example.com' && m.subject === '[2026 JBNU-BK 리서치페어 위크] 참가 신청이 접수됐어요 (' + s1.data.receiptNo + ')' && m.name === '2026 JBNU-BK 리서치페어 위크', m && { to: m.to, subject: m.subject, name: m.name });
+  check('확인 메일 발송: 받는 사람·제목·보내는 이름', m && m.to === 'hong.gd@example.com' && m.subject === '[2026 JBNU 리서치페어 위크] 참가 신청이 접수됐어요 (' + s1.data.receiptNo + ')' && m.name === '2026 JBNU 리서치페어 위크', m && { to: m.to, subject: m.subject, name: m.name });
   check('확인 메일: 문의 이메일 없으면 replyTo 없음', m && !('replyTo' in m));
   check('확인 메일 본문: 접수번호·수정 링크·혜택', m && m.body.includes(s1.data.receiptNo) && m.body.includes('https://rfw.example/?t=' + s1.data.token) && m.body.includes('사전등록 혜택') && m.htmlBody.includes('#C62931'));
   check('시트: 번호는 0 으로 시작하는 문자열', row[6] === '01012345678', row[6]);
@@ -445,7 +460,7 @@ section('관리자 권한');
   check('이메일 없음 → FORBIDDEN', A('adminWhoAmI').code === 'FORBIDDEN');
   as(ADMIN);
   const g2 = admin.ctx.doGet();
-  check('명단 안 doGet → Admin.html', g2.file === 'Admin' && g2.title === '관리자 · 2026 JBNU-BK 리서치페어 위크' && g2.metas.viewport === 'width=device-width, initial-scale=1');
+  check('명단 안 doGet → Admin.html', g2.file === 'Admin' && g2.title === '관리자 · 2026 JBNU 리서치페어 위크' && g2.metas.viewport === 'width=device-width, initial-scale=1');
   check('adminWhoAmI (대소문자 무시, 이름)', deepEq(A('adminWhoAmI').data, { email: ADMIN, name: '운영팀' }));
   const acc = A('adminAccessLog').data;
   check('로그인 기록', acc.length === 1 && acc[0].email === ADMIN && acc[0].name === '운영팀' && acc[0].action === '로그인', acc);
@@ -750,11 +765,11 @@ section('검증 규칙: 소속 · 참여자 유형 · 이메일 · 참석일 · 
   check('양일: 22일 것만 → 통과', v({ day: 'both', programs: ['d1-1'] }) === null);
   check('양일: 23일 것만 → 통과', v({ day: 'both', programs: ['d2-2'] }) === null);
   check('양일: 없음 → 통과', v({ day: 'both', programs: [] }) === null);
-  check('양일: 날마다 하나씩 → 통과', v({ day: 'both', programs: ['d1-2', 'd2-3'] }) === null);
-  check('23일: 23일 것 여러 개 → 통과', v({ day: 'day2', programs: ['d2-3', 'd2-1'] }) === null);
+  check('양일: 날마다 하나씩 → 통과', v({ day: 'both', programs: ['d1-2', 'd2-2'] }) === null);
+  check('23일: 23일 것 여러 개 → 통과', v({ day: 'day2', programs: ['d2-2', 'd2-1'] }) === null);
   const noDay2 = plain(cfg); noDay2.program.day2.items = [];
   check('항목 없는 날(23일): 지워진 id → programs', deepEq(v({ day: 'day2', programs: ['d2-1'] }, noDay2), { programs: true }));
-  check('cleanPrograms_: 중복 제거·설정 순서(22일 먼저)', deepEq(plain(c.cleanPrograms_(['d2-2', 'd1-3', 'd1-1', 'd1-3'], 'both', cfg)), ['d1-1', 'd1-3', 'd2-2']));
+  check('cleanPrograms_: 중복 제거·설정 순서(22일 먼저)', deepEq(plain(c.cleanPrograms_(['d2-2', 'd1-2', 'd1-1', 'd1-2'], 'both', cfg)), ['d1-1', 'd1-2', 'd2-2']));
   check('cleanPrograms_: 미정이면 빈 배열만', deepEq(plain(c.cleanPrograms_([], '', cfg)), []) && c.cleanPrograms_(['d1-1'], '', cfg) === null);
   check('maskEmail_', c.maskEmail_('abcd@example.com') === 'ab***@example.com' && c.maskEmail_('a@x.com') === 'a***@x.com' && c.maskEmail_('') === '');
   check('htmlEsc_', c.htmlEsc_(`<a href="x">'&'</a>`) === '&lt;a href=&quot;x&quot;&gt;&#39;&amp;&#39;&lt;/a&gt;' && c.htmlEsc_(null) === '');
@@ -1130,16 +1145,6 @@ section('설정: 소속 · 참여자 유형 · 혜택 · 메일 설정 (adminSav
   check('설정변경 기록: 프로그램 제목', A('adminConfigLog').data[0].changes.includes('프로그램 제목(22일): BK21 성과공유회 → 포럼 제목 시험'), A('adminConfigLog').data[0]);
   api.cache.clear();
   check('참가자 config: 프로그램 제목 반영', post({ action: 'config' }).data.program.day1.ko.title === '포럼 제목 시험');
-  // 날짜별 소제목 — 키비주얼 포스터의 굵은 소제목, 관리자 설정에서 고친다 (2026-12-02)
-  check('기본값: 날짜별 소제목(국문)', getCfg().program.day1.ko.subtitle === 'BK21 성과공유 및 5단계 사업 준비' && getCfg().program.day2.ko.subtitle === '대학 연구성과 확산 및 연구자 교류', getCfg().program.day1);
-  const c9 = getCfg(); c9.program.day1.ko.subtitle = '소제목 시험'; c9.program.day2.en.subtitle = 'x'.repeat(120);
-  const s9 = A('adminSaveConfig', c9);
-  check('저장: 소제목(국문) + 영문 80자 자르기', s9.ok && s9.data.program.day1.ko.subtitle === '소제목 시험' && s9.data.program.day2.en.subtitle.length === 80, s9.data && s9.data.program);
-  check('설정변경 기록: 소제목', A('adminConfigLog').data[0].changes.some((c) => c.startsWith('프로그램 소제목(22일): BK21 성과공유 및 5단계 사업 준비 → 소제목 시험')) &&
-    A('adminConfigLog').data[0].changes.includes('프로그램 소제목(23일): 영문 수정'), A('adminConfigLog').data[0]);
-  api.cache.clear();
-  check('참가자 config: 소제목 반영', post({ action: 'config' }).data.program.day1.ko.subtitle === '소제목 시험');
-  const c10 = getCfg(); c10.program.day1.ko.subtitle = 'BK21 성과공유 및 5단계 사업 준비'; c10.program.day2.en.subtitle = 'Sharing University Research & Researcher Exchange'; A('adminSaveConfig', c10); api.cache.clear();
   check('기본값: 문의처 운영사무국 전화', getCfg().contact.phone === '02-516-2130', getCfg().contact);
   const c8 = getCfg(); c8.program.day1.ko.title = 'BK21 성과공유회'; c8.program.day1.en.title = 'BK21 BRIDGE FORUM'; A('adminSaveConfig', c8); api.cache.clear();
   const nMail = api.mail.sent.length;
@@ -1181,7 +1186,7 @@ section('메일: 확인 메일 내용 · 이스케이프 · 영문 · 회신 주
   check('HTML 본문: 사용자 값 태그가 그대로 들어가지 않음', !m.htmlBody.includes('<script>') && !m.htmlBody.includes('<b>김') &&
     m.htmlBody.includes('&lt;script&gt;alert(1)&lt;/script&gt;') && m.htmlBody.includes('&lt;b&gt;김&amp;&quot;&#39;&lt;/b&gt;'), m.htmlBody);
   check('HTML 본문: 흰 바탕·강조색·인라인 스타일, 스크립트 없음', /background:#ffffff/.test(m.htmlBody) && m.htmlBody.includes('#C62931') && !/<script|<style|class=/.test(m.htmlBody));
-  check('일반 텍스트 본문은 원문', m.body.includes(`<b>김&"'</b>님, 2026 JBNU-BK 리서치페어 위크 참가 신청이 접수됐어요.`));
+  check('일반 텍스트 본문은 원문', m.body.includes(`<b>김&"'</b>님, 2026 JBNU 리서치페어 위크 참가 신청이 접수됐어요.`));
   check('본문: 접수번호·소속 · 세부 소속·참여자 유형·참석일·프로그램·일시 장소', m.body.includes('접수번호 ' + x.data.receiptNo) &&
     m.body.includes('소속: 전북대학교 · <script>alert(1)</script>') && m.body.includes('참여자 유형: 대학원생(석사·박사)') && m.body.includes('참석일: 12. 22.(화)') &&
     m.body.includes('참석 프로그램: BK21 4단계 성과공유·운영사례') && m.body.includes('일시·장소: 2026년 12월 22일(화)~23일(수) · 전북대학교 진수당'), m.body);
@@ -1191,7 +1196,7 @@ section('메일: 확인 메일 내용 · 이스케이프 · 영문 · 회신 주
   check('미정·프로그램 없음 문구', nd.ok && lastMail().body.includes('참석일: 미정 — 정해지면 아래 링크에서 고를 수 있어요') && lastMail().body.includes('참석 프로그램: 선택 안 함'), lastMail().body);
   const en = post({ action: 'submit', ...person({ lang: 'en', email: 'en@example.com', day: 'both', programs: ['d2-1'], participantType: 'faculty' }) });
   const me = lastMail();
-  check('영문 확인 메일: 제목·보내는 이름', en.ok && me.subject === '[2026 JBNU-BK Research Fair Week] Registration confirmed (' + en.data.receiptNo + ')' && me.name === '2026 JBNU-BK Research Fair Week', me.subject);
+  check('영문 확인 메일: 제목·보내는 이름', en.ok && me.subject === '[2026 JBNU Research Fair Week] Registration confirmed (' + en.data.receiptNo + ')' && me.name === '2026 JBNU Research Fair Week', me.subject);
   check('영문 확인 메일: 본문', me.body.startsWith('Dear 김전북, your registration') && me.body.includes('Affiliation: Jeonbuk National University · ') &&
     me.body.includes('Participant type: Faculty') && me.body.includes('Date: Dec 22-23 (both days)') && me.body.includes('Programs: Conference on University Research Capacity & Outstanding Achievements') &&
     me.body.includes('Pre-registration benefits\n- ' + D.benefits[0].en), me.body);
@@ -1264,11 +1269,11 @@ section('메일: mailJobs 확인 메일 재시도 · 리마인드 · 한도 · �
   check('리마인드: 취소 건은 안 보냄', canceledRows.every((r) => r.mailReminder === ''));
   check('리마인드: 이메일 없는 건은 안 보냄', regCell(z.receiptNo, 18) === '');
   const rm = M.sent.filter((x) => x.to === 'esc@example.com').pop();
-  check('리마인드 메일: 제목·자료 링크(이스케이프)·인사', rm.subject === '[2026 JBNU-BK 리서치페어 위크] 행사 안내 — 12월 22일(화)~23일(수) 전북대학교 진수당' &&
+  check('리마인드 메일: 제목·자료 링크(이스케이프)·인사', rm.subject === '[2026 JBNU 리서치페어 위크] 행사 안내 — 12월 22일(화)~23일(수) 전북대학교 진수당' &&
     rm.body.includes('행사 자료 보기: https://drive.example/rfw?a=1&b=2') && rm.htmlBody.includes('href="https://drive.example/rfw?a=1&amp;b=2"') &&
     rm.body.includes('곧 열려요'), rm.subject);
   const rmEn = M.sent.filter((x) => x.to === 'en@example.com').pop();
-  check('영문 리마인드 제목', rmEn.subject === '[2026 JBNU-BK Research Fair Week] See you on Dec 22–23 at Jinsudang, JBNU' && rmEn.body.includes('View event materials: https://'), rmEn.subject);
+  check('영문 리마인드 제목', rmEn.subject === '[2026 JBNU Research Fair Week] See you on Dec 22–23 at Jinsudang, JBNU' && rmEn.body.includes('View event materials: https://'), rmEn.subject);
   const nAll = M.sent.length;
   check('리마인드: 다시 실행해도 두 번 안 보냄', run('2026-12-21T14:00:00+09:00').reminder === 0 && M.sent.length === nAll);
   setRegCells(a.receiptNo, { 18: '' });

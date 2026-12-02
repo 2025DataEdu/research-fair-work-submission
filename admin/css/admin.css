@@ -648,7 +648,6 @@ select { color-scheme: dark; cursor: pointer; }
 /* 설정: 소속 구분 편집 · 항목 아래 ID 줄 */
 .aff-item__fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 10px 12px; align-items: start; }
 .prog-title-row { margin-bottom: 20px; }   /* 날짜별 프로그램 제목 — 아래 항목 목록과 띄운다 */
-.prog-title-help { grid-column: 1 / -1; margin: -2px 0 0; }   /* 소제목 안내 — 두 칸 아래 한 줄 */
 .item-meta { grid-column: 1 / -1; font-size: 12px; color: var(--text-muted); }
 .item-meta code { font-size: 11.5px; color: var(--text-sub); }
 .prog-add { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }

@@ -207,6 +207,7 @@
     { ko: '사전 등록 후 현장 참석자 대상 기념품 제공', en: 'Souvenirs for pre-registered attendees on site', icon: 'gift' }
   ];
   var OLD_AFF_IDS = 'group,grad,prof,student,external'; // 피드백 2 기본값이면 새 기본값으로 바꾼다 (서버 setupSheets_ 와 같음)
+  function progItem2(id, time, ko, en, place, placeEn) { return { id: id, time: time, ko: ko, en: en, place: place, placeEn: placeEn, highlight: false, speaker: '' }; }
   function progItem(id, ko, en, hl) { return { id: id, time: '', ko: ko, en: en, place: '진수당', placeEn: 'Jinsudang', highlight: !!hl, speaker: '' }; }
   var config = (function () {
     var base = global.RFW_CONFIG ? clone(global.RFW_CONFIG) : {
@@ -214,8 +215,8 @@
       tagline: { ko: [[{ t: '4단계', em: true }, { t: '의 ' }, { t: '성과', em: true }], [{ t: '5단계', em: true }, { t: '의 ' }, { t: '미래', em: true }, { t: '로 ' }, { t: '잇다', em: true }]], en: 'From Phase 4 to Phase 5' },
       days: [{ value: 'day1', capacity: null, remaining: null }, { value: 'day2', capacity: null, remaining: null }, { value: 'both', capacity: null, remaining: null }],
       program: {
-        day1: { ko: { title: 'BK21 성과공유회', subtitle: 'BK21 성과공유 및 5단계 사업 준비' }, en: { title: 'BK21 BRIDGE FORUM', subtitle: 'BK21 Achievements & Preparing for Phase 5' }, items: [progItem('d1-1', 'BK21 4단계 성과공유·운영사례', 'BK21 Phase 4 Achievements & Operating Cases'), progItem('d1-2', '교내·외 교육연구단(팀)의 준비 및 선정 경험과 운영 노하우 공유', 'Research Groups (Teams) Share Preparation, Selection & Operating Know-how'), progItem('d1-3', 'BK21 5단계 추진 방향·동향 안내', 'BK21 Phase 5 Direction & Trends'), progItem('d1-4', 'BK21 발전 방향 모색 패널토론', 'Panel Discussion on the Future of BK21')] },
-        day2: { ko: { title: '리서치 컨퍼런스', subtitle: '대학 연구성과 확산 및 연구자 교류' }, en: { title: 'JBNU Research & Innovation Conference', subtitle: 'Sharing University Research & Researcher Exchange' }, items: [progItem('d2-1', '대학 연구역량·우수 연구성과 및 확산 콘퍼런스', 'Conference on University Research Capacity & Outstanding Achievements'), progItem('d2-2', 'BK21 교육연구단(팀) 우수 성과 시상식', 'BK21 Research Group (Team) Excellence Awards'), progItem('d2-3', '연구자 간 네트워킹·교류', 'Researcher Networking'), progItem('d2-4', '폐회 및 기념 촬영', 'Closing & Group Photo')] }
+        day1: { ko: { title: '토크콘서트 · BRIDGE FORUM' }, en: { title: 'Talk Concert · BRIDGE FORUM' }, items: [progItem2('d1-1', '10:00~11:30', '대학원생 토크콘서트', 'Graduate Student Talk Concert', '진수당 77주년 기념홀', 'Jinsudang 77th Anniversary Hall'), progItem2('d1-2', '13:00~17:00', 'BK21 BRIDGE FORUM', 'BK21 BRIDGE FORUM', '진수당 77주년 기념홀', 'Jinsudang 77th Anniversary Hall')] },
+        day2: { ko: { title: '성과공유회 · Research & Innovation Conference' }, en: { title: 'Showcase · Research & Innovation Conference' }, items: [progItem2('d2-1', '13:00~17:00', '대학원혁신 프로그램 성과공유회', 'Graduate School Innovation Program Showcase', '진수당 글로컬홀', 'Jinsudang Glocal Hall'), progItem2('d2-2', '13:00~17:00', 'JBNU Research & Innovation Conference', 'JBNU Research & Innovation Conference', '진수당 77주년 기념홀', 'Jinsudang 77th Anniversary Hall')] }
       },
       contact: { phone: '02-516-2130', email: '' }, privacyUrl: '#privacy'
     };
@@ -462,9 +463,6 @@
       var ka = (ha.ko || {}).title || '', kb = (hb.ko || {}).title || '', ea = (ha.en || {}).title || '', eb = (hb.en || {}).title || '';
       if (ka !== kb) out.push('프로그램 제목(' + x[1] + '): ' + (ka || '없음') + ' → ' + (kb || '없음'));
       else if (ea !== eb) out.push('프로그램 제목(' + x[1] + '): 영문 수정');
-      var sa = (ha.ko || {}).subtitle || '', sb = (hb.ko || {}).subtitle || '', fa = (ha.en || {}).subtitle || '', fb = (hb.en || {}).subtitle || '';
-      if (sa !== sb) out.push('프로그램 소제목(' + x[1] + '): ' + (sa || '없음') + ' → ' + (sb || '없음'));
-      else if (fa !== fb) out.push('프로그램 소제목(' + x[1] + '): 영문 수정');
     });
     [['day1', '22일'], ['day2', '23일']].forEach(function (x) {
       var ia = (a.program[x[0]] || {}).items || [], ib = (b.program[x[0]] || {}).items || [];

@@ -90,7 +90,8 @@
     var end = Date.parse(cfg.closeAt);
     return !isNaN(end) && Date.now() > end;
   }
-  function nowrapName(text) { return esc(text).replace(/JBNU-BK/g, '<span class="nowrap">JBNU-BK</span>'); }
+  // 행사명 '리서치페어 위크'가 두 줄로 갈라지지 않게 묶는다 (2026-12-02 행사명 변경 후 '리서치페어 / 위크'로 끊기던 것) — 글자는 그대로
+  function nowrapName(text) { return esc(text).replace(/리서치페어 위크/g, '<span class="nowrap">리서치페어 위크</span>'); }
   function icon(name) {
     var p = {
       check: '<path d="M5 10.5l3.2 3.2L15 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>',
@@ -107,7 +108,9 @@
     html.lang = state.lang;
     document.title = t("intro.title");
     $all("[data-i18n]").forEach(function (el) { el.textContent = t(el.getAttribute("data-i18n")); });
-    // 소개 문단의 'JBNU-BK' 가 하이픈에서 줄바꿈되지 않게 (768px 에서 'JBNU-' / 'BK') — 글자는 원문 그대로, 묶음만
+    $all("[data-i18n-alt]").forEach(function (el) { el.setAttribute("alt", t(el.getAttribute("data-i18n-alt"))); });
+    $all("[data-i18n-aria]").forEach(function (el) { el.setAttribute("aria-label", t(el.getAttribute("data-i18n-aria"))); });
+    // 소개 문단의 '리서치페어 위크'가 두 줄로 갈라지지 않게 — 글자는 원문 그대로, 묶음만
     var intro = $("#intro-body");
     intro.innerHTML = nowrapName(intro.textContent);
 
@@ -119,21 +122,10 @@
     });
     syncIntroMore();
 
-    $("#hero-date").innerHTML = heroDate(state.lang);
 
     renderTagline();
     renderProgram();
     renderFooter();
-  }
-
-  // 히어로 일시 — 키비주얼 포스터처럼 국문은 '2026. 12. 22.(화) – 12. 23.(수)', 영문은 숫자 + 위첨자 요일.
-  // tools/prefill-html.mjs 가 같은 모양을 index.html 에 미리 채운다 — 바꾸면 둘 다 고칠 것
-  function heroDate(lang) {
-    var s = t("hero.dateStart"), e = t("hero.dateEnd");
-    var dw = function (d) { return lang === "ko" && KO_DOW[d] ? "(" + KO_DOW[d] + ")" : '<sup lang="en">' + esc(d) + "</sup>"; };
-    return '<span class="nowrap">' + esc(s.y) + " " + esc(s.md) + dw(s.dow) + "</span>" +
-      ' <span class="hero__tilde">–</span> ' +
-      '<span class="nowrap">' + esc(e.md) + dw(e.dow) + "</span>";
   }
 
   function renderTagline() {
@@ -165,9 +157,8 @@
     }).join("");
   }
 
-  // 주요 프로그램 — 2026 키비주얼 포스터와 같은 순서: 빨간 날짜 띠 → 분홍 상자(영문 행사명) → 굵은 소제목 → 항목 상자.
-  // 소제목(program.dayN.ko/en.subtitle)은 관리자 설정에서 넣는다 — 항목이 아니라 신청 선택지·집계에는 들어가지 않는다.
-  // 그날 모든 항목의 장소가 같으면(지금은 진수당) 히어로 장소와 겹쳐서 쓰지 않고, 항목마다 다를 때만 항목 아래에 쓴다.
+  // 주요 프로그램 — 날짜 띠(빨강) 아래 세션 카드(이름 + 시간 · 장소). 2026-12-02 고객 피드백으로 간소화:
+  // 날마다 세션 2개, 시간·장소가 세션마다 달라서 항목마다 쓴다. 날짜별 영문 행사명 상자·소제목은 없앴다.
   var DAY_NAME = {
     ko: { Mon: "월요일", Tue: "화요일", Wed: "수요일", Thu: "목요일", Fri: "금요일", Sat: "토요일", Sun: "일요일" },
     en: { Mon: "Monday", Tue: "Tuesday", Wed: "Wednesday", Thu: "Thursday", Fri: "Friday", Sat: "Saturday", Sun: "Sunday" }
@@ -178,29 +169,21 @@
     var L = state.lang;
     $("#program").innerHTML = ["day1", "day2"].filter(function (k) { return prog[k]; }).map(function (k) {
       var day = prog[k];
-      var ko = day.ko || {}, en = day.en || {}, head = day[L] || ko;
-      var items = day.items || [];
-      var placeOf = function (it) { return L === "en" ? (it.placeEn || it.place || "") : (it.place || ""); };
-      var shared = !items.length || items.every(function (it) { return placeOf(it) === placeOf(items[0]); });
+      var ko = day.ko || {}, head = day[L] || ko;
       var md = String(head.date || ko.date || "").replace(/\s+/g, "").replace(/\.$/, "");   // '12. 22.' → '12.22' (포스터 표기)
       var dow = head.dow || ko.dow || "";
-      var bar = md + " " + (DAY_NAME[L][dow] || dow);
-      var name = en.title || ko.title || "";
-      var sub = L === "en" ? (en.subtitle || "") : (ko.subtitle || "");
-      var list = items.map(function (it) {
+      var list = (day.items || []).map(function (it) {
         var what = L === "en" ? (it.en || it.ko) : it.ko;
-        var place = shared ? "" : placeOf(it);
+        var place = L === "en" ? (it.placeEn || it.place || "") : (it.place || "");
+        var meta = [it.time ? '<span class="prog__time">' + esc(it.time) + "</span>" : "", place ? '<span class="prog__place"><span class="sr-only">' + esc(t("program.place")) + " </span>" + esc(place) + "</span>" : ""].filter(Boolean);
         return '<li class="prog__item' + (it.highlight ? " is-hl" : "") + '">' +
-          (it.time ? '<span class="prog__time">' + esc(it.time) + "</span>" : "") +
           '<span class="prog__what">' + esc(what) + "</span>" +
+          (meta.length ? '<span class="prog__meta">' + meta.join('<span class="sep" aria-hidden="true"> · </span>') + "</span>" : "") +
           (show && it.speaker ? '<span class="prog__speaker">' + esc(it.speaker) + "</span>" : "") +
-          (place ? '<span class="prog__place"><span class="sr-only">' + esc(t("program.place")) + " </span>" + esc(place) + "</span>" : "") +
           "</li>";
       }).join("");
       return '<article class="prog" aria-labelledby="prog-' + k + '">' +
-        '<h3 class="prog__bar" id="prog-' + k + '">' + esc(bar) + "</h3>" +
-        (name ? '<p class="prog__name" lang="en">' + esc(name) + "</p>" : "") +
-        (sub ? '<p class="prog__sub">' + esc(sub) + "</p>" : "") +
+        '<h3 class="prog__bar" id="prog-' + k + '">' + esc(md + " " + (DAY_NAME[L][dow] || dow)) + "</h3>" +
         (list ? '<ul class="prog__list">' + list + "</ul>" : "") +
         "</article>";
     }).join("");
@@ -361,7 +344,6 @@
         '<span class="day__box">' +
           '<span class="day__top"><span class="day__label">' + esc(t("form.day." + k)) + "</span>" +
             '<span class="day__check">' + icon("check") + "</span></span>" +
-          (head && head.title ? '<span class="day__sub">' + esc(head.title) + "</span>" : "") +
           (status ? '<span class="day__status">' + status + "</span>" : "") +
         "</span></button>";
     }).join("");
@@ -448,7 +430,7 @@
     var head = edit
       ? '<p class="card__eyebrow">' + esc(t("done.receipt")) + ' <span class="mono">' + esc(state.reg.receiptNo) + "</span></p>" +
         '<h2 class="card__title" id="apply-title" tabindex="-1">' + esc(t("edit.title")) + "</h2>"
-      : '<h2 class="card__title" id="apply-title" tabindex="-1">' + esc(t("intro.title")) + "</h2>";
+      : '<h2 class="card__title" id="apply-title" tabindex="-1">' + nowrapName(t("intro.title")) + "</h2>";
 
     var html =
       '<form class="form" id="reg-form" novalidate>' +
@@ -1119,7 +1101,6 @@
     var isEdit = state.view === "form" && state.mode === "edit";
     bar.hidden = formInView || !(isNew || isEdit);
     $("#cta-label").textContent = isEdit ? t("ctaEdit") : t("cta");
-    $("#footer-apply").hidden = !isNew;
     $("#benefit-jump").hidden = !$("#benefits");   // 혜택 상자가 있는 폼일 때만 (CSS 가 1단 화면에서만 보여 준다)
 
     var status = $("#hero-status");
@@ -1209,7 +1190,6 @@
     window.addEventListener("resize", syncIntroMore);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(syncIntroMore);
     $("#cta").addEventListener("click", goToForm);
-    $("#footer-apply").addEventListener("click", goToForm);
     $("#benefit-jump").addEventListener("click", function (ev) {
       var box = $("#benefits");
       if (!box) return;
