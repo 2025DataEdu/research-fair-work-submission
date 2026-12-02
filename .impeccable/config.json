@@ -19,7 +19,7 @@
           "web/css/app.css"
         ],
         "createdAt": "2026-11-18T07:14:52.114Z",
-        "reason": "spec 7-1/7-3 (client spec): tagline emphasis + RFW fallback use the poster's crimson→rose ('azalea', 2026 key visual; was green→cyan) gradient"
+        "reason": "spec 7-1/7-3 (client spec): tagline emphasis uses the poster's crimson→rose ('azalea', 2026 key visual; was green→cyan) gradient"
       },
       {
         "rule": "gradient-text",

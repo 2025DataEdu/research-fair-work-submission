@@ -119,18 +119,21 @@
     });
     syncIntroMore();
 
-    var rfw = $("#rfw");
-    rfw.setAttribute("aria-label", t("hero.rfwAlt"));
-
-    var s = t("hero.dateStart"), e = t("hero.dateEnd");
-    $("#hero-date").innerHTML =
-      '<span class="nowrap">' + esc(s.y) + " " + esc(s.md) + '<sup lang="en">' + esc(s.dow) + "</sup></span>" +
-      ' <span class="hero__tilde">~</span> ' +
-      '<span class="nowrap">' + esc(e.md) + '<sup lang="en">' + esc(e.dow) + "</sup></span>";
+    $("#hero-date").innerHTML = heroDate(state.lang);
 
     renderTagline();
     renderProgram();
     renderFooter();
+  }
+
+  // 히어로 일시 — 키비주얼 포스터처럼 국문은 '2026. 12. 22.(화) – 12. 23.(수)', 영문은 숫자 + 위첨자 요일.
+  // tools/prefill-html.mjs 가 같은 모양을 index.html 에 미리 채운다 — 바꾸면 둘 다 고칠 것
+  function heroDate(lang) {
+    var s = t("hero.dateStart"), e = t("hero.dateEnd");
+    var dw = function (d) { return lang === "ko" && KO_DOW[d] ? "(" + KO_DOW[d] + ")" : '<sup lang="en">' + esc(d) + "</sup>"; };
+    return '<span class="nowrap">' + esc(s.y) + " " + esc(s.md) + dw(s.dow) + "</span>" +
+      ' <span class="hero__tilde">–</span> ' +
+      '<span class="nowrap">' + esc(e.md) + dw(e.dow) + "</span>";
   }
 
   function renderTagline() {
@@ -162,43 +165,43 @@
     }).join("");
   }
 
+  // 주요 프로그램 — 2026 키비주얼 포스터와 같은 순서: 빨간 날짜 띠 → 분홍 상자(영문 행사명) → 굵은 소제목 → 항목 상자.
+  // 소제목(program.dayN.ko/en.subtitle)은 관리자 설정에서 넣는다 — 항목이 아니라 신청 선택지·집계에는 들어가지 않는다.
+  // 그날 모든 항목의 장소가 같으면(지금은 진수당) 히어로 장소와 겹쳐서 쓰지 않고, 항목마다 다를 때만 항목 아래에 쓴다.
+  var DAY_NAME = {
+    ko: { Mon: "월요일", Tue: "화요일", Wed: "수요일", Thu: "목요일", Fri: "금요일", Sat: "토요일", Sun: "일요일" },
+    en: { Mon: "Monday", Tue: "Tuesday", Wed: "Wednesday", Thu: "Thursday", Fri: "Friday", Sat: "Saturday", Sun: "Sunday" }
+  };
   function renderProgram() {
     var prog = (state.config && state.config.program) || {};
     var show = !!(state.config && state.config.showSpeakers);
     var L = state.lang;
     $("#program").innerHTML = ["day1", "day2"].filter(function (k) { return prog[k]; }).map(function (k) {
       var day = prog[k];
-      var head = day[L] || day.ko;
+      var ko = day.ko || {}, en = day.en || {}, head = day[L] || ko;
       var items = day.items || [];
       var placeOf = function (it) { return L === "en" ? (it.placeEn || it.place || "") : (it.place || ""); };
-      // 그날 모든 행의 장소가 같으면 머리에 한 번만 쓰고 행마다 반복하지 않는다
-      var shared = items.length && items.every(function (it) { return placeOf(it) && placeOf(it) === placeOf(items[0]); })
-        ? placeOf(items[0]) : "";
-      var tbd = '<span class="prog__tbd">' + esc(t("program.tbd")) + "</span>";
-      var rows = items.map(function (it) {
+      var shared = !items.length || items.every(function (it) { return placeOf(it) === placeOf(items[0]); });
+      var md = String(head.date || ko.date || "").replace(/\s+/g, "").replace(/\.$/, "");   // '12. 22.' → '12.22' (포스터 표기)
+      var dow = head.dow || ko.dow || "";
+      var bar = md + " " + (DAY_NAME[L][dow] || dow);
+      var name = en.title || ko.title || "";
+      var sub = L === "en" ? (en.subtitle || "") : (ko.subtitle || "");
+      var list = items.map(function (it) {
         var what = L === "en" ? (it.en || it.ko) : it.ko;
-        var place = placeOf(it);
-        var speaker = show && it.speaker ? '<span class="prog__speaker">' + esc(it.speaker) + "</span>" : "";
-        return '<tr class="' + (it.highlight ? "is-hl" : "") + '">' +
-          '<td class="prog__time' + (it.time ? "" : " is-empty") + '">' + (it.time ? esc(it.time) : tbd) + "</td>" +
-          '<td class="prog__what">' + esc(what) + speaker + "</td>" +
-          (shared ? "" : '<td class="prog__place">' + (place ? esc(place) : tbd) + "</td>") +
-          "</tr>";
+        var place = shared ? "" : placeOf(it);
+        return '<li class="prog__item' + (it.highlight ? " is-hl" : "") + '">' +
+          (it.time ? '<span class="prog__time">' + esc(it.time) + "</span>" : "") +
+          '<span class="prog__what">' + esc(what) + "</span>" +
+          (show && it.speaker ? '<span class="prog__speaker">' + esc(it.speaker) + "</span>" : "") +
+          (place ? '<span class="prog__place"><span class="sr-only">' + esc(t("program.place")) + " </span>" + esc(place) + "</span>" : "") +
+          "</li>";
       }).join("");
       return '<article class="prog" aria-labelledby="prog-' + k + '">' +
-        '<div class="prog__head">' +
-          '<h3 class="prog__heading" id="prog-' + k + '">' +
-            '<span class="prog__date">' + esc(head.date) + '<sup lang="en">' + esc(head.dow) + "</sup></span>" +
-            '<span class="prog__title">' + esc(head.title) + "</span>" +
-          "</h3>" +
-          (shared ? '<p class="prog__where"><span class="sr-only">' + esc(t("program.place")) + " </span>" + esc(shared) + "</p>" : "") +
-        "</div>" +
-        '<table class="prog__table">' +
-          "<thead><tr>" +
-            '<th scope="col" class="prog__th-time">' + esc(t("program.time")) + "</th>" +
-            '<th scope="col">' + esc(t("program.content")) + "</th>" +
-            (shared ? "" : '<th scope="col" class="prog__th-place">' + esc(t("program.place")) + "</th>") +
-          "</tr></thead><tbody>" + rows + "</tbody></table>" +
+        '<h3 class="prog__bar" id="prog-' + k + '">' + esc(bar) + "</h3>" +
+        (name ? '<p class="prog__name" lang="en">' + esc(name) + "</p>" : "") +
+        (sub ? '<p class="prog__sub">' + esc(sub) + "</p>" : "") +
+        (list ? '<ul class="prog__list">' + list + "</ul>" : "") +
         "</article>";
     }).join("");
   }
@@ -212,7 +215,7 @@
   function renderFooter() {
     var c = (state.config && state.config.contact) || {};
     var parts = [];
-    if (c.phone) parts.push('<a href="tel:' + esc(digits(c.phone)) + '">' + esc(c.phone) + "</a>");
+    if (c.phone) parts.push(esc(t("footer.contactName")) + ' <a href="tel:' + esc(digits(c.phone)) + '">' + esc(c.phone) + "</a>");   // '운영사무국 02-516-2130' (2026-12-02 팀장 피드백)
     if (c.email) parts.push('<a href="mailto:' + esc(c.email) + '">' + esc(c.email) + "</a>");
     $("#footer-contact").innerHTML = parts.length ? parts.join('<span class="sep" aria-hidden="true"> · </span>') : esc(t("footer.contactTbd"));
 
@@ -224,22 +227,6 @@
       link.setAttribute("aria-expanded", String(state.privacyOpen));
     }
     $all("[data-privacy]").forEach(function (el) { el.innerHTML = privacyTable(); });
-  }
-
-  /* ── RFW 그래픽 ── */
-  function loadRfw() {
-    var box = $("#rfw");
-    var fallback = function () { box.innerHTML = '<span class="rfw-fallback" aria-hidden="true">RFW</span>'; box.classList.add("rfw--fallback"); };
-    if (!window.fetch) return fallback();
-    fetch("assets/rfw.svg").then(function (r) {
-      if (!r.ok) throw new Error("rfw " + r.status);
-      return r.text();
-    }).then(function (svg) {
-      if (svg.indexOf("<svg") < 0) throw new Error("not svg");
-      box.innerHTML = svg;
-      var el = box.querySelector("svg");
-      if (el) { el.setAttribute("aria-hidden", "true"); el.setAttribute("focusable", "false"); }
-    }).catch(fallback);
   }
 
   /* ── 카드 렌더링 ── */
@@ -1204,7 +1191,6 @@
 
   function init() {
     applyStatic();
-    loadRfw();
     renderCard();
     watchForm();
 

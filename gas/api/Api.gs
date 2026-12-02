@@ -326,7 +326,7 @@ var MAIL_TEXT = {
     receipt: '접수번호', name: '이름', aff: '소속', ptype: '참여자 유형', day: '참석일', programs: '참석 프로그램',
     dayNone: '미정 — 정해지면 아래 링크에서 고를 수 있어요', progNone: '선택 안 함',
     whenWhere: '일시·장소', event: '2026년 12월 22일(화)~23일(수) · 전북대학교 진수당',
-    benefits: '사전등록 혜택', materials: '행사 자료 보기', edit: '신청 내용 확인·수정·취소', contact: '문의'
+    benefits: '사전등록 혜택', materials: '행사 자료 보기', edit: '신청 내용 확인·수정·취소', contact: '문의', contactName: '운영사무국'
   },
   en: {
     confirmSubject: '[2026 JBNU-BK Research Fair Week] Registration confirmed ({no})',
@@ -336,7 +336,7 @@ var MAIL_TEXT = {
     receipt: 'Registration No.', name: 'Name', aff: 'Affiliation', ptype: 'Participant type', day: 'Date', programs: 'Programs',
     dayNone: 'Not decided yet — you can choose later using the link below', progNone: 'None selected',
     whenWhere: 'Date & venue', event: 'Tue, Dec 22 – Wed, Dec 23, 2026 · Jinsudang, Jeonbuk National University',
-    benefits: 'Pre-registration benefits', materials: 'View event materials', edit: 'View, edit or cancel your registration', contact: 'Contact'
+    benefits: 'Pre-registration benefits', materials: 'View event materials', edit: 'View, edit or cancel your registration', contact: 'Contact', contactName: 'Secretariat'
   }
 };
 
@@ -379,7 +379,8 @@ function mailContent_(r, cfg, kind) {
   var materials = kind === 'reminder' && /^https:\/\//.test(cfg.materialsUrl || '') ? cfg.materialsUrl : '';
   var link = editLink_(r);
   var contact = cfg.contact || {};
-  var contactText = [contact.phone, contact.email].filter(function (v) { return v; }).join(' · ');
+  // 접수 페이지 하단과 같게 '운영사무국 02-516-2130' (2026-12-02)
+  var contactText = [contact.phone ? T.contactName + ' ' + contact.phone : '', contact.email].filter(function (v) { return v; }).join(' · ');
 
   // 일반 텍스트
   var t = [hello, '', T.receipt + ' ' + r.receiptNo, ''];

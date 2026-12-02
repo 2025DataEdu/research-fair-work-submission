@@ -1130,6 +1130,17 @@ section('설정: 소속 · 참여자 유형 · 혜택 · 메일 설정 (adminSav
   check('설정변경 기록: 프로그램 제목', A('adminConfigLog').data[0].changes.includes('프로그램 제목(22일): BK21 성과공유회 → 포럼 제목 시험'), A('adminConfigLog').data[0]);
   api.cache.clear();
   check('참가자 config: 프로그램 제목 반영', post({ action: 'config' }).data.program.day1.ko.title === '포럼 제목 시험');
+  // 날짜별 소제목 — 키비주얼 포스터의 굵은 소제목, 관리자 설정에서 고친다 (2026-12-02)
+  check('기본값: 날짜별 소제목(국문)', getCfg().program.day1.ko.subtitle === 'BK21 성과공유 및 5단계 사업 준비' && getCfg().program.day2.ko.subtitle === '대학 연구성과 확산 및 연구자 교류', getCfg().program.day1);
+  const c9 = getCfg(); c9.program.day1.ko.subtitle = '소제목 시험'; c9.program.day2.en.subtitle = 'x'.repeat(120);
+  const s9 = A('adminSaveConfig', c9);
+  check('저장: 소제목(국문) + 영문 80자 자르기', s9.ok && s9.data.program.day1.ko.subtitle === '소제목 시험' && s9.data.program.day2.en.subtitle.length === 80, s9.data && s9.data.program);
+  check('설정변경 기록: 소제목', A('adminConfigLog').data[0].changes.some((c) => c.startsWith('프로그램 소제목(22일): BK21 성과공유 및 5단계 사업 준비 → 소제목 시험')) &&
+    A('adminConfigLog').data[0].changes.includes('프로그램 소제목(23일): 영문 수정'), A('adminConfigLog').data[0]);
+  api.cache.clear();
+  check('참가자 config: 소제목 반영', post({ action: 'config' }).data.program.day1.ko.subtitle === '소제목 시험');
+  const c10 = getCfg(); c10.program.day1.ko.subtitle = 'BK21 성과공유 및 5단계 사업 준비'; c10.program.day2.en.subtitle = 'Sharing University Research & Researcher Exchange'; A('adminSaveConfig', c10); api.cache.clear();
+  check('기본값: 문의처 운영사무국 전화', getCfg().contact.phone === '02-516-2130', getCfg().contact);
   const c8 = getCfg(); c8.program.day1.ko.title = 'BK21 성과공유회'; c8.program.day1.en.title = 'BK21 BRIDGE FORUM'; A('adminSaveConfig', c8); api.cache.clear();
   const nMail = api.mail.sent.length;
   const sub = post({ action: 'submit', ...person({ affiliation: 'inst', participantType: 'postdoc', day: 'day1', programs: [newId] }) });
@@ -1175,7 +1186,7 @@ section('메일: 확인 메일 내용 · 이스케이프 · 영문 · 회신 주
     m.body.includes('소속: 전북대학교 · <script>alert(1)</script>') && m.body.includes('참여자 유형: 대학원생(석사·박사)') && m.body.includes('참석일: 12. 22.(화)') &&
     m.body.includes('참석 프로그램: BK21 4단계 성과공유·운영사례') && m.body.includes('일시·장소: 2026년 12월 22일(화)~23일(수) · 전북대학교 진수당'), m.body);
   check('본문: 혜택 목록·수정 링크, 확인 메일에는 자료 링크 없음', m.body.includes('사전등록 혜택\n- ' + D.benefits[0].ko) && m.body.includes('신청 내용 확인·수정·취소: https://rfw.example/?t=' + x.data.token) &&
-    !m.body.includes('행사 자료 보기') && !m.body.includes('문의:'));
+    !m.body.includes('행사 자료 보기') && m.body.includes('문의: 운영사무국 02-516-2130'), m.body);
   const nd = post({ action: 'submit', ...person({ day: '', programs: [], email: 'nd@example.com' }) });
   check('미정·프로그램 없음 문구', nd.ok && lastMail().body.includes('참석일: 미정 — 정해지면 아래 링크에서 고를 수 있어요') && lastMail().body.includes('참석 프로그램: 선택 안 함'), lastMail().body);
   const en = post({ action: 'submit', ...person({ lang: 'en', email: 'en@example.com', day: 'both', programs: ['d2-1'], participantType: 'faculty' }) });
@@ -1188,7 +1199,7 @@ section('메일: 확인 메일 내용 · 이스케이프 · 영문 · 회신 주
   const cc = getCfg(); cc.contact = { phone: '063-270-0000', email: 'Office@Example.ac.kr' };
   A('adminSaveConfig', cc);
   post({ action: 'submit', ...person({ email: 'reply@example.com' }) });
-  check('문의처 이메일 → replyTo, 본문에 문의', lastMail().replyTo === 'office@example.ac.kr' && lastMail().body.includes('문의: 063-270-0000 · Office@Example.ac.kr'), lastMail());
+  check('문의처 이메일 → replyTo, 본문에 문의', lastMail().replyTo === 'office@example.ac.kr' && lastMail().body.includes('문의: 운영사무국 063-270-0000 · Office@Example.ac.kr'), lastMail());
   cc.contact = { phone: '', email: '' }; A('adminSaveConfig', cc);
   // 실패: 신청은 성공, 확인메일 칸에 ERR + 짧은 이유
   M.fail = (o) => o.to === 'bounce@example.com';

@@ -1351,7 +1351,7 @@
 
       mailSection(d) +
 
-      '<section class="set-section" aria-labelledby="sh-prog"><header><h2 id="sh-prog">세부 프로그램 안내</h2><p>접수 페이지의 이틀 프로그램 표와 참석일 카드에 그대로 나와요. 날짜별 제목과 시간·장소·연사가 정해지면 여기서 고쳐 주세요. 시간을 비워 두면 접수 페이지에 시간이 나오지 않아요. 강조한 행은 빨간 글씨로 표시돼요.</p></header>' +
+      '<section class="set-section" aria-labelledby="sh-prog"><header><h2 id="sh-prog">세부 프로그램 안내</h2><p>접수 페이지의 주요 프로그램과 참석일 카드에 그대로 나와요. 날짜별 제목과 시간·장소·연사가 정해지면 여기서 고쳐 주세요. 시간을 비워 두면 접수 페이지에 시간이 나오지 않아요. 강조한 항목은 굵은 글씨로 표시돼요.</p></header>' +
       '<div class="day-tabs" role="tablist" aria-label="프로그램 날짜">' +
       ['day1', 'day2'].map(function (k) { return '<button type="button" role="tab" id="pt-' + k + '" aria-controls="progPanel" aria-selected="' + (S.progDay === k) + '" tabindex="' + (S.progDay === k ? 0 : -1) + '" data-prog-day="' + k + '">' + DAY_SHORT[k] + ' · ' + esc((d.program[k].ko || {}).title || '') + '</button>'; }).join('') +
       '</div><div id="progPanel" role="tabpanel" aria-labelledby="pt-' + S.progDay + '"></div>' +
@@ -1519,6 +1519,11 @@
     var titleRow = '<div class="aff-item__fields prog-title-row">' +
       '<div class="field"><label for="' + tid + 'ko">' + DAY_SHORT[day] + ' 프로그램 제목 (국문)</label><input id="' + tid + 'ko" type="text" maxlength="80" data-bind="' + tp + 'ko.title" placeholder="예) BK21 성과공유회" value="' + esc(P.ko.title || '') + '"></div>' +
       '<div class="field"><label for="' + tid + 'en">' + DAY_SHORT[day] + ' 프로그램 제목 (영문)</label><input id="' + tid + 'en" type="text" maxlength="80" data-bind="' + tp + 'en.title" placeholder="e.g. BK21 BRIDGE FORUM" value="' + esc(P.en.title || '') + '"></div>' +
+      // 소제목 — 접수 페이지 '주요 프로그램'에서 영문 행사명 상자 바로 아래, 항목 목록보다 먼저 굵게 나온다 (2026-12-02 키비주얼 포스터).
+      // 항목이 아니라서 신청서 프로그램 선택지·인원 집계에는 들어가지 않는다
+      '<div class="field"><label for="' + tid + 'sko">' + DAY_SHORT[day] + ' 소제목 (국문)</label><input id="' + tid + 'sko" type="text" maxlength="80" data-bind="' + tp + 'ko.subtitle" placeholder="예) BK21 성과공유 및 5단계 사업 준비" value="' + esc(P.ko.subtitle || '') + '" aria-describedby="' + tid + 'sub-help"></div>' +
+      '<div class="field"><label for="' + tid + 'sen">' + DAY_SHORT[day] + ' 소제목 (영문)</label><input id="' + tid + 'sen" type="text" maxlength="80" data-bind="' + tp + 'en.subtitle" placeholder="비우면 영문 화면에서 숨김" value="' + esc(P.en.subtitle || '') + '"></div>' +
+      '<p class="field__help prog-title-help" id="' + tid + 'sub-help">소제목은 접수 페이지 주요 프로그램에서 항목 목록 위에 먼저 나와요. 신청서 선택지와 인원 집계에는 들어가지 않아요.</p>' +
       '</div>';
     $('#progPanel').innerHTML = titleRow + '<ol class="prog-list">' + items.map(function (it, i) {
       var p = 'program.' + day + '.items.' + i + '.', id = 'pg-' + day + '-' + i + '-';

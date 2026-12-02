@@ -357,6 +357,9 @@ function configChanges_(a, b) {
     var ka = (ha.ko || {}).title || '', kb = (hb.ko || {}).title || '', ea = (ha.en || {}).title || '', eb = (hb.en || {}).title || '';
     if (ka !== kb) out.push('프로그램 제목(' + x[1] + '): ' + (ka || '없음') + ' → ' + (kb || '없음'));
     else if (ea !== eb) out.push('프로그램 제목(' + x[1] + '): 영문 수정');
+    var sa = (ha.ko || {}).subtitle || '', sb = (hb.ko || {}).subtitle || '', fa = (ha.en || {}).subtitle || '', fb = (hb.en || {}).subtitle || '';
+    if (sa !== sb) out.push('프로그램 소제목(' + x[1] + '): ' + (sa || '없음') + ' → ' + (sb || '없음'));
+    else if (fa !== fb) out.push('프로그램 소제목(' + x[1] + '): 영문 수정');
   });
   [['day1', '22일'], ['day2', '23일']].forEach(function (x) {
     var ia = (a.program[x[0]] || {}).items || [], ib = (b.program[x[0]] || {}).items || [];
@@ -486,7 +489,7 @@ function cleanConfig_(cfg, cur) {
   }
   function hdr(day, lang) {
     var h = ((cfg.program[day] || {})[lang]) || cur.program[day][lang] || {};
-    return { title: str(h.title, 80), date: str(h.date, 20), dow: str(h.dow, 10) };
+    return { title: str(h.title, 80), subtitle: str(h.subtitle, 80), date: str(h.date, 20), dow: str(h.dow, 10) };   // 소제목: 2026-12-02 키비주얼 포스터
   }
   return fillProgramIds_({
     open: !!cfg.open,

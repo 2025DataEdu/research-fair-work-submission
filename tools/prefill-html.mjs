@@ -29,11 +29,13 @@ let out = src.replace(/(<([a-z0-9]+)\b[^>]*\bdata-i18n="([^"]+)"[^>]*>)((?:[^<]|
   return open + want + close;
 });
 
-// 히어로 날짜 — app.js applyStatic 과 같은 모양
+// 히어로 날짜 — app.js heroDate('ko') 와 같은 모양 (키비주얼 포스터: '2026. 12. 22.(화) – 12. 23.(수)')
+const KO_DOW = { Mon: '월', Tue: '화', Wed: '수', Thu: '목', Fri: '금', Sat: '토', Sun: '일' };
+const dw = (d) => (KO_DOW[d] ? '(' + KO_DOW[d] + ')' : '<sup lang="en">' + esc(d) + '</sup>');
 const s = KO.hero.dateStart, e = KO.hero.dateEnd;
-const date = '<span class="nowrap">' + esc(s.y) + ' ' + esc(s.md) + '<sup lang="en">' + esc(s.dow) + '</sup></span>' +
-  ' <span class="hero__tilde">~</span> ' +
-  '<span class="nowrap">' + esc(e.md) + '<sup lang="en">' + esc(e.dow) + '</sup></span>';
+const date = '<span class="nowrap">' + esc(s.y) + ' ' + esc(s.md) + dw(s.dow) + '</span>' +
+  ' <span class="hero__tilde">–</span> ' +
+  '<span class="nowrap">' + esc(e.md) + dw(e.dow) + '</span>';
 // 날짜 칸 안에 </span> 가 여럿이라 정규식 대신 '#hero-date 시작 ~ .hero__place 시작' 구간을 통째로 바꾼다
 const dateOpen = '<span class="hero__date" id="hero-date">';
 const di = out.indexOf(dateOpen);

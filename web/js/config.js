@@ -61,8 +61,8 @@ window.RFW_CONFIG = {
   // 운영 값은 시트(관리자 '설정')에 있다 — 여기는 모의 모드·새 시트의 기본값.
   program: {
     day1: {
-      ko: { title: "BK21 성과공유회", date: "12. 22.", dow: "Tue" },
-      en: { title: "BK21 BRIDGE FORUM", date: "12. 22.", dow: "Tue" },
+      ko: { title: "BK21 성과공유회", subtitle: "BK21 성과공유 및 5단계 사업 준비", date: "12. 22.", dow: "Tue" },
+      en: { title: "BK21 BRIDGE FORUM", subtitle: "BK21 Achievements & Preparing for Phase 5", date: "12. 22.", dow: "Tue" },
       items: [
         { id: "d1-1", time: "", ko: "BK21 4단계 성과공유·운영사례", en: "BK21 Phase 4 Achievements & Operating Cases", place: "진수당", placeEn: "Jinsudang", highlight: true, speaker: "" },
         { id: "d1-2", time: "", ko: "교내·외 교육연구단(팀)의 준비 및 선정 경험과 운영 노하우 공유", en: "Research Groups (Teams) Share Preparation, Selection & Operating Know-how", place: "진수당", placeEn: "Jinsudang", highlight: false, speaker: "" },
@@ -71,8 +71,8 @@ window.RFW_CONFIG = {
       ]
     },
     day2: {
-      ko: { title: "리서치 컨퍼런스", date: "12. 23.", dow: "Wed" },
-      en: { title: "JBNU Research & Innovation Conference", date: "12. 23.", dow: "Wed" },
+      ko: { title: "리서치 컨퍼런스", subtitle: "대학 연구성과 확산 및 연구자 교류", date: "12. 23.", dow: "Wed" },
+      en: { title: "JBNU Research & Innovation Conference", subtitle: "Sharing University Research & Researcher Exchange", date: "12. 23.", dow: "Wed" },
       items: [
         { id: "d2-1", time: "", ko: "대학 연구역량·우수 연구성과 및 확산 콘퍼런스", en: "Conference on University Research Capacity & Outstanding Achievements", place: "진수당", placeEn: "Jinsudang", highlight: true, speaker: "" },
         { id: "d2-2", time: "", ko: "BK21 교육연구단(팀) 우수 성과 시상식", en: "BK21 Research Group (Team) Excellence Awards", place: "진수당", placeEn: "Jinsudang", highlight: false, speaker: "" },
@@ -81,6 +81,6 @@ window.RFW_CONFIG = {
       ]
     }
   },
-  contact: { phone: "", email: "" },            // 확정 후 제공 — 비어 있으면 '추후 안내'
+  contact: { phone: "02-516-2130", email: "" },   // 운영사무국 (2026-12-02 팀장 피드백) — 비어 있으면 '추후 안내'
   privacyUrl: "#privacy"
 };

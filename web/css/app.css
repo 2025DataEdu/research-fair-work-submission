@@ -107,21 +107,13 @@ input, textarea { caret-color: var(--accent); }
 }
 
 /* ── 히어로 ── */
-.rfw { display: block; width: 100%; margin-bottom: 24px; line-height: 0; aspect-ratio: 1100 / 250; }   /* 그래픽(assets/rfw.svg, 1100×250)이 늦게 들어와도 자리를 미리 잡는다 — 화면 밀림 방지 */
-.rfw.rfw--fallback { aspect-ratio: auto; }
-.rfw svg { display: block; width: 100%; height: auto; }
-@media (max-width: 900px) {
-  .rfw { max-height: 25vh; max-height: 25svh; margin-bottom: 16px; }
-  .rfw svg { max-height: 25vh; max-height: 25svh; }
-}
-.rfw-fallback {
-  display: inline-block;
-  font-size: clamp(72px, 22vw, 200px);
-  font-size: clamp(72px, min(26cqi, 22vh), 220px);
-  font-weight: 900; line-height: 0.9; letter-spacing: -0.03em;
-  background: var(--gradient); -webkit-background-clip: text; background-clip: text;
-  color: transparent; -webkit-text-fill-color: transparent;
-}
+/* 제목 뒤 옅은 산 능선 — 키비주얼 하단 일러스트의 먼 산(2026-12-02 팀장 피드백: RFW 대신 포스터 요소로 통일).
+   상단 바 바로 아래에서 시작해 아래쪽은 흰색으로 풀린다. 글자 대비에 영향 없는 옅은 분홍(#FBEAEA·#F7D8DC)만 쓴다 */
+.topbar { position: relative; }
+.kv-ridge { position: absolute; left: 0; right: 0; top: 100%; height: clamp(120px, 15vw, 220px); z-index: 0; pointer-events: none; }
+.kv-ridge svg { display: block; width: 100%; height: 100%; }
+.kv-ridge::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to bottom, rgb(255 255 255 / 0) 40%, var(--bg) 100%); }
+.layout { position: relative; z-index: 1; }
 
 .hero__title { display: block; font-weight: 800; }
 /* 제목 3줄 — 2026 키비주얼식: 빨강 '2026 JBNU-BK' → 가장 굵고 큰 '리서치 페어 위크' → 가는 영문 행사명 */
@@ -147,15 +139,15 @@ html[lang="en"] .hero__main { font-size: clamp(28px, 9.4cqi, 64px); letter-spaci
 .hero__sub:empty { display: none; }
 
 .hero__when {
-  display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 0.8em; row-gap: 0;
-  margin-top: 16px;
+  display: grid; justify-items: start; row-gap: 4px;
+  margin-top: 16px; padding-bottom: 28px; border-bottom: 1px solid var(--accent-line);   /* 키비주얼 일시 아래 연분홍 선 */
   font-size: clamp(20px, 3.6vw, 28px);
   font-size: clamp(20px, 3.9cqi, 28px);
   font-weight: 700; line-height: 1.35; letter-spacing: -0.025em;
 }
 .hero__date { font-variant-numeric: tabular-nums; }
-.hero__place { font-size: 0.8em; font-weight: 500; letter-spacing: -0.01em; color: var(--text-sub); }   /* 키비주얼처럼 굵은 일시보다 작고 가벼운 장소 */   /* 키비주얼처럼 굵은 일시 옆 가는 장소 */
-.hero__tilde { font-weight: 400; color: var(--text-muted); }
+.hero__place { font-size: 0.8em; font-weight: 500; letter-spacing: -0.01em; color: var(--text-sub); }   /* 키비주얼처럼 굵은 일시 아래 작고 가벼운 장소 */
+.hero__tilde { padding-inline: 0.1em; }
 
 /* 접수 마감 상태 — 일시·장소 바로 아래 한 줄 (휴대폰 첫 화면 안) */
 .hero__status {
@@ -164,14 +156,14 @@ html[lang="en"] .hero__main { font-size: clamp(28px, 9.4cqi, 64px); letter-spaci
   font-size: 16px; font-weight: 700; line-height: 1.5; color: var(--text);
 }
 .hero__status .i { flex: none; width: 20px; height: 20px; margin-top: 2px; color: var(--accent); }
-.hero__when sup, .prog__date sup {
+.hero__when sup {
   position: relative; top: -0.8em;
   margin-left: 0.1em; font-size: max(11px, 0.46em); font-weight: 600; letter-spacing: 0;
   vertical-align: baseline; line-height: 0;
   color: var(--text-sub);
 }
 
-.hero__body { display: grid; gap: 24px; margin-top: 40px; }
+.hero__body { display: grid; gap: 24px; margin-top: 32px; }
 @container intro (min-width: 640px) {
   .hero__body { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 40px; align-items: end; }   /* 1:1 — 소개 문단 한 줄 글자 수 확보 (본고딕은 Pretendard 보다 6.5% 넓다) */
   .hero__intro { text-align: left; }   /* 여섯 줄 문단이라 왼쪽 정렬(포스터의 오른쪽 정렬은 두 줄 문단 기준) */
@@ -242,59 +234,44 @@ html[lang="en"] .hero__main { font-size: clamp(28px, 9.4cqi, 64px); letter-spaci
 }
 
 /* ── 프로그램 표 ── */
-.program { margin-top: 64px; }
+.program { margin-top: 56px; }
 /* 휴대폰에서만 접는 <details> — PC 는 요약 줄 없이 늘 펼침 (app.js syncProgramFold) */
 .program__summary { display: none; }
 .program__summary::-webkit-details-marker { display: none; }
 .program__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 24px; margin-bottom: 20px; }
 .section-title { font-size: 24px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.3; }
 .program__note { font-size: 14px; color: var(--text-muted); }
-.program__grid { display: grid; gap: 32px; }
+.program__grid { display: grid; gap: 40px; align-items: start; }
 @container intro (min-width: 680px) {
   .program__grid { grid-template-columns: 1fr 1fr; gap: 24px; }
 }
-.prog { min-width: 0; border-bottom: 3px solid var(--accent); }
-.prog__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding-bottom: 12px; }
-.prog__heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; font-size: inherit; }
-.prog__where { margin-left: auto; font-size: 14px; font-weight: 400; color: var(--text-sub); }
-.prog__date { font-size: 24px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.2; font-variant-numeric: tabular-nums; }
-.prog__title { font-size: 18px; font-weight: 700; }
-.prog__table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 16px; line-height: 1.45; }
-.prog__table th {
-  padding: 8px 12px; background: var(--accent); color: var(--on-accent);
-  font-size: 14px; font-weight: 700; text-align: center;
-  letter-spacing: 0.02em;
+/* 2026 키비주얼 '주요 프로그램': 빨간 날짜 띠 → 분홍 상자(영문 행사명) → 굵은 소제목 → 항목 상자 */
+.prog { min-width: 0; }
+.prog__bar {
+  padding: 12px 16px; border-radius: var(--radius-sm);
+  background: var(--accent); color: var(--on-accent);
+  font-size: 18px; font-weight: 700; line-height: 1.3; text-align: center; letter-spacing: 0.01em;
+  font-variant-numeric: tabular-nums;
 }
-.prog__table th.prog__th-time { width: 33%; }
-.prog__table th.prog__th-place { width: 21%; }
-.prog__table td { padding: 14px 10px; vertical-align: top; border-top: 1px solid var(--line); }
-.prog__table tbody tr:first-child td { border-top: 0; }
-.prog__time { font-variant-numeric: tabular-nums; color: var(--text-sub); font-size: 14px; white-space: nowrap; padding-inline: 8px !important; font-weight: 500; }
-.prog__place { text-align: center; color: var(--text-sub); }
-.prog__table tr.is-hl td { color: var(--accent); font-weight: 700; }
-.prog__tbd { color: var(--text-muted) !important; font-weight: 500; }
-.prog__speaker { display: block; margin-top: 2px; font-size: 13px; font-weight: 500; color: var(--text-muted); }
-
-/* 모바일: 날짜별 카드, 행은 2줄 구성 — 가로 스크롤 없음 */
-@media (max-width: 600px) {
-  .prog { background: var(--surface); border-top: 3px solid var(--accent); border-bottom: 0; border-radius: 0; padding: 16px 16px 4px; }
-  .prog__head { border-bottom: 1px solid var(--line); }
-  .prog__table, .prog__table tbody, .prog__table tr, .prog__table td { display: block; }
-  .prog__table thead {
-    position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
-  }
-  .prog__table tr {
-    display: flex; flex-wrap: wrap; align-items: baseline;
-    gap: 2px 12px; padding: 12px 0; border-top: 1px solid var(--line);
-  }
-  .prog__table tbody tr:first-child { border-top: 0; }
-  .prog__table td { padding: 0; border: 0; }
-  .prog__time { order: 1; flex: 1 1 auto; font-size: 13px; padding: 0 !important; }
-  .prog__place { order: 2; margin-left: auto; font-size: 13px; text-align: right; }
-  .prog__what { order: 3; flex: 1 0 100%; font-size: 16px; }
-  /* 시간 미정 행은 '추후 안내'를 반복하지 않는다 — 머리 안내문이 대신한다 */
-  .prog__time.is-empty { display: none; }
+.prog__name {
+  margin-top: 8px; padding: 12px 16px;
+  border: 1px solid var(--accent-line); border-radius: var(--radius-sm); background: var(--accent-tint);
+  font-size: 16px; font-weight: 700; line-height: 1.4; text-align: center; color: var(--accent);   /* 연분홍 면 위 빨강 5.0:1 */
+  text-wrap: balance;
 }
+.prog__sub { margin-top: 20px; font-size: 17px; font-weight: 800; line-height: 1.4; letter-spacing: -0.01em; text-align: center; text-wrap: balance; }
+.prog__list { display: grid; gap: 6px; margin-top: 12px; }
+.prog__item {
+  display: grid; justify-items: center; gap: 2px;
+  padding: 12px 16px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg);
+  font-size: 15px; line-height: 1.45; text-align: center; color: var(--text-sub);
+  text-wrap: pretty;
+}
+.prog__item.is-hl { font-weight: 700; color: var(--text); }   /* 관리자 '강조' 항목 — 포스터에는 빨간 글씨가 없어 굵기로만 */
+.prog__time { font-size: 13px; font-weight: 500; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.prog__speaker, .prog__place { font-size: 13px; font-weight: 500; color: var(--text-muted); }
+.program__foot { margin-top: 16px; font-size: 14px; line-height: 1.5; color: var(--text-muted); text-align: right; }
+@media (max-width: 600px) { .program__foot { text-align: left; } }
 
 /* ── 폼 카드 ── */
 .card {
@@ -666,33 +643,52 @@ button.day:disabled { cursor: not-allowed; }
 .card--closed .card__title { font-size: clamp(22px, 2.4vw, 28px); }
 
 /* ── 푸터 ── */
-.footer { border-top: 1px solid var(--line); padding-block: 40px 48px; }
+/* ── 키비주얼 하단 장면 — 진수당(포스터에서 잘라 쓴 임시 그림)과 산 ──
+   그림은 곱하기(multiply)로 흰 바탕에 녹여 네모 테두리를 없애고, 산 능선(SVG)은 그림 좌표 그대로 양옆으로 두 배씩 더 그려
+   화면 끝까지 이어 준다. 앞 언덕 맨 아래 빨강(#C62931)이 그대로 푸터 바탕이 된다 */
+.kv-scene { overflow: hidden; margin-top: 8px; background: linear-gradient(to bottom, var(--bg) 85%, var(--accent) 85%); }
+.kv-scene__frame { position: relative; width: clamp(340px, 60vw, 880px); aspect-ratio: 1176 / 507; margin-inline: auto; }
+.kv-scene__back, .kv-scene__front { position: absolute; top: 0; left: -100%; width: 300%; height: 100%; }
+.kv-scene__front { height: calc(100% + 2px); }   /* 아래 푸터와 사이에 소수점 픽셀 틈이 생기지 않게 */
+.kv-scene__art {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  mix-blend-mode: multiply;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 10%, #000 90%, transparent), linear-gradient(to bottom, transparent, #000 18%);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to right, transparent, #000 10%, #000 90%, transparent), linear-gradient(to bottom, transparent, #000 18%);
+  mask-composite: intersect;
+}
+
+/* ── 푸터 — 하단 장면의 빨강 위 흰 글씨 (흰색 5.6:1, 연분홍 #FBEAEA 5.0:1) ── */
+.footer { position: relative; margin-top: -2px; padding-block: 40px 48px; background: var(--accent); color: var(--on-accent); }
+.footer :focus-visible { outline-color: var(--on-accent); }
 .footer__inner { display: grid; gap: 24px; }
 @media (min-width: 901px) {
   .footer__inner { grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 64px; align-items: start; }
 }
-.footer__logo { font-size: 18px; font-weight: 800; letter-spacing: -0.02em; color: var(--text); line-height: 1.3; }
+.footer__logo { font-size: 18px; font-weight: 800; letter-spacing: -0.02em; color: var(--on-accent); line-height: 1.3; }
 .footer__apply {
   display: inline-flex; align-items: center; min-height: 44px; margin-top: 16px; padding: 0 16px;
-  border: 1px solid var(--accent); border-radius: var(--radius-sm);
-  font-size: 16px; font-weight: 700; text-decoration: none;
+  border: 1px solid var(--on-accent); border-radius: var(--radius-sm);
+  font-size: 16px; font-weight: 700; text-decoration: none; color: var(--on-accent);
   transition: background-color .15s ease;
 }
-.footer__apply:hover { background: var(--accent-soft); }
+.footer__apply:hover { background: rgb(255 255 255 / 0.12); }
 .footer__meta { display: grid; gap: 8px; }
 .footer__meta > div { display: grid; grid-template-columns: 6em minmax(0, 1fr); gap: 12px; font-size: 14px; line-height: 1.6; }
 :lang(en) .footer__meta > div { grid-template-columns: 6.5em minmax(0, 1fr); }
-.footer__meta dt { color: var(--text-muted); font-weight: 500; }
-.footer__meta dd { color: var(--text-sub); }
-.footer__meta a { color: var(--text); text-underline-offset: 3px; }
+.footer__meta dt { color: var(--accent-tint); font-weight: 500; }
+.footer__meta dd { color: var(--on-accent); }
+.footer__meta a { color: var(--on-accent); text-underline-offset: 3px; }
 .footer__privacy {
   display: inline-flex; align-items: center; min-height: 44px;
-  font-size: 14px; font-weight: 700; text-underline-offset: 4px;
+  font-size: 14px; font-weight: 700; text-underline-offset: 4px; color: var(--on-accent);
 }
-.footer__policy {
+.footer__policy {   /* 펼친 개인정보 안내는 빨강 위 흰 판 — 표 글자는 본문 색 그대로 */
   grid-column: 1 / -1; max-width: 720px; padding: 20px;
-  border: 1px solid var(--line); border-radius: var(--radius-sm);
+  border-radius: var(--radius-sm); background: var(--bg); color: var(--text);
 }
+.footer__policy :focus-visible { outline-color: var(--accent); }
 .footer__policy-title { margin-bottom: 4px; font-size: 16px; font-weight: 700; }
 
 /* ── 모바일 하단 CTA ── */
@@ -708,15 +704,12 @@ button.day:disabled { cursor: not-allowed; }
   font-size: 19px; font-weight: 800; text-decoration: none; color: var(--text);   /* 신청하기 버튼과 같은 크기 */
 }
 .cta svg { color: var(--accent); }
-@media (max-width: 900px) { body { padding-bottom: 80px; } }
+@media (max-width: 900px) { .footer { padding-bottom: calc(48px + 80px + env(safe-area-inset-bottom, 0px)); } }   /* 하단 고정 '신청하기' 자리 — 흰 띠 대신 빨간 푸터 안에서 */
 @media (min-width: 901px) { .cta-bar { display: none !important; } }
 
 /* ── 휴대폰 정리 (피드백 3) — ≤720px 에서만. 첫 화면에 행사명·일시·장소, 폼까지 스크롤을 줄인다 ── */
 @media (max-width: 720px) {
   .layout { gap: 32px; }
-  /* RFW 그래픽 축소 (가로 280px 이하, 높이 약 64px) */
-  .rfw { width: min(100%, 280px); margin-bottom: 12px; }
-  .rfw svg { width: min(100%, 280px); max-height: none; }
   /* 표어 블록(태그라인 + Bridge to …) 숨김 */
   .hero__tag { display: none; }
   .hero__body { margin-top: 20px; gap: 0; }

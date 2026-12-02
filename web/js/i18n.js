@@ -8,7 +8,6 @@ window.RFW_I18N = {
     topbar: { brand: "JBNU BK21 · 리서치페어 위크", dates: "2026. 12. 22 – 23", langGroup: "언어 선택 / Language" },
 
     hero: {
-      rfwAlt: "RFW — 리서치페어 위크 대표 그래픽",
       // 제목 3줄 — 2026-12-01 키비주얼식(사용자 확정): 빨강 연도·기관 → 가장 큰 국문 행사명 → 가는 영문 행사명.
       // 큰 제목은 키비주얼 로고처럼 '리서치 페어 위크'(띄어 씀). 본문·신청서 제목의 공식 명칭('리서치페어 위크')은 고객사 확인 전까지 그대로
       kicker: "2026 JBNU-BK",
@@ -85,7 +84,7 @@ window.RFW_I18N = {
       ]
     },
 
-    program: { title: "프로그램 안내", show: "프로그램 안내 보기", note: "세부 시간·장소는 확정 후 안내해 드려요.", time: "시간", content: "주요내용", place: "장소", tbd: "추후 안내" },
+    program: { title: "주요 프로그램", show: "주요 프로그램 보기", note: "세부 시간·장소는 확정 후 안내해 드려요.", place: "장소", foot: "* 행사 기간에는 따뜻한 음료와 다과가 제공됩니다." },   // 2026-12-02 키비주얼 포스터 문구
 
     done: {
       title: "신청이 완료됐어요",
@@ -133,6 +132,7 @@ window.RFW_I18N = {
       host: "주최·운영",
       hostValue: "전북대학교 BK21 / 운영 케이브레인컴퍼니",
       contact: "문의",
+      contactName: "운영사무국",
       contactTbd: "운영사무국 연락처는 추후 안내해 드려요.",
       privacy: "개인정보 처리방침",
       logoAlt: "전북대학교 BK혁신추진단"
@@ -142,7 +142,6 @@ window.RFW_I18N = {
   en: {
     topbar: { brand: "JBNU BK21 · Research Fair Week", dates: "Dec 22 – 23, 2026", langGroup: "언어 선택 / Language" },
     hero: {
-      rfwAlt: "RFW — Research Fair Week key graphic",
       kicker: "2026 JBNU-BK",
       main: "Research Fair Week",
       sub: "",   // 영문 화면은 큰 제목이 이미 영문 — 셋째 줄 없음 (빈 값이면 숨김)
@@ -210,7 +209,7 @@ window.RFW_I18N = {
         ["Right to refuse", "You may refuse, but you cannot pre-register without agreeing."]
       ]
     },
-    program: { title: "Program", show: "View program", note: "Detailed times and rooms will be announced once confirmed.", time: "Time", content: "Program", place: "Venue", tbd: "TBA" },
+    program: { title: "Program", show: "View program", note: "Detailed times and rooms will be announced once confirmed.", place: "Venue", foot: "* Warm drinks and refreshments are served throughout the event." },
     done: {
       title: "You're registered",
       receipt: "Registration No.",
@@ -257,6 +256,7 @@ window.RFW_I18N = {
       host: "Hosted by",
       hostValue: "Jeonbuk National University BK21 / Operated by KBrain Company",
       contact: "Contact",
+      contactName: "Secretariat",
       contactTbd: "Contact details will be announced.",
       privacy: "Privacy Policy",
       logoAlt: "Jeonbuk National University BK21 Innovation Division"

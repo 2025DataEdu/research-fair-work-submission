@@ -17,7 +17,7 @@
   <meta property="og:image" content="https://rfw2026.pages.dev/assets/og-image.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="2026 JBNU-BK RFW">
+  <meta property="og:image:alt" content="2026 JBNU-BK 리서치 페어 위크 · 2026. 12. 22.(화) – 12. 23.(수) · 전북대학교 진수당">
   <meta name="twitter:card" content="summary_large_image">
 
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
@@ -26,7 +26,6 @@
   <link rel="preload" href="https://cdn.jsdelivr.net/gh/projectnoonnu/2408-3@1.0/Paperlogy-9Black.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/noto-sans-kr@5.2.10/index.css">
   <link rel="stylesheet" href="css/tokens.css">
-  <link rel="stylesheet" href="css/rfw.css">
   <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
@@ -44,13 +43,18 @@
         <button type="button" class="lang__btn" data-lang="en" lang="en" aria-pressed="false">English</button>
       </div>
     </div>
+    <!-- 키비주얼의 먼 산 능선 — 제목 뒤 옅은 배경(장식). 아래쪽 진수당 장면과 짝 -->
+    <div class="kv-ridge" aria-hidden="true">
+      <svg viewBox="0 0 1440 220" preserveAspectRatio="none" focusable="false">
+        <path fill="#FBEAEA" d="M0 150 C120 110 220 70 330 90 C440 110 520 60 640 50 C760 40 860 100 980 95 C1100 90 1200 40 1320 55 C1380 62 1420 80 1440 90 L1440 220 L0 220Z"/>
+        <path fill="#F7D8DC" d="M0 190 C160 160 280 130 420 150 C560 170 700 120 860 130 C1020 140 1140 175 1280 150 C1360 136 1410 140 1440 150 L1440 220 L0 220Z"/>
+      </svg>
+    </div>
   </header>
 
   <main id="top" class="wrap layout">
     <div class="intro">
       <section class="hero" aria-labelledby="hero-title">
-        <div id="rfw" class="rfw" role="img" aria-label=""></div>
-
         <h1 id="hero-title" class="hero__title">
           <span class="hero__kicker" data-i18n="hero.kicker">2026 JBNU-BK</span>
           <span class="hero__main" data-i18n="hero.main">리서치 페어 위크</span>
@@ -58,7 +62,7 @@
         </h1>
 
         <p class="hero__when">
-          <span class="hero__date" id="hero-date"><span class="nowrap">2026. 12. 22.<sup lang="en">Tue</sup></span> <span class="hero__tilde">~</span> <span class="nowrap">12. 23.<sup lang="en">Wed</sup></span></span>
+          <span class="hero__date" id="hero-date"><span class="nowrap">2026. 12. 22.(화)</span> <span class="hero__tilde">–</span> <span class="nowrap">12. 23.(수)</span></span>
           <span class="hero__place" data-i18n="hero.place">전북대학교 진수당</span>
         </p>
         <p class="hero__status" id="hero-status" role="status" hidden></p>
@@ -95,14 +99,15 @@
       <section class="program" aria-labelledby="program-title">
         <details class="program__fold" id="program-fold" open>
           <summary class="program__summary">
-            <span data-i18n="program.show">프로그램 안내 보기</span>
+            <span data-i18n="program.show">주요 프로그램 보기</span>
             <svg class="i" aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 20 20"><path d="M5.5 8l4.5 4.5L14.5 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </summary>
           <div class="program__head">
-            <h2 id="program-title" class="section-title" data-i18n="program.title">프로그램 안내</h2>
+            <h2 id="program-title" class="section-title" data-i18n="program.title">주요 프로그램</h2>
             <p class="program__note" data-i18n="program.note">세부 시간·장소는 확정 후 안내해 드려요.</p>
           </div>
           <div class="program__grid" id="program"></div>
+          <p class="program__foot" data-i18n="program.foot">* 행사 기간에는 따뜻한 음료와 다과가 제공됩니다.</p>
         </details>
       </section>
     </div>
@@ -111,6 +116,27 @@
       <div class="card" id="card" aria-busy="true"></div>
     </section>
   </main>
+
+  <!-- 키비주얼 하단 장면 — 진수당 그림(포스터에서 잘라 쓴 임시본, 원본 받으면 assets/kv-jinsudang.webp 교체)은 곱하기로 흰 바탕에 녹이고,
+       산 능선은 SVG 로 화면 끝까지 이어 그려 그림의 네모 테두리가 보이지 않게 한다. 맨 아래 빨강이 푸터로 이어진다 (장식) -->
+  <div class="kv-scene" aria-hidden="true">
+    <div class="kv-scene__frame">
+      <svg class="kv-scene__back" viewBox="-1176 0 3528 507" preserveAspectRatio="none" focusable="false">
+        <defs><linearGradient id="kv-g-back" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FDF1F3"/><stop offset="1" stop-color="#F7D5DA"/></linearGradient></defs>
+        <path fill="url(#kv-g-back)" d="M-1176 330 C-1000 250 -850 220 -700 250 C-550 280 -450 200 -300 190 C-180 182 -80 230 0 250 C60 262 120 280 200 300 L200 507 L-1176 507 Z"/>
+        <path fill="url(#kv-g-back)" d="M900 507 L900 220 C1000 120 1100 60 1176 40 C1300 10 1450 60 1600 100 C1800 150 2000 120 2352 200 L2352 507 Z"/>
+      </svg>
+      <img class="kv-scene__art" src="assets/kv-jinsudang.webp" alt="" width="784" height="338" loading="lazy" decoding="async">
+      <svg class="kv-scene__front" viewBox="-1176 0 3528 507" preserveAspectRatio="none" focusable="false">
+        <defs>
+          <linearGradient id="kv-g-mid" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F4B3BB"/><stop offset="1" stop-color="#E25866"/></linearGradient>
+          <linearGradient id="kv-g-front" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#DC3A47"/><stop offset=".75" stop-color="#C62931"/></linearGradient>
+        </defs>
+        <path fill="url(#kv-g-mid)" d="M-1176 380 C-900 340 -600 350 -300 320 C-120 305 0 294 150 296 C330 300 520 312 700 312 C900 306 1000 298 1176 290 C1500 270 1800 320 2352 300 L2352 507 L-1176 507 Z"/>
+        <path fill="url(#kv-g-front)" d="M-1176 480 C-700 450 -300 480 0 470 C250 462 450 440 620 400 C760 360 880 280 980 238 C1040 216 1100 205 1176 198 C1400 180 1600 230 1800 260 C2000 290 2200 300 2352 310 L2352 507 L-1176 507 Z"/>
+      </svg>
+    </div>
+  </div>
 
   <footer class="footer">
     <div class="wrap footer__inner">
