@@ -7,8 +7,8 @@
 
   /* ---------- 상수 ---------- */
   var DAY_LABEL = {
-    day1: '12월 22일(화) · BK21 성과공유회',
-    day2: '12월 23일(수) · 리서치 컨퍼런스',
+    day1: '12월 22일(화)',   // 2026-12-02 고객 피드백: 날짜 옆 행사명 삭제
+    day2: '12월 23일(수)',
     both: '12월 22일(화)~23일(수) · 양일 모두 참석',
     '': '미정 · 참석일을 아직 고르지 않음'
   };
@@ -36,7 +36,7 @@
       ['휴대전화번호', '예시) 010-1234-5678'],
       ['이메일', '예시) name@example.com'],
       ['참석일·프로그램 (선택)', '참석하실 날짜를 누르면 그날 프로그램이 나와요. 아직 정하지 않았다면 비워 두셔도 돼요. / 참석하실 프로그램을 모두 골라 주세요. 고르지 않아도 돼요.']],
-    days: '12. 22.(화) BK21 성과공유회 · 12. 23.(수) 리서치 컨퍼런스 — 날짜 버튼을 둘 다 누르면 양일, 누르지 않으면 미정'
+    days: '12. 22.(화) · 12. 23.(수) — 날짜 버튼을 둘 다 누르면 양일, 누르지 않으면 미정'
   };
   // 설정 목록 편집기: 소속 · 참여자 유형 · 사전등록 혜택 (같은 부품을 쓴다)
   var LISTS = {
@@ -721,7 +721,7 @@
     var ph = '<option value="">전체</option>' + ['day1', 'day2'].map(function (dk) {
       var items = progItems(S.ref, dk);
       if (!items.length) return '';
-      return '<optgroup label="' + esc(DAY_SHORT[dk] + ' · ' + ((S.ref.program[dk].ko || {}).title || '')) + '">' +
+      return '<optgroup label="' + esc(DAY_LABEL[dk]) + '">' +
         items.map(function (it) { return '<option value="' + esc(it.id) + '">' + esc(it.ko || it.id) + '</option>'; }).join('') + '</optgroup>';
     }).join('');
     if (f.program && !progInfo(f.program)) ph += '<option value="' + esc(f.program) + '">' + esc(f.program) + ' (삭제됨)</option>';
@@ -1353,7 +1353,7 @@
 
       '<section class="set-section" aria-labelledby="sh-prog"><header><h2 id="sh-prog">세부 프로그램 안내</h2><p>접수 페이지의 주요 프로그램과 신청서 프로그램 선택에 그대로 나와요. 시간·장소·연사가 바뀌면 여기서 고쳐 주세요. 시간을 비워 두면 접수 페이지에 시간이 나오지 않아요. 강조한 항목은 굵은 글씨로 표시돼요.</p></header>' +
       '<div class="day-tabs" role="tablist" aria-label="프로그램 날짜">' +
-      ['day1', 'day2'].map(function (k) { return '<button type="button" role="tab" id="pt-' + k + '" aria-controls="progPanel" aria-selected="' + (S.progDay === k) + '" tabindex="' + (S.progDay === k ? 0 : -1) + '" data-prog-day="' + k + '">' + DAY_SHORT[k] + ' · ' + esc((d.program[k].ko || {}).title || '') + '</button>'; }).join('') +
+      ['day1', 'day2'].map(function (k) { return '<button type="button" role="tab" id="pt-' + k + '" aria-controls="progPanel" aria-selected="' + (S.progDay === k) + '" tabindex="' + (S.progDay === k ? 0 : -1) + '" data-prog-day="' + k + '">' + esc(DAY_LABEL[k]) + '</button>'; }).join('') +
       '</div><div id="progPanel" role="tabpanel" aria-labelledby="pt-' + S.progDay + '"></div>' +
       '<div class="set-row--switches set-row">' + sw('s-speakers', d.showSpeakers, '<strong>연사 이름 공개</strong> (끄면 연사 칸이 접수 페이지에 나오지 않아요)', 'showSpeakers') + '</div></section>' +
 
@@ -1514,13 +1514,7 @@
     var day = S.progDay, P = S.draft.program[day], items = P.items, n = items.length;
     P.ko = P.ko || {}; P.en = P.en || {};
     $('#progPanel').setAttribute('aria-labelledby', 'pt-' + day);
-    // 날짜별 프로그램 제목 — 관리자 화면의 날짜 탭 이름 (2026-12-02 고객 피드백으로 접수 페이지에는 날짜만 나온다)
-    var tp = 'program.' + day + '.', tid = 'pt-' + day + '-';
-    var titleRow = '<div class="aff-item__fields prog-title-row">' +
-      '<div class="field"><label for="' + tid + 'ko">' + DAY_SHORT[day] + ' 프로그램 제목 (국문)</label><input id="' + tid + 'ko" type="text" maxlength="80" data-bind="' + tp + 'ko.title" placeholder="예) BK21 성과공유회" value="' + esc(P.ko.title || '') + '"></div>' +
-      '<div class="field"><label for="' + tid + 'en">' + DAY_SHORT[day] + ' 프로그램 제목 (영문)</label><input id="' + tid + 'en" type="text" maxlength="80" data-bind="' + tp + 'en.title" placeholder="e.g. BK21 BRIDGE FORUM" value="' + esc(P.en.title || '') + '"></div>' +
-      '</div>';
-    $('#progPanel').innerHTML = titleRow + '<ol class="prog-list">' + items.map(function (it, i) {
+    $('#progPanel').innerHTML = '<ol class="prog-list">' + items.map(function (it, i) {
       var p = 'program.' + day + '.items.' + i + '.', id = 'pg-' + day + '-' + i + '-';
       function f(key, label, ph, wide) {
         return '<div class="field' + (wide ? ' field--wide' : '') + '"><label for="' + id + key + '">' + label + '</label><input id="' + id + key + '" type="text" data-bind="' + p + key + '" placeholder="' + ph + '" value="' + esc(it[key] || '') + '"></div>';
@@ -1585,8 +1579,6 @@
     }
     else {
       setPath(d, bind, el.value);
-      var tm = /^program\.(day1|day2)\.ko\.title$/.exec(bind);   // 날짜 탭 이름도 바로 바꾼다
-      if (tm) { var tab = $('#pt-' + tm[1]); if (tab) tab.textContent = DAY_SHORT[tm[1]] + ' · ' + el.value; }
       if (/^(affiliations|participantTypes|benefits)\.\d+\.ko$/.test(bind) && el.value.trim()) { el.setAttribute('aria-invalid', 'false'); var er = $('#' + el.id + '-err'); if (er) er.hidden = true; }
     }
     updateDirty();

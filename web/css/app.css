@@ -48,18 +48,15 @@ input, textarea { caret-color: var(--accent); }
 
 /* ── 상단 바 ── */
 .topbar { border-bottom: 1px solid var(--line); }
-.topbar__inner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; min-height: 64px; }   /* 글자 200% 에서 언어 버튼이 잘리지 않게 */
+.topbar__inner { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px 12px; min-height: 64px; }   /* 2026-12-02 사용자 요청: 로고 가운데 */
 .topbar__brand {
-  display: flex; flex-direction: column; gap: 0;
-  flex: 1 1 10em; min-width: 0;   /* 행사명이 먼저 줄고, 글자를 아주 크게 키웠을 때만 언어 버튼이 다음 줄로 */
-  min-height: 44px; justify-content: center;
-  text-decoration: none; border-radius: 4px;
+  grid-column: 2; display: flex; align-items: center; justify-content: center;
+  min-width: 0;
 }
-.topbar__name { font-size: 14px; font-weight: 700; letter-spacing: -0.01em; }
-.topbar__dates { font-size: 13px; font-weight: 500; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.topbar__inner > .lang { grid-column: 3; justify-self: end; }
+/* 2026-12-02 추가 피드백: '사전 참가 신청' 글자 대신 전북대학교 엠블럼 */
+.topbar__logo { display: block; width: 48px; height: 48px; }   /* 엠블럼 테두리 글자가 읽히는 크기 — 상단 바 64px 안에서 위아래 8px */
 @media (min-width: 600px) {
-  .topbar__brand { flex-direction: row; align-items: center; gap: 16px; }
-  .topbar__dates { padding-left: 16px; border-left: 1px solid var(--line-neutral); line-height: 1.1; }
 }
 /* 언어 전환 — 분할 버튼 '한국어 | English' (피드백 3). 현재 언어 = 굵게 + 칩 선택과 같은 강조, 다른 쪽 = 흐린 글씨 */
 .lang {
@@ -85,9 +82,11 @@ input, textarea { caret-color: var(--accent); }
   background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent);
 }
 /* 아주 좁은 화면: 날짜 줄을 숨겨 행사명과 언어 전환이 한 줄에 들어가게 */
+@media (max-width: 600px) {
+  .lang__btn { padding: 0 10px; }
+}
 @media (max-width: 359px) {
   .topbar__inner { gap: 8px; }
-  .topbar__dates { display: none; }
   .lang__btn { padding: 0 11px; }
 }
 
@@ -119,9 +118,9 @@ input, textarea { caret-color: var(--accent); }
 /* 제목 2줄 — 빨강 '2026 JBNU' → 가장 굵고 큰 '리서치페어 위크' (2026-12-02 고객 피드백: 행사명 '2026 JBNU 리서치페어 위크', 영문 줄 삭제) */
 .hero__kicker {
   display: block; color: var(--accent); font-family: var(--font-display);
-  font-size: clamp(24px, 6.4vw, 40px); /* 컨테이너 단위 미지원 브라우저용 */
-  font-size: clamp(24px, 7cqi, 40px);
-  font-weight: 900; letter-spacing: -0.005em; word-spacing: 0.06em; line-height: 1.15;   /* 키비주얼처럼 '2026 JBNU' 낱말 사이를 띄운다 */
+  font-size: clamp(33px, 9.4vw, 60px); /* 컨테이너 단위 미지원 브라우저용 */
+  font-size: clamp(33px, 10.3cqi, 60px);   /* 2026-12-02 추가 피드백(사용자 B안): 아래 '리서치페어 위크'(72px)와 크기 균형 — 빨간 줄 길이가 아래 줄의 약 76%(포스터 '2026 JBNU-BK' 때 약 73%) */
+  font-weight: 900; letter-spacing: -0.01em; word-spacing: 0.06em; line-height: 1.1;   /* 키비주얼처럼 '2026 JBNU' 낱말 사이를 띄운다 */
 }
 .hero__main {
   display: block; margin-top: 4px; color: var(--text); font-family: var(--font-display);
@@ -203,19 +202,23 @@ html[lang="en"] .hero__main { font-size: clamp(28px, 9.4cqi, 64px); letter-spaci
   margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--line);
   font-size: 16px; font-weight: 500;
 }
-/* 히어로 '사전등록 혜택 보기' (피드백 4) — 1단 화면(≤900px)에서만. 채운 버튼은 '신청하기'뿐이라 테두리만 */
-.benefit-jump { display: none; }
+/* 히어로 '사전등록 혜택 보기' (피드백 4) — 1단 화면(≤900px)에서만. 2026-12-02 추가 피드백: '주요 프로그램 보기'처럼 그 자리에서 펼친다.
+   혜택 강조(연분홍 테두리·선물 그림)는 그대로, 펼치면 혜택 목록이 상자 안에 나온다 */
+.benefit-fold { display: none; }
 @media (max-width: 900px) {
-  .benefit-jump:not([hidden]) {
+  .benefit-fold:not([hidden]) { display: block; margin-top: 20px; border: 1px solid var(--warm-line); border-radius: var(--radius-sm); }
+  .benefit-fold__summary {
     display: flex; align-items: center; gap: 10px;
-    min-height: 52px; margin-top: 20px; padding: 0 12px 0 8px;
-    border: 1px solid var(--warm-line); border-radius: var(--radius-sm);
-    font-size: 16px; font-weight: 700; color: var(--text); text-decoration: none;
+    min-height: 52px; padding: 0 16px 0 8px; cursor: pointer; list-style: none;
+    font-size: 16px; font-weight: 700; color: var(--text);
   }
-  .benefit-jump:hover { border-color: var(--warm); }
-  .benefit-jump:focus-visible { outline-color: var(--warm); }
-  .benefit-jump__img { flex: none; width: 42px; height: auto; }
-  .benefit-jump .i { flex: none; margin-left: auto; color: var(--warm); }
+  .benefit-fold__summary::-webkit-details-marker { display: none; }
+  .benefit-fold:hover { border-color: var(--warm); }
+  .benefit-fold__summary:focus-visible { outline: 2px solid var(--warm); outline-offset: 2px; border-radius: var(--radius-sm); }
+  .benefit-fold__img { flex: none; width: 42px; height: auto; }
+  .benefit-fold__summary .i { flex: none; margin-left: auto; color: var(--warm); transition: transform .15s ease; }
+  .benefit-fold[open] > .benefit-fold__summary .i { transform: rotate(180deg); }
+  .benefit-fold__list { margin: 0; padding: 4px 16px 16px; }
 }
 
 /* ── 프로그램 표 ── */

@@ -34,9 +34,9 @@
 
   <header class="topbar">
     <div class="wrap topbar__inner">
-      <a class="topbar__brand" href="#top">
-        <span class="topbar__name" data-i18n="topbar.brand">사전 참가 신청</span>
-      </a>
+      <div class="topbar__brand">
+        <img class="topbar__logo" src="assets/jbnu-emblem.png" alt="전북대학교" data-i18n-alt="topbar.brand" width="48" height="48" decoding="async">
+      </div>
       <!-- 언어 전환 — 분할 버튼. 현재 언어 쪽이 aria-pressed="true" (app.js) -->
       <div class="lang" id="lang-toggle" role="group" aria-label="언어 선택 / Language">
         <button type="button" class="lang__btn" data-lang="ko" lang="ko" aria-pressed="true">한국어</button>
@@ -82,12 +82,16 @@
           <li data-i18n="intro.venue">▪장소 : 전북대학교 진수당(77주년기념홀, 글로컬홀)</li>
         </ul>
 
-        <!-- 아래 화살표(이동) — 바로 밑 '프로그램 안내 보기'(펼침, ∨)와 구분. 1단 화면(≤900px)에서만 — 폼 머리 '사전등록 혜택' 상자로 내려간다. 상자가 없으면(혜택 0개·마감·완료 화면) 숨김 (app.js updateCta) -->
-        <a class="benefit-jump" id="benefit-jump" href="#benefits" hidden>
-          <img class="benefit-jump__img" src="assets/benefit-gift.png" alt="" width="42" height="29" decoding="async">
-          <span data-i18n="intro.benefitsJump">사전등록 혜택 보기</span>
-          <svg class="i" aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 20 20"><path d="M10 4v11m0 0-5-5m5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        </a>
+        <!-- '사전등록 혜택 보기' — 2026-12-02 추가 피드백: 아래로 내려가지 않고 '주요 프로그램 보기'처럼 그 자리에서 펼친다(∨).
+             1단 화면(≤900px)에서만. 혜택이 없으면(0개·마감·완료 화면) 숨김 (app.js updateCta) -->
+        <details class="benefit-fold" id="benefit-jump" hidden>
+          <summary class="benefit-fold__summary">
+            <img class="benefit-fold__img" src="assets/benefit-gift.png" alt="" width="42" height="29" decoding="async">
+            <span data-i18n="intro.benefitsJump">사전등록 혜택 보기</span>
+            <svg class="i" aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 20 20"><path d="M5.5 8l4.5 4.5L14.5 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </summary>
+          <ul class="benefits__list benefit-fold__list" id="benefit-fold-list"></ul>
+        </details>
       </section>
 
       <!-- 프로그램 안내 표 — 휴대폰(≤720px)에서는 접어 둔다(신청 폼 카드에 같은 내용). PC 는 늘 펼침, 요약 줄 숨김 (app.js syncProgramFold) -->

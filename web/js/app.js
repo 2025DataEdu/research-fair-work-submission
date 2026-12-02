@@ -395,18 +395,21 @@
     return '<svg class="benefit__svg" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2.5c.7 5 2.5 7.3 7.5 8-5 .7-6.8 3-7.5 8-.7-5-2.5-7.3-7.5-8 5-.7 6.8-3 7.5-8z"/></svg>';
   }
   // 폼 머리 '사전등록 혜택' 상자 — 설정 benefits (0개면 숨김). 히어로 '사전등록 혜택 보기'가 #benefits 로 내려온다
-  function benefitsBox() {
-    var list = ((state.config && state.config.benefits) || []).map(function (b) {
+  function benefitItems(prefix) {
+    return ((state.config && state.config.benefits) || []).map(function (b) {
       var text = b ? String(state.lang === "en" ? (b.en || b.ko || "") : (b.ko || "")).trim() : "";
       return text ? { text: text, icon: b.icon } : null;
-    }).filter(Boolean);
-    if (!list.length) return "";
+    }).filter(Boolean).map(function (b, i) {
+      return '<li class="benefit"><span class="benefit__icon benefit__icon--' + (b.icon === "gift" || b.icon === "doc" ? b.icon : "star") + '">' + benefitIcon(b.icon, prefix + i) + "</span>" +
+        '<span class="benefit__text">' + esc(b.text) + "</span></li>";
+    }).join("");
+  }
+  function benefitsBox() {
+    var items = benefitItems("");
+    if (!items) return "";
     return '<section class="benefits" id="benefits" tabindex="-1" aria-labelledby="benefits-title">' +
       '<h3 class="benefits__title" id="benefits-title">' + esc(t("form.benefitsTitle")) + "</h3>" +
-      '<ul class="benefits__list">' + list.map(function (b, i) {
-        return '<li class="benefit"><span class="benefit__icon benefit__icon--' + (b.icon === "gift" || b.icon === "doc" ? b.icon : "star") + '">' + benefitIcon(b.icon, i) + "</span>" +
-          '<span class="benefit__text">' + esc(b.text) + "</span></li>";
-      }).join("") + "</ul></section>";
+      '<ul class="benefits__list">' + items + "</ul></section>";
   }
 
   function fieldBlock(id, no, opts) {
@@ -1101,7 +1104,10 @@
     var isEdit = state.view === "form" && state.mode === "edit";
     bar.hidden = formInView || !(isNew || isEdit);
     $("#cta-label").textContent = isEdit ? t("ctaEdit") : t("cta");
-    $("#benefit-jump").hidden = !$("#benefits");   // 혜택 상자가 있는 폼일 때만 (CSS 가 1단 화면에서만 보여 준다)
+    // 히어로 '사전등록 혜택 보기' 펼침 — 혜택 상자가 있는 폼일 때만 (CSS 가 1단 화면에서만 보여 준다)
+    var fold = $("#benefit-jump"), hasBenefits = !!$("#benefits");
+    fold.hidden = !hasBenefits;
+    if (hasBenefits) $("#benefit-fold-list").innerHTML = benefitItems("fold-");
 
     var status = $("#hero-status");
     var closed = state.view !== "loading" && isClosed(state.config);
@@ -1190,13 +1196,6 @@
     window.addEventListener("resize", syncIntroMore);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(syncIntroMore);
     $("#cta").addEventListener("click", goToForm);
-    $("#benefit-jump").addEventListener("click", function (ev) {
-      var box = $("#benefits");
-      if (!box) return;
-      ev.preventDefault();
-      scrollToEl(box);
-      box.focus({ preventScroll: true });
-    });
     $(".skip").addEventListener("click", goToForm);
     $("#footer-privacy").addEventListener("click", function (ev) {
       var href = this.getAttribute("href") || "";

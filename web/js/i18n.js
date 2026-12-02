@@ -5,7 +5,7 @@
    말투: '…해 주세요 / …했어요'. 버튼은 눌렀을 때 일어나는 일 그대로. */
 window.RFW_I18N = {
   ko: {
-    topbar: { brand: "사전 참가 신청", langGroup: "언어 선택 / Language" },
+    topbar: { brand: "전북대학교", langGroup: "언어 선택 / Language" },
 
     hero: {
       // 제목 3줄 — 2026-12-01 키비주얼식(사용자 확정): 빨강 연도·기관 → 가장 큰 국문 행사명 → 가는 영문 행사명.
@@ -142,7 +142,7 @@ window.RFW_I18N = {
   },
 
   en: {
-    topbar: { brand: "Pre-registration", langGroup: "언어 선택 / Language" },
+    topbar: { brand: "Jeonbuk National University", langGroup: "언어 선택 / Language" },
     hero: {
       kicker: "2026 JBNU",
       main: "Research Fair Week",
