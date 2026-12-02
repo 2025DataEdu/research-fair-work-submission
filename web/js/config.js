@@ -64,7 +64,7 @@ window.RFW_CONFIG = {
       ko: { title: "BK21 성과공유회", subtitle: "BK21 성과공유 및 5단계 사업 준비", date: "12. 22.", dow: "Tue" },
       en: { title: "BK21 BRIDGE FORUM", subtitle: "BK21 Achievements & Preparing for Phase 5", date: "12. 22.", dow: "Tue" },
       items: [
-        { id: "d1-1", time: "", ko: "BK21 4단계 성과공유·운영사례", en: "BK21 Phase 4 Achievements & Operating Cases", place: "진수당", placeEn: "Jinsudang", highlight: true, speaker: "" },
+        { id: "d1-1", time: "", ko: "BK21 4단계 성과공유·운영사례", en: "BK21 Phase 4 Achievements & Operating Cases", place: "진수당", placeEn: "Jinsudang", highlight: false, speaker: "" },
         { id: "d1-2", time: "", ko: "교내·외 교육연구단(팀)의 준비 및 선정 경험과 운영 노하우 공유", en: "Research Groups (Teams) Share Preparation, Selection & Operating Know-how", place: "진수당", placeEn: "Jinsudang", highlight: false, speaker: "" },
         { id: "d1-3", time: "", ko: "BK21 5단계 추진 방향·동향 안내", en: "BK21 Phase 5 Direction & Trends", place: "진수당", placeEn: "Jinsudang", highlight: false, speaker: "" },
         { id: "d1-4", time: "", ko: "BK21 발전 방향 모색 패널토론", en: "Panel Discussion on the Future of BK21", place: "진수당", placeEn: "Jinsudang", highlight: false, speaker: "" }
@@ -74,7 +74,7 @@ window.RFW_CONFIG = {
       ko: { title: "리서치 컨퍼런스", subtitle: "대학 연구성과 확산 및 연구자 교류", date: "12. 23.", dow: "Wed" },
       en: { title: "JBNU Research & Innovation Conference", subtitle: "Sharing University Research & Researcher Exchange", date: "12. 23.", dow: "Wed" },
       items: [
-        { id: "d2-1", time: "", ko: "대학 연구역량·우수 연구성과 및 확산 콘퍼런스", en: "Conference on University Research Capacity & Outstanding Achievements", place: "진수당", placeEn: "Jinsudang", highlight: true, speaker: "" },
+        { id: "d2-1", time: "", ko: "대학 연구역량·우수 연구성과 및 확산 콘퍼런스", en: "Conference on University Research Capacity & Outstanding Achievements", place: "진수당", placeEn: "Jinsudang", highlight: false, speaker: "" },
         { id: "d2-2", time: "", ko: "BK21 교육연구단(팀) 우수 성과 시상식", en: "BK21 Research Group (Team) Excellence Awards", place: "진수당", placeEn: "Jinsudang", highlight: false, speaker: "" },
         { id: "d2-3", time: "", ko: "연구자 간 네트워킹·교류", en: "Researcher Networking", place: "진수당", placeEn: "Jinsudang", highlight: false, speaker: "" },
         { id: "d2-4", time: "", ko: "폐회 및 기념 촬영", en: "Closing & Group Photo", place: "진수당", placeEn: "Jinsudang", highlight: false, speaker: "" }
