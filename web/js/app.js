@@ -9,11 +9,11 @@
   // 참석일 저장값 — '' 은 미정(선택 항목이라 허용). 화면에서는 22일·23일 토글 두 개로 고른다.
   var DAY_VALUES = ["", "day1", "day2", "both"];
   // 화면 순서 = 오류가 있을 때 포커스가 갈 순서
-  var FIELDS = ["name", "affiliation", "org", "participantType", "phone", "email", "day", "programs", "consent"];
+  var FIELDS = ["name", "affiliation", "org", "projects", "participantType", "phone", "email", "day", "programs", "consent"];
   // 여러 입력(라디오·체크박스)으로 된 칸 — 오류 표시는 묶음(#f-칸)과 각 입력에 단다
-  var GROUP_FIELDS = { affiliation: 1, participantType: 1, programs: 1 };
+  var GROUP_FIELDS = { affiliation: 1, projects: 1, participantType: 1, programs: 1 };
   var ERROR_KEYS = {
-    name: "form.name.error", affiliation: "form.affiliation.error", participantType: "form.participantType.error",
+    name: "form.name.error", affiliation: "form.affiliation.error", projects: "form.projects.error", participantType: "form.participantType.error",
     org: "form.org.error", phone: "form.phone.error", email: "form.email.error",
     day: "form.day.error", programs: "form.programs.error", consent: "form.consent.error"
   };
@@ -42,7 +42,7 @@
 
   /* ── 유틸 ── */
   function emptyDraft() {
-    return { name: "", affiliation: "", participantType: "", org: "", phone: "", email: "", day: "", programs: [], consent: false };
+    return { name: "", affiliation: "", projects: [], participantType: "", org: "", phone: "", email: "", day: "", programs: [], consent: false };
   }
   function initialLang() {
     var q = params.get("lang");
@@ -294,6 +294,32 @@
         "</label>";
     }).join("");
   }
+  // 3 소속 사업단 (2026-12-02) — BK21·G-LAMP 는 함께 고를 수 있고, '해당 없음'은 단독. 체크 표시가 네모라 한 개만 고르는 칩(동그라미)과 구분된다
+  var PROJECT_OPTS = [{ id: "bk21", label: "BK21" }, { id: "glamp", label: "G-LAMP" }, { id: "none" }];
+  function projectLabel(id) { return id === "none" ? t("form.projects.none") : ((PROJECT_OPTS.filter(function (o) { return o.id === id; })[0] || {}).label || id); }
+  function projectsField(d) {
+    var picked = d.projects || [];
+    return '<div class="field" data-field="projects">' +
+      '<p class="field__label" id="f-projects-label"><span class="field__no" aria-hidden="true">3</span>' + esc(t("form.projects.label")) + "</p>" +
+      '<p class="field__hint" id="f-projects-hint">' + esc(t("form.projects.hint")) + "</p>" +
+      '<div class="pills" role="group" id="f-projects" aria-labelledby="f-projects-label" aria-describedby="f-projects-hint" aria-required="true">' +
+        PROJECT_OPTS.map(function (o) {
+          var id = "f-projects-" + o.id;
+          return '<label class="pill pill--check" for="' + id + '">' +
+            '<input class="pill__input" type="checkbox" name="projects" id="' + id + '" value="' + o.id + '"' + (picked.indexOf(o.id) >= 0 ? " checked" : "") + ">" +
+            '<span class="pill__box"><span class="pill__check">' + icon("check") + "</span>" +
+            '<span class="pill__text">' + esc(projectLabel(o.id)) + "</span></span></label>";
+        }).join("") +
+      "</div>" +
+      '<p class="field__error" id="f-projects-err" hidden></p>' +
+      "</div>";
+  }
+  function cleanProjects(list) {   // 서버 cleanProjects_ 와 같은 규칙 — 틀리면 null
+    if (!Array.isArray(list) || !list.length) return null;
+    if (list.indexOf("none") >= 0) return list.length === 1 ? ["none"] : null;
+    var out = ["bk21", "glamp"].filter(function (id) { return list.indexOf(id) >= 0; });
+    return out.length === list.length ? out : null;
+  }
   function chipField(field, key, no, d) {
     return '<div class="field" data-field="' + field + '">' +
       '<p class="field__label" id="f-' + field + '-label"><span class="field__no" aria-hidden="true">' + no + "</span>" + esc(t("form." + field + ".label")) + "</p>" +
@@ -447,15 +473,16 @@
           control: '<input class="input" id="f-name" name="name" type="text" autocomplete="name" maxlength="40" aria-required="true" aria-describedby="f-name-hint" value="' + esc(d.name) + '">'
         }) +
         affBlock(d) +
-        chipField("participantType", "participantTypes", 3, d) +
+        projectsField(d) +
+        chipField("participantType", "participantTypes", 4, d) +
         // maxlength 없음: "+82 10-1234-5678" 처럼 국가번호째 붙여 넣어도 잘리지 않게. 숫자 11자리는 formatPhone 이 제한한다.
-        fieldBlock("phone", 4, {
+        fieldBlock("phone", 5, {
           label: t("form.phone.label"), hint: phoneHint,
           control: '<input class="input input--tel" id="f-phone" name="phone" type="tel" inputmode="numeric" autocomplete="tel" aria-required="true"' +
             (phoneHint ? ' aria-describedby="f-phone-hint"' : "") +
             ' placeholder="' + esc(t("form.phone.placeholder")) + '" value="' + esc(formatPhone(d.phone)) + '">'
         }) +
-        fieldBlock("email", 5, {
+        fieldBlock("email", 6, {
           label: t("form.email.label"),
           control: '<input class="input" id="f-email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" maxlength="100" aria-required="true"' +
             ' placeholder="' + esc(t("form.email.placeholder")) + '" value="' + esc(d.email) + '">'
@@ -463,7 +490,7 @@
 
         // 6 참석일·프로그램 (선택 항목)
         '<div class="field field--day" data-field="day" id="f-day" role="group" aria-labelledby="f-day-label" aria-describedby="f-day-hint">' +
-          '<p class="field__label" id="f-day-label"><span class="field__no" aria-hidden="true">6</span>' + esc(t("form.day.label")) +
+          '<p class="field__label" id="f-day-label"><span class="field__no" aria-hidden="true">7</span>' + esc(t("form.day.label")) +
             ' <span class="field__opt">' + esc(t("form.day.optional")) + "</span></p>" +
           '<p class="field__hint" id="f-day-hint">' + esc(t("form.day.hint")) + "</p>" +
           '<div class="days days--toggle">' + dayToggles(d) + "</div>" +
@@ -553,6 +580,7 @@
     var when = whenWhere(r.day);
     var aff = optLabel("affiliations", r.affiliation);
     var ptype = optLabel("participantTypes", r.participantType);
+    var projects = (r.projects || []).map(projectLabel).join(" · ");
     var progs = doneProgramList(r);
     // 확인 메일이 켜져 있으면 "{email} 로 신청 확인 메일을 보냈어요.", 꺼져 있으면 "행사 전에 {email} 로 …"
     // 주소만 굵게, 나머지 문구는 원문 그대로
@@ -569,6 +597,7 @@
       '<dl class="summary">' +
         "<div><dt>" + esc(t("done.name")) + "</dt><dd>" + esc(r.name) + "</dd></div>" +
         "<div><dt>" + esc(t("done.org")) + "</dt><dd>" + (aff ? esc(aff) + ' <span class="summary__sep">·</span> ' : "") + esc(r.org) + "</dd></div>" +
+        (projects ? "<div><dt>" + esc(t("done.projects")) + "</dt><dd>" + esc(projects) + "</dd></div>" : "") +
         (ptype ? "<div><dt>" + esc(t("done.participantType")) + "</dt><dd>" + esc(ptype) + "</dd></div>" : "") +
         (r.email ? "<div><dt>" + esc(t("done.email")) + '</dt><dd class="summary__email">' + esc(r.email) + "</dd></div>" : "") +
         "<div><dt>" + esc(t("done.day")) + "</dt><dd>" + (r.day ? dayLabel(r.day) : none("done.dayNone")) + "</dd></div>" +
@@ -667,6 +696,7 @@
     state.draft = {
       name: f.elements.name.value,
       affiliation: aff ? aff.value : "",
+      projects: checked("projects").map(function (c) { return c.value; }),
       participantType: ptype ? ptype.value : "",
       org: f.elements.org.value,
       phone: phoneDigits(f.elements.phone.value),
@@ -685,6 +715,7 @@
     if (!name || name.length > 40) e.name = ERROR_KEYS.name;
     if (!optList("affiliations").some(function (a) { return a.id === v.affiliation; })) e.affiliation = ERROR_KEYS.affiliation;
     if (!org || org.length > 60) e.org = ERROR_KEYS.org;
+    if (!cleanProjects(v.projects)) e.projects = ERROR_KEYS.projects;
     if (!optList("participantTypes").some(function (a) { return a.id === v.participantType; })) e.participantType = ERROR_KEYS.participantType;
     if (!PHONE_RE.test(phoneDigits(v.phone))) e.phone = ERROR_KEYS.phone;
     if (!email || email.length > 100 || !EMAIL_RE.test(email)) e.email = ERROR_KEYS.email;
@@ -818,6 +849,14 @@
         revalidate("affiliation");
       });
     });
+    $all('input[name="projects"]').forEach(function (c) {
+      c.addEventListener("change", function () {
+        if (c.checked) $all('input[name="projects"]').forEach(function (x) {
+          if (x !== c && (c.value === "none" || x.value === "none")) x.checked = false;   // '해당 없음'과 사업은 함께 고를 수 없다
+        });
+        revalidate("projects");
+      });
+    });
     $all('input[name="participantType"]').forEach(function (r) {
       r.addEventListener("change", function () { revalidate("participantType"); });
     });
@@ -871,7 +910,7 @@
     state.reg = reg;
     // 피드백 3 이전 신청 건은 소속·참여자 유형이 비어 있을 수 있다 — 새 규칙대로 골라야 저장된다
     state.draft = {
-      name: reg.name, affiliation: reg.affiliation || "", participantType: reg.participantType || "",
+      name: reg.name, affiliation: reg.affiliation || "", projects: (reg.projects || []).slice(), participantType: reg.participantType || "",
       org: reg.org, phone: digits(reg.phone), email: reg.email || "",
       day: DAY_VALUES.indexOf(reg.day) >= 0 ? reg.day : "", programs: (reg.programs || []).slice(), consent: true
     };
@@ -978,7 +1017,7 @@
     if (Object.keys(state.errors).length) return;
 
     var payload = {
-      name: v.name.trim(), affiliation: v.affiliation, participantType: v.participantType, org: v.org.trim(),
+      name: v.name.trim(), affiliation: v.affiliation, projects: cleanProjects(v.projects), participantType: v.participantType, org: v.org.trim(),
       phone: phoneDigits(v.phone), email: v.email.trim().toLowerCase(), day: v.day, programs: keepPrograms(v.day, v.programs)
     };
     var edit = state.mode === "edit";

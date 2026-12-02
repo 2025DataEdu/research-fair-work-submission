@@ -257,7 +257,7 @@ const newPhone = () => '0105' + String(phoneSeq++).slice(1);   // 01050000000, 0
 let mailSeq = 0;
 const PROGS = { day1: ['d1-1'], day2: ['d2-1'], both: ['d1-1', 'd2-1'] };   // 참석일마다 고른 세부 프로그램 기본값
 const person = (o = {}) => {
-  const p = Object.assign({ name: '김전북', affiliation: 'jbnu', participantType: 'grad', org: '전북대학교 대학원', phone: newPhone(), email: `user${++mailSeq}@example.com`,
+  const p = Object.assign({ name: '김전북', affiliation: 'jbnu', participantType: 'grad', projects: ['bk21'], org: '전북대학교 대학원', phone: newPhone(), email: `user${++mailSeq}@example.com`,
     day: 'day1', consent: true, lang: 'ko', src: 'web', hp: '' }, o);
   if (!('programs' in o)) p.programs = (PROGS[p.day] || []).slice();
   return p;
@@ -289,11 +289,12 @@ check('GAS_KEY 생성(32자 이상)', (api.props.get('GAS_KEY') || '').length >=
 for (const n of ['신청', '변경이력', '설정', '프로그램', '관리자로그', '방문집계']) {
   check(`탭 ${n} 머리행·고정`, tab(n) && tab(n).get(1, 1) !== '' && tab(n).frozen === 1);
 }
-const REG_HEADER_18 = ['접수번호', '신청일시', '수정일시', '상태', '이름', '세부소속', '휴대전화번호', '참석일', '개인정보동의시각', '언어', '유입경로', '토큰',
-  '소속', '이메일', '세부프로그램', '참여자유형', '확인메일', '리마인드메일'];
+const REG_HEADER_19 = ['접수번호', '신청일시', '수정일시', '상태', '이름', '세부소속', '휴대전화번호', '참석일', '개인정보동의시각', '언어', '유입경로', '토큰',
+  '소속', '이메일', '세부프로그램', '참여자유형', '확인메일', '리마인드메일', '소속사업단'];
 const REG_HEADER_15 = ['접수번호', '신청일시', '수정일시', '상태', '이름', '소속', '휴대전화번호', '참석일', '개인정보동의시각', '언어', '유입경로', '토큰', '소속구분', '이메일', '세부프로그램'];
-check('신청 머리행 18열', deepEq(tab('신청').getRange(1, 1, 1, 18).getValues()[0], REG_HEADER_18));
-check('신청 탭 18열 글자 서식', tab('신청').fmt(2, 18) === '@' && tab('신청').fmt(2, 19) !== '@');
+check('신청 머리행 19열', deepEq(tab('신청').getRange(1, 1, 1, 19).getValues()[0], REG_HEADER_19));
+check('신청 탭 19열 글자 서식', tab('신청').fmt(2, 19) === '@' && tab('신청').fmt(2, 20) !== '@');
+check('신청 19열 머리 = 소속사업단', tab('신청').get(1, 19) === '소속사업단');
 {
   const keys = tab('설정').getRange(2, 1, tab('설정').getLastRow() - 1, 1).getValues().map((r) => r[0]);
   check('설정 새 항목(participantTypes·benefits·confirmMail·reminderAt·materialsUrl)', ['affiliations', 'participantTypes', 'benefits', 'confirmMail', 'reminderAt', 'materialsUrl'].every((k) => keys.includes(k)) && !keys.includes('_mailStatus'), keys);
@@ -362,7 +363,8 @@ const p1 = person({ name: '  홍길동 ', phone: '010-1234-5678', email: ' Hong.
 const s1 = post({ action: 'submit', ...p1 });
 check('신청 성공', s1.ok === true, s1);
 check('접수번호 RF26-MMDD-0001', s1.data.receiptNo === `RF26-${MMDD}-0001`, s1.data.receiptNo);
-check('응답 모양 {receiptNo,name,affiliation,participantType,org,email,day,programs,token}', deepEq(Object.keys(s1.data).sort(), ['affiliation', 'day', 'email', 'name', 'org', 'participantType', 'programs', 'receiptNo', 'token']));
+check('응답 모양 {receiptNo,name,affiliation,participantType,projects,org,email,day,programs,token}', deepEq(Object.keys(s1.data).sort(), ['affiliation', 'day', 'email', 'name', 'org', 'participantType', 'programs', 'projects', 'receiptNo', 'token']));
+check('소속 사업단 저장: 시트 19열 "bk21"', tab('신청').get(2, 19) === 'bk21' && deepEq(s1.data.projects, ['bk21']), tab('신청').get(2, 19));
 check('이메일 trim·소문자', s1.data.email === 'hong.gd@example.com', s1.data.email);
 check('세부 프로그램 중복 제거·설정 순서', deepEq(s1.data.programs, ['d1-1', 'd1-3', 'd2-1']), s1.data.programs);
 check('이름 앞뒤 공백 제거', s1.data.name === '홍길동');
@@ -384,7 +386,7 @@ check('토큰 32자 이상', s1.data.token.length >= 32);
 const s2 = post({ action: 'submit', ...person({ phone: '+82 10-1234-5678' }) });
 check('같은 번호(+82 표기) → DUPLICATE', s2.code === 'DUPLICATE', s2);
 const s3 = post({ action: 'submit', name: '', org: 'x'.repeat(61), phone: '010-12', day: 'day9', consent: false });
-check('검증 → VALIDATION + fields 8개(참석일이 틀리면 프로그램은 보지 않음)', s3.code === 'VALIDATION' && deepEq(s3.fields, { name: true, affiliation: true, participantType: true, org: true, phone: true, email: true, day: true, consent: true }), s3);
+check('검증 → VALIDATION + fields 9개(참석일이 틀리면 프로그램은 보지 않음)', s3.code === 'VALIDATION' && deepEq(s3.fields, { name: true, affiliation: true, participantType: true, projects: true, org: true, phone: true, email: true, day: true, consent: true }), s3);
 const s3b = post({ action: 'submit', ...person({ day: 'day1', programs: ['d2-1'] }) });
 check('다른 날 프로그램 → VALIDATION fields.programs', s3b.code === 'VALIDATION' && deepEq(s3b.fields, { programs: true }), s3b);
 check('오류에 한국어 message', typeof s3.message === 'string' && /[가-힣]/.test(s3.message));
@@ -407,18 +409,19 @@ section('lookup · update · cancel');
 {
   const t = s1.data.token;
   const l = post({ action: 'lookup', token: t });
-  check('lookup', l.ok && deepEq(l.data, { receiptNo: s1.data.receiptNo, name: '홍길동', affiliation: 'jbnu', participantType: 'grad', org: p1.org, phone: '01012345678', email: 'hong.gd@example.com', day: 'both', programs: ['d1-1', 'd1-3', 'd2-1'], status: 'active' }), l);
+  check('lookup', l.ok && deepEq(l.data, { receiptNo: s1.data.receiptNo, name: '홍길동', affiliation: 'jbnu', participantType: 'grad', projects: ['bk21'], org: p1.org, phone: '01012345678', email: 'hong.gd@example.com', day: 'both', programs: ['d1-1', 'd1-3', 'd2-1'], status: 'active' }), l);
   check('lookup 틀린 토큰 → INVALID_TOKEN', post({ action: 'lookup', token: 'x'.repeat(43) }).code === 'INVALID_TOKEN');
   check('lookup 짧은 토큰 → INVALID_TOKEN', post({ action: 'lookup', token: '' }).code === 'INVALID_TOKEN');
-  const u = post({ action: 'update', token: t, name: '홍길동', affiliation: 'jbnu', participantType: 'grad', org: '전북대 화학공학과', phone: '01012345678', email: 'hong.gd@example.com', day: 'day2', programs: ['d2-1'] });
-  check('update', u.ok && deepEq(u.data, { receiptNo: s1.data.receiptNo, name: '홍길동', affiliation: 'jbnu', participantType: 'grad', org: '전북대 화학공학과', email: 'hong.gd@example.com', day: 'day2', programs: ['d2-1'] }), u);
+  const u = post({ action: 'update', token: t, name: '홍길동', affiliation: 'jbnu', participantType: 'grad', projects: ['glamp', 'bk21'], org: '전북대 화학공학과', phone: '01012345678', email: 'hong.gd@example.com', day: 'day2', programs: ['d2-1'] });
+  check('update', u.ok && deepEq(u.data, { receiptNo: s1.data.receiptNo, name: '홍길동', affiliation: 'jbnu', participantType: 'grad', projects: ['bk21', 'glamp'], org: '전북대 화학공학과', email: 'hong.gd@example.com', day: 'day2', programs: ['d2-1'] }), u);
   const hist = tab('변경이력').getRange(2, 1, 1, 6).getValues()[0];
   check('변경이력: 본인 수정, 바뀐 항목만(프로그램은 쉼표 문자열)', hist[2] === '본인' && hist[3] === '수정' &&
-    deepEq(JSON.parse(hist[4]), { org: p1.org, day: 'both', programs: 'd1-1,d1-3,d2-1' }) &&
-    deepEq(JSON.parse(hist[5]), { org: '전북대 화학공학과', day: 'day2', programs: 'd2-1' }), hist);
+    deepEq(JSON.parse(hist[4]), { projects: 'bk21', org: p1.org, day: 'both', programs: 'd1-1,d1-3,d2-1' }) &&
+    deepEq(JSON.parse(hist[5]), { projects: 'bk21,glamp', org: '전북대 화학공학과', day: 'day2', programs: 'd2-1' }), hist);
+  check('update: 소속 사업단 시트 19열도 고쳐 씀(메일 칸 뒤)', tab('신청').get(2, 19) === 'bk21,glamp', tab('신청').get(2, 19));
   const uMiss = post({ action: 'update', token: t, name: '홍길동', org: '전북대 화학공학과', phone: '01012345678', day: 'day2' });
-  check('update 새 칸 빠짐 → VALIDATION affiliation·participantType·email (프로그램은 선택)', uMiss.code === 'VALIDATION' && deepEq(uMiss.fields, { affiliation: true, participantType: true, email: true }), uMiss);
-  const uDup = post({ action: 'update', token: t, name: 'a', affiliation: 'jbnu', participantType: 'grad', org: 'b', phone: post({ action: 'lookup', token: s4.data.token }).data.phone, email: 'a@b.co', day: 'day2', programs: ['d2-1'] });
+  check('update 새 칸 빠짐 → VALIDATION affiliation·participantType·projects·email (프로그램은 선택)', uMiss.code === 'VALIDATION' && deepEq(uMiss.fields, { affiliation: true, participantType: true, projects: true, email: true }), uMiss);
+  const uDup = post({ action: 'update', token: t, name: 'a', affiliation: 'jbnu', participantType: 'grad', projects: ['none'], org: 'b', phone: post({ action: 'lookup', token: s4.data.token }).data.phone, email: 'a@b.co', day: 'day2', programs: ['d2-1'] });
   check('update 다른 신청 번호 → DUPLICATE', uDup.code === 'DUPLICATE', uDup);
   check('update 검증', post({ action: 'update', token: t, name: '', org: 'b', phone: '010', day: 'x' }).code === 'VALIDATION');
   const c = post({ action: 'cancel', token: t });
@@ -562,7 +565,7 @@ section('설정 · 정원 · 마감');
   check('23일은 신청 가능', post({ action: 'submit', ...person({ day: 'day2' }) }).ok);
   const pc = post({ action: 'config' }).data;
   check('config remaining: day1 0, both 0 (신청 후 캐시 갱신)', pc.days[0].remaining === 0 && pc.days[2].remaining === 0, pc.days);
-  check('정원 찬 날로 update → DAY_FULL', post({ action: 'update', token: regs.b.token, name: 'a', affiliation: 'jbnu', participantType: 'grad', org: 'b', phone: '010-3333-1234', email: 'b@b.co', day: 'both', programs: ['d1-1', 'd2-1'] }).code === 'DAY_FULL');
+  check('정원 찬 날로 update → DAY_FULL', post({ action: 'update', token: regs.b.token, name: 'a', affiliation: 'jbnu', participantType: 'grad', projects: ['none'], org: 'b', phone: '010-3333-1234', email: 'b@b.co', day: 'both', programs: ['d1-1', 'd2-1'] }).code === 'DAY_FULL');
   check('정원 찬 날 복원 → DAY_FULL', A('adminRestore', regs.d.receiptNo).code === 'DAY_FULL');
 
   const closed = plain(A('adminGetConfig').data); closed.open = false;
@@ -732,9 +735,14 @@ section('검증 규칙: 소속 · 참여자 유형 · 이메일 · 참석일 · 
 {
   const c = api.ctx;
   const cfg = plain(c.RFW_DEFAULT_CONFIG);
-  const base = { name: '김', affiliation: 'jbnu', participantType: 'grad', org: 'x', phone: '01012345678', email: 'a@example.com', day: 'day1', programs: ['d1-1'], consent: true };
+  const base = { name: '김', affiliation: 'jbnu', participantType: 'grad', projects: ['bk21'], org: 'x', phone: '01012345678', email: 'a@example.com', day: 'day1', programs: ['d1-1'], consent: true };
   const v = (o, conf = cfg) => plain(c.validateReg_(Object.assign({}, base, o), true, conf));
   check('기본 통과', v({}) === null, v({}));
+  // 소속 사업단: BK21·G-LAMP 함께 가능, '해당 없음'은 단독, 필수
+  for (const ok of [['bk21'], ['glamp'], ['bk21', 'glamp'], ['glamp', 'bk21'], ['none']]) check('소속 사업단 통과 ' + JSON.stringify(ok), v({ projects: ok }) === null, v({ projects: ok }));
+  for (const bad of [undefined, [], ['none', 'bk21'], ['x'], 'bk21', [1]]) check('소속 사업단 오류 ' + JSON.stringify(bad), deepEq(v({ projects: bad }), { projects: true }), v({ projects: bad }));
+  check('cleanProjects_: 순서 정리·중복 제거', deepEq(plain(c.cleanProjects_(['glamp', 'bk21', 'glamp'])), ['bk21', 'glamp']) && deepEq(plain(c.cleanProjects_(['none'])), ['none']));
+  check('projectBucket_', c.projectBucket_([]) === 'unset' && c.projectBucket_(['none']) === 'none' && c.projectBucket_(['bk21']) === 'bk21' && c.projectBucket_(['glamp']) === 'glamp' && c.projectBucket_(['bk21', 'glamp']) === 'both');
   for (const [x, label] of [[undefined, '없음'], ['', '빈 값'], ['alien', '설정에 없음'], ['_other', '_other'], ['group', '피드백 2 옛 id'], [1, '문자열 아님']]) {
     check(`소속 ${label} → affiliation`, deepEq(v({ affiliation: x }), { affiliation: true }), v({ affiliation: x }));
   }
@@ -817,7 +825,7 @@ section('옛 시트 이전(setup): 신청 12열·15열 머리행 · 설정 새 �
     oldReg.mailConfirm === '' && oldReg.mailReminder === '' && oldReg.name === '옛사람', oldReg);
 
   const made = plain(c.setupSheets_(old));
-  check('setup: 신청 12열 머리행 → 새 18열 머리행', deepEq(reg.getRange(1, 1, 1, 18).getValues()[0], REG_HEADER_18), reg.getRange(1, 1, 1, 18).getValues()[0]);
+  check('setup: 신청 12열 머리행 → 새 19열 머리행', deepEq(reg.getRange(1, 1, 1, 19).getValues()[0], REG_HEADER_19), reg.getRange(1, 1, 1, 19).getValues()[0]);
   check('setup: 프로그램 머리행 뒤에 ID', prog.get(1, 9) === 'ID');
   check('setup: 빈 ID 칸 채움(그날 안 순서)', deepEq(prog.getRange(2, 9, 4, 1).getValues().map((r) => r[0]), ['d1-1', 'd1-keep', 'd2-1', 'd1-3']));
   check('setup: 새 열도 글자 서식', reg.fmt(2, 18) === '@' && prog.fmt(2, 9) === '@');
@@ -871,12 +879,23 @@ section('옛 시트 이전(setup): 신청 12열·15열 머리행 · 설정 새 �
   };
   const f2 = mk2('sheet-fb2', OLD_AFFS);
   const made3 = plain(c.setupSheets_(f2.b));
-  check('setup: 피드백 2 신청 15열 머리행 → 새 18열', deepEq(f2.rg.getRange(1, 1, 1, 18).getValues()[0], REG_HEADER_18) && made3.includes('신청 탭 머리행을 새 구조로 바꿈'), made3);
+  check('setup: 피드백 2 신청 15열 머리행 → 새 19열', deepEq(f2.rg.getRange(1, 1, 1, 19).getValues()[0], REG_HEADER_19) && made3.includes('신청 탭 머리행을 새 구조로 바꿈'), made3);
   check('setup: 15열 데이터 행 그대로(12열 값은 새 소속 칸으로 읽힘)', f2.rg.get(2, 13) === 'grad' && f2.rg.get(2, 6) === '화학과' && plain(c.readRegs_(f2.b))[0].affiliation === 'grad');
   check('setup: 피드백 2 기본 소속 → 새 기본값(설명도)', deepEq(JSON.parse(f2.cf.get(3, 2)), D.affiliations) && f2.cf.get(3, 3) === '소속 목록 (JSON). id 는 바꾸지 마세요', [f2.cf.get(3, 2), f2.cf.get(3, 3)]);
   check('setup: 없는 항목만 추가(affiliations 행은 그대로 한 줄)', deepEq(confKeys(f2.cf), ['open', 'affiliations', 'dailyNotes', 'participantTypes', 'benefits', 'confirmMail', 'reminderAt', 'materialsUrl']), confKeys(f2.cf));
   const snap2 = JSON.stringify([[...f2.rg.cells], [...f2.cf.cells]]);
-  check('setup 다시 실행(15열 → 18열 뒤): 바뀌는 것 없음', plain(c.setupSheets_(f2.b)).length === 0 && JSON.stringify([[...f2.rg.cells], [...f2.cf.cells]]) === snap2);
+  check('setup 다시 실행(15열 → 19열 뒤): 바뀌는 것 없음', plain(c.setupSheets_(f2.b)).length === 0 && JSON.stringify([[...f2.rg.cells], [...f2.cf.cells]]) === snap2);
+  // 지금 운영 중인 18열 시트 → setup 이 19열 '소속사업단' 머리만 뒤에 붙이고, 옛 신청은 미확인([])으로 읽힌다
+  {
+    const b = new FakeBook('sheet-18', 'sheet-18');
+    const rg = b.insertSheet('신청');
+    put(rg, 1, REG_HEADER_19.slice(0, 18));
+    put(rg, 2, ['RF26-1201-0003', '2026-12-01T10:00:00+09:00', '2026-12-01T10:00:00+09:00', '신청', '십팔열', '화학과', '01077775555', 'day1',
+      '2026-12-01T10:00:00+09:00', 'ko', 'qr', 'z'.repeat(43), 'jbnu', 'x18@example.com', 'd1-1', 'grad', '', '']);
+    const made18 = plain(c.setupSheets_(b));
+    check('setup: 18열 신청 탭 → 19열 머리 소속사업단 추가, 데이터 그대로', deepEq(rg.getRange(1, 1, 1, 19).getValues()[0], REG_HEADER_19) && rg.get(2, 5) === '십팔열' && rg.get(2, 19) === '', made18);
+    check('setup 뒤 옛 신청 소속 사업단 = [] (미확인)', deepEq(plain(c.readRegs_(b))[0].projects, []));
+  }
   // (3) 손으로 고친 소속 목록은 그대로
   const own = [{ id: 'group', ko: '교육연구단', en: '' }, { id: 'inst', ko: '연구기관', en: '' }];
   const f3 = mk2('sheet-own', own);
@@ -892,17 +911,17 @@ section('옛 시트 이전(setup): 신청 12열·15열 머리행 · 설정 새 �
 section('옛 신청 건 본인 수정: 새 칸을 채워야 저장');
 {
   const leg = post({ action: 'submit', ...person({ day: 'day2', email: 'legacy@example.com' }) }).data;
-  setRegCells(leg.receiptNo, { 13: '', 14: '', 15: '', 16: '' });
+  setRegCells(leg.receiptNo, { 13: '', 14: '', 15: '', 16: '', 19: '' });
   const l = post({ action: 'lookup', token: leg.token }).data;
-  check('새 칸이 빈 신청 lookup: "" / []', l.affiliation === '' && l.participantType === '' && l.email === '' && deepEq(l.programs, []), l);
+  check('새 칸이 빈 신청 lookup: "" / []', l.affiliation === '' && l.participantType === '' && l.email === '' && deepEq(l.programs, []) && deepEq(l.projects, []), l);
   const bad = post({ action: 'update', token: leg.token, name: l.name, org: l.org, phone: l.phone, day: 'day2' });
-  check('옛 모양 update → VALIDATION affiliation·participantType·email', bad.code === 'VALIDATION' && deepEq(bad.fields, { affiliation: true, participantType: true, email: true }), bad);
-  const ok = post({ action: 'update', token: leg.token, name: l.name, affiliation: 'external', participantType: 'researcher', org: l.org, phone: l.phone, email: 'New.Mail@Example.com', day: 'day2', programs: ['d2-2'] });
-  check('채워서 update → 저장', ok.ok && ok.data.affiliation === 'external' && ok.data.participantType === 'researcher' && ok.data.email === 'new.mail@example.com' && deepEq(ok.data.programs, ['d2-2']), ok);
+  check('옛 모양 update → VALIDATION affiliation·participantType·email', bad.code === 'VALIDATION' && deepEq(bad.fields, { affiliation: true, participantType: true, projects: true, email: true }), bad);
+  const ok = post({ action: 'update', token: leg.token, name: l.name, affiliation: 'external', participantType: 'researcher', projects: ['none'], org: l.org, phone: l.phone, email: 'New.Mail@Example.com', day: 'day2', programs: ['d2-2'] });
+  check('채워서 update → 저장', ok.ok && ok.data.affiliation === 'external' && ok.data.participantType === 'researcher' && ok.data.email === 'new.mail@example.com' && deepEq(ok.data.programs, ['d2-2']) && deepEq(ok.data.projects, ['none']), ok);
   const h = A('adminHistory', leg.receiptNo).data[0];
-  check('변경이력: 소속·참여자 유형, 이메일 가림, 프로그램 쉼표 문자열', deepEq(h.before, { affiliation: '', participantType: '', email: '', programs: '' }) &&
-    deepEq(h.after, { affiliation: 'external', participantType: 'researcher', email: 'ne***@example.com', programs: 'd2-2' }), h);
-  const nd = post({ action: 'update', token: leg.token, name: l.name, affiliation: 'external', participantType: 'researcher', org: l.org, phone: l.phone, email: 'new.mail@example.com', day: '', programs: [] });
+  check('변경이력: 소속·참여자 유형, 이메일 가림, 프로그램 쉼표 문자열', deepEq(h.before, { affiliation: '', participantType: '', projects: '미확인', email: '', programs: '' }) &&
+    deepEq(h.after, { affiliation: 'external', participantType: 'researcher', projects: 'none', email: 'ne***@example.com', programs: 'd2-2' }), h);
+  const nd = post({ action: 'update', token: leg.token, name: l.name, affiliation: 'external', participantType: 'researcher', projects: ['none'], org: l.org, phone: l.phone, email: 'new.mail@example.com', day: '', programs: [] });
   check('본인 수정: 참석일 미정으로', nd.ok && nd.data.day === '' && deepEq(nd.data.programs, []), nd);
   const h2 = A('adminHistory', leg.receiptNo).data[0];
   check('변경이력: 미정은 "미정"', deepEq(h2.before, { day: 'day2', programs: 'd2-2' }) && deepEq(h2.after, { day: '미정', programs: '' }), h2);
@@ -1039,6 +1058,47 @@ section('adminUpdate: 소속 · 참여자 유형 · 이메일 · 참석일 미�
   check('미정 + 프로그램 같이 → fields.programs', deepEq(fieldsOf(U({ day: '', programs: ['d1-1'] })), { programs: true }));
   const back = U({ day: 'day2' });
   check('미정 → 23일 (프로그램 없음)', back.ok && back.data.day === 'day2' && deepEq(back.data.programs, []), back);
+}
+
+section('소속 사업단(BK21 · G-LAMP): 집계 · 필터 · 관리자 수정 · 메일');
+{
+  const S0 = () => A('adminGetSummary').data.byProject;
+  const before = S0();
+  check('byProject 모양: bk21·glamp·both·none·unset × total·d22·d23', ['bk21', 'glamp', 'both', 'none', 'unset'].every((k) => before[k] && ['total', 'd22', 'd23'].every((x) => typeof before[k][x] === 'number')), before);
+  const sent0 = api.mail.sent.length;
+  const a = post({ action: 'submit', ...person({ projects: ['glamp', 'bk21'], day: 'both', programs: [] }) });
+  const b = post({ action: 'submit', ...person({ projects: ['none'], day: 'day2', programs: [] }) });
+  const c = post({ action: 'submit', ...person({ projects: ['glamp'], day: 'day1', programs: [] }) });
+  check('소속 사업단 신청 3건 성공', a.ok && b.ok && c.ok, [a.code, b.code, c.code]);
+  check('응답: 둘 다 → [bk21, glamp] 순서', deepEq(a.data.projects, ['bk21', 'glamp']), a.data.projects);
+  const m = api.mail.sent.slice(sent0).find((x) => x.body.includes(a.data.receiptNo));
+  check('확인 메일: 소속 사업단 줄 "BK21 · G-LAMP"', m && m.body.includes('소속 사업단') && m.body.includes('BK21 · G-LAMP'), m && m.body.slice(0, 400));
+  const after = S0();
+  const d = (k, x) => after[k][x] - before[k][x];
+  check('byProject: both +1 (22·23 모두), none +1 (23일), glamp +1 (22일)',
+    d('both', 'total') === 1 && d('both', 'd22') === 1 && d('both', 'd23') === 1 &&
+    d('none', 'total') === 1 && d('none', 'd23') === 1 && d('none', 'd22') === 0 &&
+    d('glamp', 'total') === 1 && d('glamp', 'd22') === 1 && d('bk21', 'total') === 0, { before, after });
+  const sum = ['bk21', 'glamp', 'both', 'none', 'unset'].reduce((n, k) => n + after[k].total, 0);
+  check('byProject 합계 = 유효 신청 수', sum === A('adminGetSummary').data.total, { sum, total: A('adminGetSummary').data.total });
+  const L = (fl) => A('adminList', fl).data;
+  check('adminList project=bk21 → BK21만 (현황 줄과 같음)', L({ project: 'bk21' }).total === after.bk21.total && L({ project: 'bk21' }).rows.every((r) => deepEq(r.projects, ['bk21'])));
+  check('adminList project=glamp → G-LAMP만', L({ project: 'glamp' }).total === after.glamp.total && L({ project: 'glamp' }).rows.every((r) => deepEq(r.projects, ['glamp'])));
+  check('adminList project=both → 둘 다', L({ project: 'both' }).total === after.both.total && L({ project: 'both' }).rows.every((r) => deepEq(r.projects, ['bk21', 'glamp'])));
+  check('adminList project=none', L({ project: 'none' }).total === after.none.total && L({ project: 'none' }).rows.every((r) => deepEq(r.projects, ['none'])));
+  check('adminList 이상한 project 값은 무시', L({ project: 'zzz' }).total === L({}).total);
+  const no = c.data.receiptNo;
+  const fieldsOf = (r) => r.code === 'VALIDATION' ? r.fields : r;
+  check('adminUpdate projects 틀림 → fields.projects', deepEq(fieldsOf(A('adminUpdate', no, { projects: ['none', 'bk21'] })), { projects: true }) && deepEq(fieldsOf(A('adminUpdate', no, { projects: [] })), { projects: true }));
+  const u = A('adminUpdate', no, { projects: ['bk21', 'glamp'] });
+  check('adminUpdate projects 저장 + 시트 19열', u.ok && deepEq(u.data.projects, ['bk21', 'glamp']) && tab('신청').get(regRowOf(no), 19) === 'bk21,glamp', u);
+  const h = A('adminHistory', no).data[0];
+  check('변경이력: projects 쉼표 문자열', deepEq(h.before, { projects: 'glamp' }) && deepEq(h.after, { projects: 'bk21,glamp' }), h);
+  check('adminUpdate projects 같으면 이력 안 남김', A('adminUpdate', no, { projects: ['glamp', 'bk21'] }).ok && A('adminHistory', no).data.length === 1);
+  const x = A('adminLogExport', 'csv', { q: no }).data.rows[0];
+  check('내보내기 행에 projects', deepEq(x.projects, ['bk21', 'glamp']), x);
+  setRegCells(no, { 19: 'bk21,alien' });
+  check('시트에서 손으로 잘못 고친 값 → 아는 값만 읽음', deepEq(L({ q: no }).rows[0].projects, ['bk21']), L({ q: no }).rows[0].projects);
 }
 
 section('설정: 소속 · 참여자 유형 · 혜택 · 메일 설정 (adminSaveConfig) · 공개/관리자 설정 구분');

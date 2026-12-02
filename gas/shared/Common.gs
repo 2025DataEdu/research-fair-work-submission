@@ -133,6 +133,30 @@ function cleanPrograms_(list, day, cfg) {
   return out.length === Object.keys(picked).length ? out : null;   // 다른 날·없는 id 가 섞이면 거부
 }
 
+/* ---------- 소속 사업단 (2026-12-02 — 신청자 중 BK21·G-LAMP 인원을 따로 집계) ---------- */
+var RFW_PROJECTS = ['bk21', 'glamp'];                                   // 화면·저장 순서
+var RFW_PROJECT_KO = { bk21: 'BK21', glamp: 'G-LAMP', none: '해당 없음' };
+var RFW_PROJECT_EN = { bk21: 'BK21', glamp: 'G-LAMP', none: 'None' };
+/** ['bk21'] · ['glamp'] · ['bk21','glamp'] · ['none'] 만 허용('해당 없음'은 단독). 맞으면 정해진 순서의 배열, 틀리면 null */
+function cleanProjects_(list) {
+  if (!Array.isArray(list) || !list.length) return null;
+  var seen = {};
+  for (var i = 0; i < list.length; i++) {
+    if (typeof list[i] !== 'string' || (RFW_PROJECTS.indexOf(list[i]) < 0 && list[i] !== 'none')) return null;
+    seen[list[i]] = true;
+  }
+  if (seen.none) return Object.keys(seen).length === 1 ? ['none'] : null;
+  return RFW_PROJECTS.filter(function (id) { return seen[id]; });
+}
+/** 집계 칸: bk21(BK21만) · glamp(G-LAMP만) · both(둘 다) · none(해당 없음) · unset(옛 신청, 미확인) */
+function projectBucket_(projects) {
+  var p = projects || [];
+  if (!p.length) return 'unset';
+  if (p[0] === 'none') return 'none';
+  var b = p.indexOf('bk21') >= 0, g = p.indexOf('glamp') >= 0;
+  return b && g ? 'both' : b ? 'bk21' : 'glamp';
+}
+
 /* ---------- 검증 (web/js/api.js 모의 구현과 같은 규칙) ---------- */
 /** cfg: 소속·참여자 유형·세부 프로그램 확인용 설정(readConfig_). 없으면 기본 설정.
     참석일('' = 미정)과 세부 프로그램은 선택 항목. */
@@ -145,6 +169,7 @@ function validateReg_(p, needConsent, cfg) {
   if (!name || name.length > 40) f.name = true;
   if (typeof p.affiliation !== 'string' || !idInList_(p.affiliation, cfg.affiliations)) f.affiliation = true;
   if (typeof p.participantType !== 'string' || !idInList_(p.participantType, cfg.participantTypes)) f.participantType = true;
+  if (!cleanProjects_(p.projects)) f.projects = true;   // 소속 사업단 — 필수
   if (!org || org.length > 60) f.org = true;
   if (!RFW_PHONE_RE.test(normPhone_(p.phone))) f.phone = true;
   if (!emailOk_(normEmail_(p.email))) f.email = true;

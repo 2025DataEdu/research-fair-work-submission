@@ -745,3 +745,6 @@ button.day:disabled { cursor: not-allowed; }
     animation: none !important; transition: none !important; scroll-behavior: auto !important;
   }
 }
+
+/* 소속 사업단(여러 개 선택) 칩 — 체크 표시를 네모로, 한 개만 고르는 동그라미 칩과 구분 (2026-12-02) */
+.pill--check .pill__check { border-radius: 5px; }

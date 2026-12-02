@@ -87,6 +87,7 @@
     name: "김전북",
     affiliation: "jbnu",
     participantType: "grad",
+    projects: ["bk21"],
     org: "기계공학과",
     phone: "01011112222",
     email: "kim.jeonbuk@example.com",
@@ -225,6 +226,9 @@
     if (!name || name.length > 40) f.name = true;
     if (typeof p.affiliation !== "string" || ids("affiliations").indexOf(p.affiliation) < 0) f.affiliation = true;
     if (typeof p.participantType !== "string" || ids("participantTypes").indexOf(p.participantType) < 0) f.participantType = true;
+    // 소속 사업단 — bk21·glamp(함께 가능) 또는 none 단독, 필수 (서버 cleanProjects_ 와 같음)
+    var pj = p.projects;
+    if (!Array.isArray(pj) || !pj.length || pj.some(function (x) { return ["bk21", "glamp", "none"].indexOf(x) < 0; }) || (pj.indexOf("none") >= 0 && pj.length > 1)) f.projects = true;
     if (!org || org.length > 60) f.org = true;
     if (!PHONE_RE.test(digits(p.phone))) f.phone = true;
     if (!email || email.length > 100 || !EMAIL_RE.test(email)) f.email = true;
@@ -269,20 +273,20 @@
       var now = nowIso();
       var reg = {
         receiptNo: receiptNo(), createdAt: now, updatedAt: now, status: "active",
-        name: String(p.name).trim(), affiliation: p.affiliation, participantType: p.participantType, org: String(p.org).trim(),
+        name: String(p.name).trim(), affiliation: p.affiliation, participantType: p.participantType, projects: p.projects.slice(), org: String(p.org).trim(),
         phone: phone, email: normEmail(p.email), day: p.day || "", programs: sortPrograms(cfg, p.programs),
         consentAt: now, lang: p.lang || "ko", src: p.src || "direct", token: randomToken()
       };
       db.regs.push(reg);
       storageSet(db);
-      return ok({ receiptNo: reg.receiptNo, name: reg.name, affiliation: reg.affiliation, participantType: reg.participantType,
+      return ok({ receiptNo: reg.receiptNo, name: reg.name, affiliation: reg.affiliation, participantType: reg.participantType, projects: reg.projects.slice(),
         org: reg.org, email: reg.email, day: reg.day, programs: reg.programs.slice(), token: reg.token });
     },
 
     lookup: function (token) {
       var r = db.regs.filter(function (x) { return token && x.token === token; })[0];
       if (!r) return fail("INVALID_TOKEN");
-      return ok({ receiptNo: r.receiptNo, name: r.name, affiliation: r.affiliation || "", participantType: r.participantType || "",
+      return ok({ receiptNo: r.receiptNo, name: r.name, affiliation: r.affiliation || "", participantType: r.participantType || "", projects: (r.projects || []).slice(),
         org: r.org, phone: r.phone, email: r.email || "", day: r.day || "", programs: (r.programs || []).slice(), status: r.status });
     },
 
@@ -298,11 +302,11 @@
       var day = p.day || "";
       if (day !== (r.day || "") && dayFull(cfg, day)) return fail("DAY_FULL");
       r.name = String(p.name).trim(); r.org = String(p.org).trim(); r.phone = phone; r.day = day;
-      r.affiliation = p.affiliation; r.participantType = p.participantType; r.email = normEmail(p.email);
+      r.affiliation = p.affiliation; r.participantType = p.participantType; r.projects = p.projects.slice(); r.email = normEmail(p.email);
       r.programs = day ? sortPrograms(cfg, p.programs) : [];   // 참석일 미정이면 프로그램도 비운다
       r.updatedAt = nowIso();
       storageSet(db);
-      return ok({ receiptNo: r.receiptNo, name: r.name, affiliation: r.affiliation, participantType: r.participantType,
+      return ok({ receiptNo: r.receiptNo, name: r.name, affiliation: r.affiliation, participantType: r.participantType, projects: (r.projects || []).slice(),
         org: r.org, email: r.email, day: r.day, programs: r.programs.slice() });
     },
 

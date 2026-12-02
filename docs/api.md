@@ -7,7 +7,7 @@ Worker가 IP당 횟수 제한을 하고, Apps Script에는 Worker만 아는 비�
 ## 공통
 - 요청: `POST {API_BASE}` , `Content-Type: text/plain;charset=utf-8` (CORS 사전요청 회피), 본문 JSON `{ "action": "...", ...payload }`
 - 응답: `{ "ok": true, "data": {...} }` 또는 `{ "ok": false, "code": "ERROR_CODE", "message"?: "..." }`
-- 오류 코드: `VALIDATION`(fields: {name|affiliation|participantType|org|phone|email|day|programs|consent: true}), `DUPLICATE`, `DAY_FULL`, `CLOSED`, `RATE_LIMITED`, `INVALID_TOKEN`, `SERVER`
+- 오류 코드: `VALIDATION`(fields: {name|affiliation|participantType|projects|org|phone|email|day|programs|consent: true}), `DUPLICATE`, `DAY_FULL`, `CLOSED`, `RATE_LIMITED`, `INVALID_TOKEN`, `SERVER`
   - Apps Script 전용: `FORBIDDEN`(`k` 없음·틀림, JSON 아님), `BAD_REQUEST`(모르는 action). Worker 는 이 둘을 참가자에게 `SERVER` 로 바꿔 보여도 된다
 - Worker → Apps Script 본문: 위 본문에 `k`(스크립트 속성 `GAS_KEY` 와 같은 값)를 더한 것. Apps Script 실패 응답에는 항상 한국어 `message` 가 있고, `fields` 같은 추가 값은 봉투 최상위에 둔다
 - Apps Script 웹앱의 POST 응답은 `script.googleusercontent.com` 으로 302 리다이렉트된다. Worker 는 리다이렉트를 따라가야 한다(`redirect: "follow"`)
@@ -16,9 +16,9 @@ Worker가 IP당 횟수 제한을 하고, Apps Script에는 Worker만 아는 비�
 | 함수 | action | 입력 | 성공 data |
 |---|---|---|---|
 | `getConfig()` | `config` | – | `RFW_CONFIG` 와 같은 구조(관리자 전용 `reminderAt`·`materialsUrl`·`_mailStatus`·`dailyNotes` 는 빠짐) |
-| `submit(p)` | `submit` | `{name, affiliation, participantType, org, phone, email, day, programs, consent:true, lang, src, hp}` | `{receiptNo, name, affiliation, participantType, org, email, day, programs, token}` |
-| `lookup(token)` | `lookup` | `{token}` | `{receiptNo, name, affiliation, participantType, org, phone, email, day, programs, status}` |
-| `update(token, p)` | `update` | `{token, name, affiliation, participantType, org, phone, email, day, programs}` | `{receiptNo, name, affiliation, participantType, org, email, day, programs}` |
+| `submit(p)` | `submit` | `{name, affiliation, participantType, projects, org, phone, email, day, programs, consent:true, lang, src, hp}` | `{receiptNo, name, affiliation, participantType, projects, org, email, day, programs, token}` |
+| `lookup(token)` | `lookup` | `{token}` | `{receiptNo, name, affiliation, participantType, projects, org, phone, email, day, programs, status}` |
+| `update(token, p)` | `update` | `{token, name, affiliation, participantType, projects, org, phone, email, day, programs}` | `{receiptNo, name, affiliation, participantType, projects, org, email, day, programs}` |
 | `cancel(token)` | `cancel` | `{token}` | `{receiptNo, status:"canceled"}` |
 | `resendLink(phone)` | `resend` | `{phone}` | `{sent:true}` |
 
@@ -26,6 +26,8 @@ Worker가 IP당 횟수 제한을 하고, Apps Script에는 Worker만 아는 비�
 - `day`: `''`(미정 — 선택 항목) | `day1` | `day2` | `both`. 없거나 `null` 이면 `''`. 그 밖의 값만 `fields.day`. 미정은 어느 날 정원에도 걸리지 않는다
 - `affiliation`: 소속. 설정 `affiliations[].id` 중 하나(필수, 기본 `jbnu` 전북대학교 · `external` 외부기관). `org` 는 세부 소속 직접 기재(필수, 1~60자)
 - `participantType`: 참여자 유형. 설정 `participantTypes[].id` 중 하나(필수, 기본 `faculty` 교수·교원 · `researcher` 연구원 · `grad` 대학원생(석사·박사) · `postdoc` 박사후연구원 · `undergrad` 학부생 · `other` 기타)
+- `projects`: 소속 사업단 (2026-12-02, 필수). `["bk21"]`·`["glamp"]`·`["bk21","glamp"]`(둘 다) 또는 `["none"]`(해당 없음, 단독). 순서는 bk21 → glamp 로 정리해 돌려준다. 이 질문이 생기기 전 신청은 `[]`(관리자 화면 '미확인'). 시트 '신청' 탭 19열 '소속사업단'에 쉼표로 저장(`bk21,glamp`).
+- 관리자: `adminGetSummary` 의 `byProject` = `{bk21|glamp|both|none|unset: {total, d22, d23}}`(유효 신청, bk21·glamp 는 '그것만'), `adminList`·`adminLogExport` 필터 `project` = `bk21`(BK21만)|`glamp`(G-LAMP만)|`both`|`none` — 현황 표의 줄과 같은 묶음, `adminUpdate` patch 에 `projects`.
 - (피드백 2 의 `affType` 은 없어졌다. 보내도 무시하고 `affiliation`·`participantType` 이 없으면 `VALIDATION`)
 - `email`: 필수. 앞뒤 공백을 빼고 소문자로 저장. 100자 이내, `^[^\s@]+@[^\s@]+\.[^\s@]{2,}$`
 - `programs`: 고른 세부 프로그램 id 배열(`program.day1.items[].id` / `program.day2.items[].id`). **선택 항목**(빈 배열 가능, 날마다 최소 1개 규칙 없음). 고른 참석일(day1 → 22일 항목, day2 → 23일 항목, both → 둘 다)에 속한 id 만 허용하고, 참석일이 미정(`''`)이면 빈 배열만. 정원 없이 인원 집계만. 중복을 빼고 설정 순서(22일 먼저, items 순)로 정렬해 저장

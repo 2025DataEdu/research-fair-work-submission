@@ -75,6 +75,12 @@
           </section>
         </div>
 
+        <section class="panel" aria-labelledby="h-proj">
+          <h2 class="panel__title" id="h-proj">소속 사업단별</h2>
+          <p class="panel__hint">유효 신청 기준이에요. 한 사람은 한 줄에만 들어가서, 네 줄을 더하면 전체 신청 수와 같아요. 이름을 누르면 그 신청자 목록이 열려요.</p>
+          <div id="projBreak"></div>
+        </section>
+
         <div class="grid-2">
           <section class="panel" aria-labelledby="h-aff">
             <h2 class="panel__title" id="h-aff">소속별</h2>
@@ -171,6 +177,16 @@
               <select id="fAff"><option value="">전체</option></select>
             </div>
             <div class="field field--select">
+              <label for="fProj">소속 사업단</label>
+              <select id="fProj">
+                <option value="">전체</option>
+                <option value="bk21">BK21만</option>
+                <option value="glamp">G-LAMP만</option>
+                <option value="both">BK21·G-LAMP 둘 다</option>
+                <option value="none">해당 없음</option>
+              </select>
+            </div>
+            <div class="field field--select">
               <label for="fType">참여자 유형</label>
               <select id="fType"><option value="">전체</option></select>
             </div>
@@ -195,6 +211,7 @@
                 <th scope="col" class="col-created" data-col="created" data-sort="createdAt"><button type="button">신청일시</button></th>
                 <th scope="col" class="col-name" data-sort="name"><button type="button">이름</button></th>
                 <th scope="col" class="col-org" data-sort="org"><button type="button">소속 · 세부 소속</button></th>
+                <th scope="col" class="col-proj" data-col="proj">소속 사업단</th>
                 <th scope="col" class="col-ptype" data-col="ptype">참여자 유형</th>
                 <th scope="col" class="col-phone">휴대전화번호</th>
                 <th scope="col" class="col-day" data-sort="day"><button type="button">참석일</button></th>

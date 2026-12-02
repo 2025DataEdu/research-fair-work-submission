@@ -39,6 +39,8 @@ window.RFW_I18N = {
         placeholder: { jbnu: "예시) 컴퓨터공학과", external: "예시) ○○연구원 연구기획팀" }
       },
       participantType: { label: "참여자 유형", error: "참여자 유형을 선택해 주세요." },
+      // 2026-12-02 소속 사업단(BK21·G-LAMP) 인원 집계 — 여러 개 선택, '해당 없음'은 단독
+      projects: { label: "소속 사업단", hint: "소속된 사업단을 모두 골라 주세요.", none: "해당 없음", error: "소속 사업단을 골라 주세요." },
       phone: { label: "휴대전화번호", placeholder: "예시) 010-1234-5678", error: "행사 운영 및 참가 안내를 위한 연락처로 활용됩니다.", hint: "" },  // hint: 영문 전용 — 국문 양식에는 안내 문구 없음 (빈 값이면 표시 안 함)
       email: { label: "이메일", placeholder: "예시) name@example.com", error: "행사 자료를 받아보실 수 있게 정확한 이메일 주소를 입력해주세요" },   // 피드백 3 — 힌트 삭제(혜택 상자와 중복)
       // 피드백 3 — 참석일·프로그램은 선택 항목. 날짜 토글(누르면 선택, 다시 누르면 해제) + 고른 날의 프로그램 카드
@@ -88,7 +90,7 @@ window.RFW_I18N = {
     done: {
       title: "신청이 완료됐어요",
       receipt: "접수번호",
-      name: "이름", org: "소속", participantType: "참여자 유형", email: "이메일", day: "참석일", programs: "참석 프로그램", when: "일시·장소",
+      name: "이름", org: "소속", projects: "소속 사업단", participantType: "참여자 유형", email: "이메일", day: "참석일", programs: "참석 프로그램", when: "일시·장소",
       dayNone: "미정", programsNone: "선택 안 함",
       mail: "행사 전에 {email} 로 행사 자료를 보내 드릴게요.",   // 설정 confirmMail 이 꺼져 있을 때
       mailConfirm: "{email} 로 신청 확인 메일을 보냈어요.",       // 설정 confirmMail 이 켜져 있을 때
@@ -170,6 +172,7 @@ window.RFW_I18N = {
         placeholder: { jbnu: "e.g. Dept. of Computer Science", external: "e.g. Research Planning Team, ○○ Institute" }
       },
       participantType: { label: "Participant type", error: "Please choose your participant type." },
+      projects: { label: "Program affiliation", hint: "Select all that apply.", none: "None", error: "Please select your program affiliation, or None." },
       phone: { label: "Mobile phone", placeholder: "e.g. 010-1234-5678", error: "We use this number for event operations and attendance notices.", hint: "Korean mobile number (starts with 010)" },
       email: { label: "Email", placeholder: "e.g. name@example.com", error: "Please enter an accurate email address so you can receive the event materials." },
       day: {
@@ -214,7 +217,7 @@ window.RFW_I18N = {
     done: {
       title: "You're registered",
       receipt: "Registration No.",
-      name: "Name", org: "Affiliation", participantType: "Participant type", email: "Email", day: "Date", programs: "Programs", when: "When & where",
+      name: "Name", org: "Affiliation", projects: "Program affiliation", participantType: "Participant type", email: "Email", day: "Date", programs: "Programs", when: "When & where",
       dayNone: "Not decided", programsNone: "None selected",
       mail: "We'll send the event materials to {email} before the event.",
       mailConfirm: "We've sent a confirmation email to {email}.",
