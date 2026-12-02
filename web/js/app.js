@@ -215,7 +215,8 @@
   function renderFooter() {
     var c = (state.config && state.config.contact) || {};
     var parts = [];
-    if (c.phone) parts.push(esc(t("footer.contactName")) + ' <a href="tel:' + esc(digits(c.phone)) + '">' + esc(c.phone) + "</a>");   // '운영사무국 02-516-2130' (2026-12-02 팀장 피드백)
+    // '운영사무국 02-516-2130' — 전화번호는 링크 없이 글자만 (2026-12-02 팀장 피드백 두 번째)
+    if (c.phone) parts.push(esc(t("footer.contactName")) + " " + esc(c.phone));
     if (c.email) parts.push('<a href="mailto:' + esc(c.email) + '">' + esc(c.email) + "</a>");
     $("#footer-contact").innerHTML = parts.length ? parts.join('<span class="sep" aria-hidden="true"> · </span>') : esc(t("footer.contactTbd"));
 
