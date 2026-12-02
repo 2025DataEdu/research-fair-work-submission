@@ -299,7 +299,7 @@ check('신청 탭 18열 글자 서식', tab('신청').fmt(2, 18) === '@' && tab(
   check('설정 새 항목(participantTypes·benefits·confirmMail·reminderAt·materialsUrl)', ['affiliations', 'participantTypes', 'benefits', 'confirmMail', 'reminderAt', 'materialsUrl'].every((k) => keys.includes(k)) && !keys.includes('_mailStatus'), keys);
 }
 check('프로그램 머리행 9열(ID)', deepEq(tab('프로그램').getRange(1, 1, 1, 9).getValues()[0], ['날짜', '시간', '국문', '영문', '장소', '장소(영문)', '강조', '연사', 'ID']));
-check('프로그램 ID 기본값 (2026-12-02 날마다 세션 2개)', deepEq(tab('프로그램').getRange(2, 9, 4, 1).getValues().map((r) => r[0]), ['d1-1', 'd1-2', 'd2-1', 'd2-2']));
+check('프로그램 ID 기본값 (2026-12-02 날마다 세션 2개)', deepEq(tab('프로그램').getRange(2, 9, 4, 1).getValues().map((r) => r[0]), ['d1-1', 'd1-2', 'd2-2', 'd2-1']));   // 23일은 시간순(13:00 컨퍼런스 → 15:00 성과공유회)
 check('설정 affiliations 항목', tab('설정').getRange(2, 1, tab('설정').getLastRow() - 1, 1).getValues().some((r) => r[0] === 'affiliations'));
 const confRows = tab('설정').getLastRow(), progRows = tab('프로그램').getLastRow();
 check('프로그램 기본 4행 (날마다 세션 2개)', progRows === 5, progRows);

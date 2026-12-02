@@ -249,16 +249,24 @@
               <h2 class="export-card__title" id="xh-xlsx">엑셀 (.xlsx)</h2>
               <p class="export-card__count tnum" id="cnt-xlsx">…</p>
             </div>
-            <p id="cols-xlsx">불러오는 중…</p>
+            <p class="export-card__lead">위 조건에 맞는 신청자 명단 — 연락·참석 확인용</p>
+            <ul class="sheets">
+              <li><span class="sheet-tab">신청자</span><span>한 사람이 한 줄이에요. 이름·소속·참여자 유형·참석일·세부 프로그램, <b>휴대전화번호·이메일 전체</b>, 확인·리마인드 메일 발송 여부를 볼 수 있어요.</span></li>
+              <li><span class="sheet-tab">내보내기 정보</span><span>내려받은 조건·일시·담당자와 건수</span></li>
+            </ul>
+            <details class="cols-more"><summary>열 이름 모두 보기</summary><p id="cols-xlsx">불러오는 중…</p></details>
             <p class="export-card__why" id="why-xlsx" hidden></p>
-            <button type="button" class="btn btn--outline" data-export="xlsx" aria-describedby="cnt-xlsx why-xlsx" disabled>엑셀 내려받기</button>
+            <button type="button" class="btn btn--primary" data-export="xlsx" aria-describedby="cnt-xlsx why-xlsx" disabled>엑셀 내려받기</button>
           </article>
           <article class="export-card" aria-labelledby="xh-csv">
             <div class="export-card__head">
               <h2 class="export-card__title" id="xh-csv">CSV</h2>
               <p class="export-card__count tnum" id="cnt-csv">…</p>
             </div>
-            <p id="cols-csv">엑셀 첫 시트와 같은 열이에요. UTF-8(BOM 포함)이라 엑셀에서 열어도 한글이 깨지지 않아요.</p>
+            <p class="export-card__lead">엑셀 ‘신청자’ 시트와 같은 명단 — 다른 프로그램에 올릴 때</p>
+            <ul class="sheets">
+              <li><span class="sheet-tab">파일 1개</span><span>시트 구분 없이 명단만 있어요. 엑셀에서 열어도 한글이 깨지지 않아요.</span></li>
+            </ul>
             <p class="export-card__why" id="why-csv" hidden></p>
             <button type="button" class="btn btn--outline" data-export="csv" aria-describedby="cnt-csv why-csv" disabled>CSV 내려받기</button>
           </article>
@@ -267,7 +275,13 @@
               <h2 class="export-card__title" id="xh-badge">명찰 출력용 (.xlsx)</h2>
               <p class="export-card__count tnum" id="cnt-badge">…</p>
             </div>
-            <p id="desc-badge">이름 · ‘소속 · 세부 소속’ · 참여자 유형 · 참석일 네 열, 이름 가나다순. 날짜별 시트(22일 = 22일만 + 양일, 23일 = 23일만 + 양일, 참석일 미정은 ‘미정’ 시트)로 나눠요. 전화번호·이메일은 들어가지 않아요.</p>
+            <p class="export-card__lead">날짜별 명찰 인쇄용 — 이름 가나다순, 연락처 없음</p>
+            <ul class="sheets" id="desc-badge">
+              <li><span class="sheet-tab">22일 명찰</span><span>22일 참석자(22일만 + 양일)의 이름·소속·참여자 유형</span></li>
+              <li><span class="sheet-tab">23일 명찰</span><span>23일 참석자(23일만 + 양일). 양일 신청자는 두 시트에 모두 있어요.</span></li>
+              <li><span class="sheet-tab">미정 명찰</span><span>참석일을 아직 안 고른 사람 (있을 때만)</span></li>
+              <li><span class="sheet-tab">내보내기 정보</span><span>날짜별 인원과 내려받은 조건</span></li>
+            </ul>
             <p class="export-card__why" id="why-badge" hidden></p>
             <button type="button" class="btn btn--outline" data-export="badge" aria-describedby="cnt-badge why-badge" disabled>명찰용 엑셀 내려받기</button>
           </article>
@@ -276,7 +290,16 @@
               <h2 class="export-card__title" id="xh-stats">결과보고 통계</h2>
               <p class="export-card__count tnum" id="cnt-stats">…</p>
             </div>
-            <p>위 조건과 상관없이 전체 접수 기준이에요. 참석일별(미정 포함)·소속별·참여자 유형별·세부 프로그램별 인원, 유입 경로, 일별 추이와 ‘신청 합계 = 유효 + 취소’ 맞춤 행이 들어 있어요.</p>
+            <p class="export-card__lead">결과보고용 숫자 — 위 조건과 상관없이 전체 접수 기준</p>
+            <ul class="sheets">
+              <li><span class="sheet-tab">접수 통계</span><div>한 시트에 위에서부터
+                <ol class="sheet-steps">
+                  <li>신청 합계 = 유효 + 취소</li>
+                  <li>참석일·소속·참여자 유형·세부 프로그램별 인원</li>
+                  <li>유입 경로와 방문 대비 신청</li>
+                  <li>일별 신청 추이</li>
+                </ol></div></li>
+            </ul>
             <p class="export-card__why" id="why-stats" hidden></p>
             <div class="export-card__btns">
               <button type="button" class="btn btn--outline" data-export="statsXlsx" aria-describedby="cnt-stats why-stats" disabled>통계 엑셀</button>
@@ -352,7 +375,7 @@
   <aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="drawerTitle" hidden>
     <div class="drawer__head">
       <div>
-        <h2 id="drawerTitle" class="drawer__title"><span class="drawer__kind">신청 상세</span> <span class="drawer__no tnum" id="drawerNo">-</span></h2>
+        <h2 id="drawerTitle" class="drawer__title"><span class="drawer__kind">신청 상세 · <span class="drawer__no tnum" id="drawerNo">-</span></span> <span class="drawer__name"><span id="drawerName">-</span><span id="drawerStatus"></span></span> <span class="drawer__org" id="drawerOrg"></span></h2>
       </div>
       <button type="button" class="icon-btn" id="drawerClose" aria-label="상세 닫기">
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" /></svg>

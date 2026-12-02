@@ -263,7 +263,7 @@
 
   function hbar(label, sub, value, max, unit, base) {
     return '<li class="hbar"><span class="hbar__label">' + label + '<small>' + esc(sub) + '</small></span>' +
-      '<span class="hbar__track" aria-hidden="true"><span class="hbar__fill" style="width:' + (value / max * 100) + '%"></span></span>' +
+      '<span class="hbar__track" aria-hidden="true"><span class="hbar__fill" style="width:' + Math.min(100, value / (base || max) * 100) + '%"></span></span>' +   // 막대 = 전체 대비 비율 (2026-12-02 critique)
       '<span class="hbar__val tnum">' + fmtN(value) + unit + '<small>' + pct(value, base) + '%</small></span></li>';
   }
 
@@ -917,6 +917,9 @@
   function renderDrawer() {
     var r = S.drawer, canceled = r.status === 'canceled';
     $('#drawerNo').textContent = r.receiptNo;
+    $('#drawerName').textContent = r.name || '(이름 없음)';   // 누구의 건인지 첫눈에 — 2026-12-02 critique
+    $('#drawerStatus').innerHTML = '<span class="st st--' + r.status + '">' + STATUS_LABEL[r.status] + '</span>';
+    $('#drawerOrg').textContent = affOrgText(r);
     var dis = canceled ? ' disabled' : '';
     var curDay = r.day || '';
     var dayRadios = ['day1', 'day2', 'both', ''].map(function (k) {
@@ -942,6 +945,7 @@
     }).join('');
     $('#drawerBody').innerHTML =
       '<section aria-labelledby="dh-info"><h3 id="dh-info">신청 정보</h3><dl class="dl">' +
+      '<dt>이름</dt><dd>' + esc(r.name || '') + '</dd>' +
       '<dt>상태</dt><dd><span class="st st--' + r.status + '">' + STATUS_LABEL[r.status] + '</span></dd>' +
       '<dt>신청일시</dt><dd class="tnum">' + fmtDT(r.createdAt, true) + '</dd>' +
       '<dt>수정일시</dt><dd class="tnum">' + fmtDT(r.updatedAt, true) + '</dd>' +
@@ -975,7 +979,7 @@
       '<p class="field__help" id="d-prog-help">고른 참석일의 프로그램만 나와요. 안 골라도 돼요. 참석일을 ‘미정’으로 바꾸면 고른 프로그램이 모두 지워져요.</p>' + progGroups +
       '<p class="field__help" data-prog-none' + (curDay ? ' hidden' : '') + '>참석일이 미정이라 고를 프로그램이 없어요.</p>' +
       '<p class="field__error" id="d-prog-err" hidden>고른 참석일의 프로그램만 선택할 수 있어요.</p></fieldset>' +
-      '<div class="form-actions"><button type="submit" class="btn btn--outline" id="btnEditSave" disabled' + (canceled ? ' hidden' : '') + '>수정 저장</button><p class="form-msg" id="editMsg" role="status"></p></div>' +
+      '<div class="form-actions"><button type="submit" class="btn btn--primary" id="btnEditSave" disabled' + (canceled ? ' hidden' : '') + '>수정 저장</button><p class="form-msg" id="editMsg" role="status"></p></div>' +
       '</form></section>' +
 
       '<section class="danger-zone" aria-labelledby="dh-status"><h3 id="dh-status">' + (canceled ? '신청 복원' : '신청 취소') + '</h3>' +
@@ -1194,7 +1198,7 @@
     var stale = f.q || f.status !== 'active' || f.aff || f.ptype || f.program;
     $('#filterSummary').innerHTML = tags.join('') + (stale ? '<span class="filter-summary__warn">검색어·상태·소속·참여자 유형·프로그램 조건이 남아 있어요. 필요 없으면 ‘조건 초기화’를 눌러 주세요.</span>' : '');
     $('#btnResetFilter').disabled = isDefaultFilter() && f.includeBoth;
-    $('#cols-xlsx').textContent = '열 ' + COLS.length + '개: ' + COLS.join(' · ') + '. 휴대전화번호와 이메일은 전체 값이에요. 두 번째 시트에 내보낸 조건과 담당자를 적어요.';
+    $('#cols-xlsx').textContent = COLS.length + '개 열 — ' + COLS.join(' · ');   // 카드 본문은 시트 설명, 열 목록은 '열 이름 모두 보기' 안에
     ['xlsx', 'csv', 'badge', 'stats'].forEach(function (k) { $('#cnt-' + k).textContent = '세는 중…'; });
     $all('[data-export]').forEach(function (b) { b.disabled = true; });
 
