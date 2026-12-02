@@ -697,7 +697,13 @@ button.day:disabled { cursor: not-allowed; }
   font-size: 19px; font-weight: 800; text-decoration: none; color: var(--text);   /* 신청하기 버튼과 같은 크기 */
 }
 .cta svg { color: var(--accent); }
-@media (max-width: 900px) { .footer { padding-bottom: calc(48px + 80px + env(safe-area-inset-bottom, 0px)); } }   /* 하단 고정 '신청하기' 자리 — 흰 띠 대신 빨간 푸터 안에서 */
+/* 휴대폰 푸터: 개인정보 처리방침 아래에 빈 빨간 띠가 남지 않게 — 하단 고정 '신청하기'가 떠 있을 때만 그 높이만큼 비운다 (2026-12-02) */
+@media (max-width: 900px) {
+  .footer { padding-bottom: calc(40px + env(safe-area-inset-bottom, 0px)); }
+  body.has-cta .footer { padding-bottom: calc(40px + 80px + env(safe-area-inset-bottom, 0px)); }
+  /* 혜택은 위쪽 '사전등록 혜택 보기' 화살표를 눌러야 펼쳐진다(2026-12-02 추가 피드백) — 신청서 안 같은 상자는 PC 에서만 */
+  .card .benefits { display: none; }
+}
 @media (min-width: 901px) { .cta-bar { display: none !important; } }
 
 /* ── 휴대폰 정리 (피드백 3) — ≤720px 에서만. 첫 화면에 행사명·일시·장소, 폼까지 스크롤을 줄인다 ── */

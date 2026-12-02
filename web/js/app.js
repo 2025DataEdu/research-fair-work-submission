@@ -524,16 +524,14 @@
       var p = prog[k];
       if (!p) return "";
       var h = p[L] || p.ko || {};
-      var first = (p.items || [])[0];
-      var time = first && first.time ? " " + first.time.split("~")[0] : "";
       // 국문 화면은 '12. 22.(화)' — 영문 요일(Tue)을 섞지 않는다 (2026-12-01 critique)
       var dow = L === "ko" && KO_DOW[h.dow] ? "(" + KO_DOW[h.dow] + ")" : " " + '<span lang="en">' + esc(h.dow) + "</span>";
-      return '<span class="nowrap">' + esc(h.date) + dow + esc(time) + "</span>";
+      return '<span class="nowrap">' + esc(h.date) + dow + "</span>";   // 시각은 쓰지 않는다 — 세션마다 달라 '첫 세션 시작 ~ 마지막 세션 시작'이 끝나는 시각처럼 읽혔다 (2026-12-02)
     };
     var keys = day === "both" ? ["day1", "day2"] : [day];
     var dates = keys.map(part).filter(Boolean);
     if (!dates.length) return "";
-    return dates.join(" ~ ") + " · " + esc(t("hero.place"));
+    return dates.join(" – ") + " · " + esc(t("hero.place"));
   }
 
   // 완료 화면의 참석 프로그램 목록 — 양일 참석이면 이름 앞에 날짜를 붙여 어느 날인지 보이게
@@ -1103,6 +1101,7 @@
     var isNew = state.view === "form" && state.mode === "new";
     var isEdit = state.view === "form" && state.mode === "edit";
     bar.hidden = formInView || !(isNew || isEdit);
+    document.body.classList.toggle("has-cta", !bar.hidden);   // 푸터 아래 여백은 이 버튼이 보일 때만 (CSS)
     $("#cta-label").textContent = isEdit ? t("ctaEdit") : t("cta");
     // 히어로 '사전등록 혜택 보기' 펼침 — 혜택 상자가 있는 폼일 때만 (CSS 가 1단 화면에서만 보여 준다)
     var fold = $("#benefit-jump"), hasBenefits = !!$("#benefits");
