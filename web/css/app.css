@@ -162,12 +162,12 @@ html[lang="en"] .hero__main { font-size: clamp(28px, 9.4cqi, 64px); letter-spaci
   font-family: var(--font-display);
   padding-top: 0.32em;
   min-height: 2.96em;   /* 두 줄 자리를 미리 잡는다 — 설정에서 늦게 채워져도 아래 문단이 밀리지 않게 */
-  font-size: clamp(28px, 4.6vw, 38px);
-  font-size: clamp(28px, 5cqi, 38px);
+  font-size: clamp(36px, 6vw, 50px);
+  font-size: clamp(36px, 6.5cqi, 50px);   /* 2026-12-03 문구 교체로 줄이 짧아져(성과를 나누고,) 예전(4단계의 성과 / 5단계의 미래로 잇다)과 비슷한 크기감이 나게 키웠다 */
   font-weight: 900; line-height: 1.32; letter-spacing: -0.025em;   /* 페이퍼로지는 Black(900) 한 벌만 받는다 */
 }
 .tagline__line { display: block; }
-html[lang="en"] .tagline { font-size: clamp(24px, 3.7cqi, 31px); }   /* 영문 문구가 국문보다 길어 한 줄씩 들어가게 (Share Achievements, / Bridge the Future) */
+html[lang="en"] .tagline { font-size: clamp(26px, 4.2cqi, 34px); }   /* 영문은 국문보다 길어 한 줄씩 들어가는 크기 (Share Achievements, / Bridge the Future) */
 .tagline__rest { color: var(--tagline-rest); }
 .tagline__em {
   position: relative; white-space: nowrap;
