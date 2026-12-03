@@ -212,7 +212,7 @@
   var config = (function () {
     var base = global.RFW_CONFIG ? clone(global.RFW_CONFIG) : {
       open: true, closeAt: '2026-12-19T18:00:00+09:00', showSpeakers: false,
-      tagline: { ko: [[{ t: '4단계', em: true }, { t: '의 ' }, { t: '성과', em: true }], [{ t: '5단계', em: true }, { t: '의 ' }, { t: '미래', em: true }, { t: '로 ' }, { t: '잇다', em: true }]], en: 'From Phase 4 to Phase 5' },
+      tagline: { ko: [[{ t: '성과', em: true }, { t: '를 나누고,' }], [{ t: '미래', em: true }, { t: '를 잇다' }]], en: 'Share [Achievements], Bridge the [Future]' },
       days: [{ value: 'day1', capacity: null, remaining: null }, { value: 'day2', capacity: null, remaining: null }, { value: 'both', capacity: null, remaining: null }],
       program: {
         day1: { ko: { title: '토크콘서트 · BRIDGE FORUM' }, en: { title: 'Talk Concert · BRIDGE FORUM' }, items: [progItem2('d1-1', '10:00~11:30', '대학원생 토크콘서트', 'Graduate Student Talk Concert', '진수당 77주년 기념홀', 'Jinsudang 77th Anniversary Hall'), progItem2('d1-2', '13:00~17:00', 'BK21 BRIDGE FORUM', 'BK21 BRIDGE FORUM', '진수당 77주년 기념홀', 'Jinsudang 77th Anniversary Hall')] },
@@ -308,19 +308,11 @@
     if (rnd2() < 0.025) return pick(MAIL_ERRS, rnd2);
     return addHours(r.createdAt, (2 + Math.floor(rnd2() * 40)) / 3600); // 신청 후 몇 초 뒤
   }
-  // 소속 사업단 모의값 — 접수번호로 정해(다른 모의값의 난수 순서를 건드리지 않게) 전북대는 BK21 이 많고, 외부기관은 해당 없음이 많다
-  function projBucketOf(p) { p = p || []; if (!p.length) return 'unset'; if (p[0] === 'none') return 'none'; var b = p.indexOf('bk21') >= 0, g = p.indexOf('glamp') >= 0; return b && g ? 'both' : b ? 'bk21' : 'glamp'; }
-  function mockProjects(r) {
-    var n = (Number(String(r.receiptNo).slice(-4)) * 37 + 11) % 100;
-    if (r.affiliation === 'jbnu') return n < 55 ? ['bk21'] : n < 70 ? ['glamp'] : n < 80 ? ['bk21', 'glamp'] : ['none'];
-    return n < 30 ? ['bk21'] : n < 36 ? ['glamp'] : ['none'];
-  }
   var dayHist = {};
   history.forEach(function (h) { if (h.after && 'day' in h.after) dayHist[h.receiptNo] = 1; });
   regs.forEach(function (r) {
     r.affiliation = mockAff(r);
     r.participantType = mockType(r);
-    r.projects = mockProjects(r);
     r.org = stripJbnu(r.org);
     if (!dayHist[r.receiptNo] && rnd2() < 0.06) r.day = ''; // 참석일 미정 (참석일 수정 이력이 없는 건 중 약 6%)
     r.email = mockEmail(r);
@@ -361,7 +353,7 @@
   // mailConfirm / mailReminder: 보낸 시각(ISO) | 'ERR 이유' | 'SKIP' | '' (아직)
   function publicRow(r) {
     return { receiptNo: r.receiptNo, createdAt: r.createdAt, updatedAt: r.updatedAt, status: r.status, name: r.name,
-      affiliation: r.affiliation || '', participantType: r.participantType || '', projects: (r.projects || []).slice(), org: r.org, email: r.email || '',
+      affiliation: r.affiliation || '', participantType: r.participantType || '', org: r.org, email: r.email || '',
       phoneMasked: mask(r.phone), phoneLast4: r.phone.slice(-4), day: r.day || '', programs: (r.programs || []).slice(),
       consentAt: r.consentAt, lang: r.lang, src: r.src, mailConfirm: r.mailConfirm || '', mailReminder: r.mailReminder || '' };
   }
@@ -397,7 +389,7 @@
     var q = String(f.q || '').trim().toLowerCase();
     var qDigits = q.replace(/[^0-9]/g, '');
     var phoneLike = /^[0-9\s\-–.]+$/.test(q);
-    var day = f.day || 'all', status = f.status || 'active', aff = f.aff || '', ptype = f.ptype || '', prog = f.program || '', project = f.project || '';
+    var day = f.day || 'all', status = f.status || 'active', aff = f.aff || '', ptype = f.ptype || '', prog = f.program || '';
     var out = regs.filter(function (r) {
       if (status !== 'all' && r.status !== status) return false;
       if (day === 'd22' && r.day !== 'day1' && r.day !== 'both') return false;
@@ -407,7 +399,6 @@
       if (aff && r.affiliation !== aff) return false;
       if (ptype && r.participantType !== ptype) return false;
       if (prog && (r.programs || []).indexOf(prog) < 0) return false;
-      if (['bk21', 'glamp', 'both', 'none'].indexOf(project) >= 0 && projBucketOf(r.projects) !== project) return false;   // 현황 표의 줄과 같은 묶음
       if (!q) return true;
       if (r.name.toLowerCase().indexOf(q) >= 0 || r.org.toLowerCase().indexOf(q) >= 0 || r.receiptNo.toLowerCase().indexOf(q) >= 0 ||
         (r.email || '').indexOf(q) >= 0) return true;
@@ -536,16 +527,10 @@
       var byAff = { _other: 0 }, byType = { _other: 0 }, progCount = {}, known = {}, byProgram = [];
       config.affiliations.forEach(function (a) { byAff[a.id] = 0; });
       config.participantTypes.forEach(function (a) { byType[a.id] = 0; });
-      var byProject = {};
-      ['bk21', 'glamp', 'both', 'none', 'unset'].forEach(function (k) { byProject[k] = { total: 0, d22: 0, d23: 0 }; });
-      function projBucket(p) { p = p || []; if (!p.length) return 'unset'; if (p[0] === 'none') return 'none'; var b = p.indexOf('bk21') >= 0, g = p.indexOf('glamp') >= 0; return b && g ? 'both' : b ? 'bk21' : 'glamp'; }
       function bump(map, id) { if (id && id !== '_other' && Object.prototype.hasOwnProperty.call(map, id)) map[id]++; else map._other++; }
       regs.forEach(function (r) {
         if (r.status !== 'active') return;
         bump(byAff, r.affiliation); bump(byType, r.participantType);
-        var pb = byProject[projBucket(r.projects)]; pb.total++;
-        if (r.day === 'day1' || r.day === 'both') pb.d22++;
-        if (r.day === 'day2' || r.day === 'both') pb.d23++;
         (r.programs || []).forEach(function (id) { progCount[id] = (progCount[id] || 0) + 1; });
       });
       ['day1', 'day2'].forEach(function (dk) {
@@ -569,7 +554,7 @@
         if (mr && mr !== 'SKIP' && !/^ERR/.test(mr)) mail.reminderSent++; else if (!mr && r.email) mail.reminderPending++;
       });
       return wait({
-        byAff: byAff, byType: byType, byProject: byProject, byProgram: byProgram, mail: mail,
+        byAff: byAff, byType: byType, byProgram: byProgram, mail: mail,
         total: c.by.day1 + c.by.day2 + c.by.both + c.by.none, canceled: canceled, createdTotal: regs.length, byDay: c.by,
         perDate: { d22: c.d22, d23: c.d23 },
         capacity: { d22: capOf('day1'), d23: capOf('day2') },
@@ -613,11 +598,6 @@
         var v = String(patch[x[0]] == null ? '' : patch[x[0]]);
         if (!idIn(x[1], v)) fields[x[0]] = true; else patch[x[0]] = v;
       });
-      if ('projects' in patch) {   // 서버 cleanProjects_ 와 같은 규칙
-        var pj = Array.isArray(patch.projects) ? patch.projects.map(String) : [];
-        var okPj = pj.length && pj.every(function (x) { return ['bk21', 'glamp', 'none'].indexOf(x) >= 0; }) && !(pj.indexOf('none') >= 0 && pj.length > 1);
-        if (!okPj) fields.projects = true; else patch.projects = pj.indexOf('none') >= 0 ? ['none'] : ['bk21', 'glamp'].filter(function (x) { return pj.indexOf(x) >= 0; });
-      }
       if ('email' in patch) {
         var em = String(patch.email == null ? '' : patch.email).trim().toLowerCase();
         if (!em || em.length > 100 || !EMAIL_RE.test(em)) fields.email = true; else patch.email = em;
@@ -631,23 +611,22 @@
       if (Object.keys(fields).length) return fail('VALIDATION', '입력값을 확인해 주세요.', { fields: fields });
       if (r.status === 'canceled') return fail('CANCELED', '취소된 신청은 복원한 뒤 수정할 수 있어요.');
       // 변경이력: 전화번호·이메일은 가린 값, 세부 프로그램은 쉼표 문자열, 참석일 '' 는 '미정'으로 남긴다 (diffReg_ 와 같음)
-      var KEYS = ['name', 'affiliation', 'projects', 'participantType', 'org', 'phone', 'email', 'day', 'programs'];
+      var KEYS = ['name', 'affiliation', 'participantType', 'org', 'phone', 'email', 'day', 'programs'];
       function histOf(k, v) {
         if (k === 'phone') return mask(v);
         if (k === 'email') return maskEmail(v);
         if (k === 'programs') return (v || []).join(',');
-        if (k === 'projects') return (v || []).length ? v.join(',') : '미확인';
         if (k === 'day') return v || '미정';
         return v == null ? '' : v;
       }
       var before = {}, after = {};
       KEYS.forEach(function (k) {
         if (!(k in patch)) return;
-        var same = k === 'programs' || k === 'projects' ? (patch[k] || []).join(',') === (r[k] || []).join(',') : patch[k] === (r[k] == null ? '' : r[k]);
+        var same = k === 'programs' ? (patch[k] || []).join(',') === (r[k] || []).join(',') : patch[k] === (r[k] == null ? '' : r[k]);
         if (!same) { before[k] = histOf(k, r[k]); after[k] = histOf(k, patch[k]); }
       });
       if (!Object.keys(after).length) return wait(publicRow(r));
-      KEYS.forEach(function (k) { if (k in patch) r[k] = k === 'programs' || k === 'projects' ? patch[k].slice() : patch[k]; });
+      KEYS.forEach(function (k) { if (k in patch) r[k] = k === 'programs' ? patch[k].slice() : patch[k]; });
       r.updatedAt = tick();
       history.push({ at: r.updatedAt, receiptNo: r.receiptNo, by: ME.email, kind: '수정', before: before, after: after });
       log('수정', { receiptNo: r.receiptNo });

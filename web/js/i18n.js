@@ -15,13 +15,13 @@ window.RFW_I18N = {
       dateStart: { y: "2026.", md: "12. 22.", dow: "Tue" },
       dateEnd: { md: "12. 23.", dow: "Wed" },
       place: "전북대학교 진수당",
-      slogan: "Bridge to JeonbuK NU : From Phase 4 to Phase 5"
+      slogan: "Share Achievements, Bridge the Future"
     },
 
     // ── 4장 양식 원문 (수정 금지) ──
     intro: {
       title: "2026 JBNU 리서치페어 위크 참가 신청",
-      body: "전북대학교의 연구성과를 나누고 대학과 지역의 미래 발전 방향을 함께 모색하는 2026 JBNU 리서치페어 위크에 여러분을 초대합니다. 대학원생과 연구자의 발표를 통해 BK21 4단계의 성과를 살펴보고, 이를 바탕으로 5단계의 추진 과제와 지역 기업·연구기관과의 새로운 협력 기회를 논의합니다.",
+      body: "2026 JBNU 리서치페어 위크는 전북대학교가 쌓아 온 연구의 성과를 함께 돌아보고, 그 연구가 지역과 산업, 사회로 뻗어 갈 길을 모색하는 자리입니다. 대학원생과 연구자의 성과, 산업계와 연구계의 시선, 그리고 다음 단계를 향한 대학의 비전이 이틀 동안 한자리에서 만납니다. 연구가 연결될 때 넓어지는 미래, 그 출발점에 여러분을 초대합니다.",
       schedule: "▪일정 : 2026년 12월 22일(화)~23일(수)",
       venue: "▪장소 : 전북대학교 진수당(77주년기념홀, 글로컬홀)",
       more: "더 보기",   // 피드백 3 — 휴대폰에서 소개 문단 펼치기
@@ -39,21 +39,19 @@ window.RFW_I18N = {
         placeholder: { jbnu: "예시) 컴퓨터공학과", external: "예시) ○○연구원 연구기획팀" }
       },
       participantType: { label: "참여자 유형", error: "참여자 유형을 선택해 주세요." },
-      // 2026-12-02 소속 사업단(BK21·G-LAMP) 인원 집계 — 여러 개 선택, '해당 없음'은 단독
-      projects: { label: "소속 사업단", hint: "소속된 사업단을 모두 골라 주세요.", none: "해당 없음", error: "소속 사업단을 골라 주세요." },
       phone: { label: "휴대전화번호", placeholder: "예시) 010-1234-5678", error: "행사 운영 및 참가 안내를 위한 연락처로 활용됩니다.", hint: "" },  // hint: 영문 전용 — 국문 양식에는 안내 문구 없음 (빈 값이면 표시 안 함)
       email: { label: "이메일", placeholder: "예시) name@example.com", error: "행사 자료를 받아보실 수 있게 정확한 이메일 주소를 입력해주세요" },   // 피드백 3 — 힌트 삭제(혜택 상자와 중복)
       // 피드백 3 — 참석일·프로그램은 선택 항목. 날짜 토글(누르면 선택, 다시 누르면 해제) + 고른 날의 프로그램 카드
       day: {
-        label: "참석일·프로그램", optional: "(선택)",
-        hint: "참석하실 날짜를 누르면 그날 프로그램이 나와요. 아직 정하지 않았다면 비워 두셔도 돼요.",
+        label: "참석 프로그램", optional: "(선택)",
+        hint: "참석하실 프로그램을 모두 골라 주세요. 아직 정하지 않았다면 비워 두셔도 돼요.",
         error: "참석일을 확인해 주세요.",   // 서버가 이상한 값을 거절했을 때만
         day1: "12. 22.(화)", day2: "12. 23.(수)"
       },
       programs: {
         hint: "참석하실 프로그램을 모두 골라 주세요. 고르지 않아도 돼요.",
         groupTitle: "{date} 프로그램",
-        error: "고르신 날의 프로그램만 선택할 수 있어요."   // 서버가 거절했을 때만
+        error: "프로그램 선택을 확인해 주세요."   // 서버가 거절했을 때만
       },
       consent: {
         label: "개인정보 수집·이용에 동의합니다.",
@@ -90,7 +88,7 @@ window.RFW_I18N = {
     done: {
       title: "신청이 완료됐어요",
       receipt: "접수번호",
-      name: "이름", org: "소속", projects: "소속 사업단", participantType: "참여자 유형", email: "이메일", day: "참석일", programs: "참석 프로그램", when: "일시·장소",
+      name: "이름", org: "소속", participantType: "참여자 유형", email: "이메일", day: "참석일", programs: "참석 프로그램", when: "일시·장소",
       dayNone: "미정", programsNone: "선택 안 함",
       mail: "행사 전에 {email} 로 행사 자료를 보내 드릴게요.",   // 설정 confirmMail 이 꺼져 있을 때
       mailConfirm: "{email} 로 신청 확인 메일을 보냈어요.",       // 설정 confirmMail 이 켜져 있을 때
@@ -124,7 +122,7 @@ window.RFW_I18N = {
     errors: {
       network: "잠시 연결이 원활하지 않아요. 다시 시도해 주세요.",
       rate: "요청이 너무 많아요. 잠시 후 다시 시도해 주세요.",
-      dayFull: "선택하신 참석일이 마감됐어요. 다른 날을 선택해 주세요."
+      dayFull: "선택하신 날의 프로그램이 마감됐어요. 다른 날 프로그램을 선택해 주세요."
     },
     cta: "신청하기",
     ctaEdit: "신청 내용 수정",
@@ -151,11 +149,11 @@ window.RFW_I18N = {
       dateStart: { y: "2026.", md: "12. 22.", dow: "Tue" },
       dateEnd: { md: "12. 23.", dow: "Wed" },
       place: "Jinsudang, Jeonbuk National University",
-      slogan: "Bridge to JeonbuK NU : From Phase 4 to Phase 5"
+      slogan: "Share Achievements, Bridge the Future"
     },
     intro: {
       title: "2026 JBNU Research Fair Week Registration",
-      body: "You are invited to the 2026 JBNU Research Fair Week, where we share Jeonbuk National University's research achievements and explore the future of the university and the region together. Through presentations by graduate students and researchers, we will review the achievements of BK21 Phase 4 and discuss Phase 5 initiatives and new opportunities for collaboration with local companies and research institutes.",
+      body: "The 2026 JBNU Research Fair Week is a time to look back together on the research achievements Jeonbuk National University has built, and to explore how that research can reach into the region, industry and society. Over two days, the achievements of graduate students and researchers, the perspectives of industry and academia, and the university's vision for its next stage come together in one place. We invite you to the starting point of a future that widens when research connects.",
       schedule: "▪Date : Dec 22 (Tue) – 23 (Wed), 2026",
       venue: "▪Venue : Jinsudang (77th Anniversary Hall, Glocal Hall), Jeonbuk National University",
       more: "Read more",
@@ -172,19 +170,18 @@ window.RFW_I18N = {
         placeholder: { jbnu: "e.g. Dept. of Computer Science", external: "e.g. Research Planning Team, ○○ Institute" }
       },
       participantType: { label: "Participant type", error: "Please choose your participant type." },
-      projects: { label: "Program affiliation", hint: "Select all that apply.", none: "None", error: "Please select your program affiliation, or None." },
       phone: { label: "Mobile phone", placeholder: "e.g. 010-1234-5678", error: "We use this number for event operations and attendance notices.", hint: "Korean mobile number (starts with 010)" },
       email: { label: "Email", placeholder: "e.g. name@example.com", error: "Please enter an accurate email address so you can receive the event materials." },
       day: {
-        label: "Date & programs", optional: "(optional)",
-        hint: "Tap a date to see its programs. You can leave this blank if you haven't decided yet.",
+        label: "Programs", optional: "(optional)",
+        hint: "Choose all the programs you'd like to attend. You can leave this blank if you haven't decided yet.",
         error: "Please check your attendance date.",
         day1: "Dec 22 (Tue)", day2: "Dec 23 (Wed)"
       },
       programs: {
         hint: "Choose any programs you'd like to attend (optional).",
         groupTitle: "{date} programs",
-        error: "You can only choose programs on the dates you selected."
+        error: "Please check your program selection."
       },
       consent: {
         label: "I agree to the collection and use of personal information.",
@@ -217,7 +214,7 @@ window.RFW_I18N = {
     done: {
       title: "You're registered",
       receipt: "Registration No.",
-      name: "Name", org: "Affiliation", projects: "Program affiliation", participantType: "Participant type", email: "Email", day: "Date", programs: "Programs", when: "When & where",
+      name: "Name", org: "Affiliation", participantType: "Participant type", email: "Email", day: "Date", programs: "Programs", when: "When & where",
       dayNone: "Not decided", programsNone: "None selected",
       mail: "We'll send the event materials to {email} before the event.",
       mailConfirm: "We've sent a confirmation email to {email}.",
@@ -251,7 +248,7 @@ window.RFW_I18N = {
     errors: {
       network: "Connection problem. Please try again.",
       rate: "Too many requests. Please try again shortly.",
-      dayFull: "The date you selected is full. Please choose another."
+      dayFull: "Programs on the date you selected are full. Please choose another date's programs."
     },
     cta: "Register",
     ctaEdit: "Edit registration",

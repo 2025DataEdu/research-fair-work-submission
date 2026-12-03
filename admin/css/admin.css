@@ -331,8 +331,7 @@ input[type="datetime-local"] { color-scheme: light; }
   #listTable .col-no { width: 140px; }
   #listTable .col-created { width: 120px; }
   #listTable .col-name { width: 14%; }
-  #listTable .col-proj { width: 136px; }
-  #listTable .col-ptype { width: 150px; }
+  #listTable .col-ptype { width: 164px; }
   #listTable .col-phone { width: 132px; }
   #listTable .col-day { width: 88px; }
   #listTable .col-status { width: 84px; }
@@ -352,13 +351,6 @@ input[type="datetime-local"] { color-scheme: light; }
   #listTable .col-status { width: 76px; }
 }
 .list-empty td p { margin-bottom: 12px; }
-/* 소속 사업단 — 목록 칸·현황 표 (2026-12-02) */
-.proj-tag { display: inline-block; padding: 1px 7px; border-radius: 4px; font-size: 12px; font-weight: 700; line-height: 1.5; background: var(--surface-3); color: var(--text-sub); white-space: nowrap; }
-.proj-table { max-width: 760px; }
-.proj-table .num { width: 96px; }
-.proj-table tbody th small { display: block; font-weight: 400; color: var(--text-muted); font-size: 12px; }
-.proj-pick { display: flex; flex-wrap: wrap; gap: 6px 8px; }
-.proj-pick .radio { flex: 0 1 auto; }
 .day-chip--both { color: var(--text); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-neutral); }   /* 양일 — 경고처럼 보이지 않게 빨강 대신 테두리로 구분 */
 .st { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; font-size: 12.5px; }
 .st::before { content: ""; width: 7px; height: 7px; border-radius: 50%; }
@@ -592,7 +584,6 @@ input[type="datetime-local"] { color-scheme: light; }
   #listTable td[data-col="phone"] { grid-column: 1; grid-row: 3; color: var(--text-sub); }
   #listTable td[data-col="no"] { grid-column: 1; grid-row: 4; font-size: 12px; color: var(--text-muted); }
   #listTable td[data-col="created"] { grid-column: 2; grid-row: 4; font-size: 12px; color: var(--text-muted); text-align: right; }
-  #listTable td[data-col="proj"] { grid-column: 1 / -1; grid-row: 5; font-size: 12.5px; color: var(--text-sub); }
   #listTable tr.list-empty { display: block; }
   #listTable tr.list-empty td { height: auto; padding: var(--s4) 0; }
   .prog-item { grid-template-columns: minmax(0, 1fr); }

@@ -136,7 +136,7 @@ function apiSubmit_(p) {
   if (p.hp) {
     var str = function (v) { return v == null ? '' : String(v); };
     return { receiptNo: 'RF26-0000-0000', name: str(p.name), affiliation: str(p.affiliation), participantType: str(p.participantType),
-      projects: Array.isArray(p.projects) ? p.projects.map(str) : [], org: str(p.org), email: str(p.email), day: str(p.day), programs: Array.isArray(p.programs) ? p.programs.map(str) : [], token: '' };
+      org: str(p.org), email: str(p.email), day: str(p.day), programs: Array.isArray(p.programs) ? p.programs.map(str) : [], token: '' };
   }
 
   var ss = rfwSpreadsheet_();
@@ -163,7 +163,7 @@ function apiSubmit_(p) {
       name: String(p.name).trim(), org: String(p.org).trim(), phone: phone, day: day,
       consentAt: now, lang: normLang_(p.lang), src: normSrc_(p.src), token: newToken_(),
       affiliation: p.affiliation, participantType: p.participantType, email: normEmail_(p.email),
-      programs: cleanPrograms_(p.programs, day, cfg), mailConfirm: '', mailReminder: '', projects: cleanProjects_(p.projects)
+      programs: cleanPrograms_(p.programs, day, cfg), mailConfirm: '', mailReminder: ''
     };
     appendReg_(ss, r);
     var pendingVisits = pendingVisits_();           // 모아 둔 방문도 같은 시트 쓰기로 반영
@@ -175,7 +175,7 @@ function apiSubmit_(p) {
   dropConfigCache_();
   sendSms_(reg.phone, confirmText_(reg));           // 잠금 밖에서. 실패해도 신청은 유지
   sendConfirmNow_(ss, reg, cfg);                    // 확인 메일도 잠금 밖에서 보내고 결과만 잠깐 잠가 기록. 실패해도 신청은 유지
-  return { receiptNo: reg.receiptNo, name: reg.name, affiliation: reg.affiliation, participantType: reg.participantType, projects: reg.projects,
+  return { receiptNo: reg.receiptNo, name: reg.name, affiliation: reg.affiliation, participantType: reg.participantType,
     org: reg.org, email: reg.email, day: reg.day, programs: reg.programs, token: reg.token };
 }
 
@@ -186,7 +186,7 @@ function apiLookup_(p) {
   if (!tokenOk_(p.token)) throw apiFail_('INVALID_TOKEN');
   var r = findReg_(readRegs_(rfwSpreadsheet_()), 'token', p.token);
   if (!r) throw apiFail_('INVALID_TOKEN');
-  return { receiptNo: r.receiptNo, name: r.name, affiliation: r.affiliation, participantType: r.participantType, projects: r.projects, org: r.org,
+  return { receiptNo: r.receiptNo, name: r.name, affiliation: r.affiliation, participantType: r.participantType, org: r.org,
     phone: r.phone, email: r.email, day: r.day, programs: r.programs, status: r.status };
 }
 
@@ -206,7 +206,7 @@ function apiUpdate_(p) {
     var day = normDay_(p.day);
     if (day !== r.day && isDayFull_(withRemaining_(cfg, regs, false), day)) throw apiFail_('DAY_FULL');
     var next = {
-      name: String(p.name).trim(), affiliation: p.affiliation, participantType: p.participantType, projects: cleanProjects_(p.projects), org: String(p.org).trim(),
+      name: String(p.name).trim(), affiliation: p.affiliation, participantType: p.participantType, org: String(p.org).trim(),
       phone: phone, email: normEmail_(p.email), day: day, programs: cleanPrograms_(p.programs, day, cfg)
     };
     var diff = diffReg_(r, next);
@@ -216,7 +216,7 @@ function apiUpdate_(p) {
       writeReg_(ss, r);
       appendHistory_(ss, { at: r.updatedAt, receiptNo: r.receiptNo, by: '본인', kind: '수정', before: diff.before, after: diff.after });
     }
-    return { receiptNo: r.receiptNo, name: r.name, affiliation: r.affiliation, participantType: r.participantType, projects: r.projects, org: r.org,
+    return { receiptNo: r.receiptNo, name: r.name, affiliation: r.affiliation, participantType: r.participantType, org: r.org,
       email: r.email, day: r.day, programs: r.programs };
   });
   dropConfigCache_();
@@ -323,7 +323,7 @@ var MAIL_TEXT = {
     reminderSubject: '[2026 JBNU 리서치페어 위크] 행사 안내 — 12월 22일(화)~23일(수) 전북대학교 진수당',
     confirmHello: '{name}님, 2026 JBNU 리서치페어 위크 참가 신청이 접수됐어요.',
     reminderHello: '{name}님, 2026 JBNU 리서치페어 위크가 곧 열려요. 신청하신 내용을 다시 알려 드려요.',
-    receipt: '접수번호', name: '이름', aff: '소속', projects: '소속 사업단', ptype: '참여자 유형', day: '참석일', programs: '참석 프로그램',
+    receipt: '접수번호', name: '이름', aff: '소속', ptype: '참여자 유형', day: '참석일', programs: '참석 프로그램',
     dayNone: '미정 — 정해지면 아래 링크에서 고를 수 있어요', progNone: '선택 안 함',
     whenWhere: '일시·장소', event: '2026년 12월 22일(화)~23일(수) · 전북대학교 진수당',
     benefits: '사전등록 혜택', materials: '행사 자료 보기', edit: '신청 내용 확인·수정·취소', contact: '문의', contactName: '운영사무국'
@@ -333,7 +333,7 @@ var MAIL_TEXT = {
     reminderSubject: '[2026 JBNU Research Fair Week] See you on Dec 22–23 at Jinsudang, JBNU',
     confirmHello: 'Dear {name}, your registration for the 2026 JBNU Research Fair Week has been received.',
     reminderHello: 'Dear {name}, the 2026 JBNU Research Fair Week is coming up soon. Here are your registration details.',
-    receipt: 'Registration No.', name: 'Name', aff: 'Affiliation', projects: 'Program affiliation', ptype: 'Participant type', day: 'Date', programs: 'Programs',
+    receipt: 'Registration No.', name: 'Name', aff: 'Affiliation', ptype: 'Participant type', day: 'Date', programs: 'Programs',
     dayNone: 'Not decided yet — you can choose later using the link below', progNone: 'None selected',
     whenWhere: 'Date & venue', event: 'Tue, Dec 22 – Wed, Dec 23, 2026 · Jinsudang, Jeonbuk National University',
     benefits: 'Pre-registration benefits', materials: 'View event materials', edit: 'View, edit or cancel your registration', contact: 'Contact', contactName: 'Secretariat'
@@ -371,7 +371,6 @@ function mailContent_(r, cfg, kind) {
   var rows = [
     [T.name, r.name],
     [T.aff, [aff, r.org].filter(String).join(' · ')],
-    [T.projects, (r.projects || []).map(function (id) { return (lang === 'en' ? RFW_PROJECT_EN : RFW_PROJECT_KO)[id] || id; }).join(' · ')],
     [T.ptype, mailListName_(cfg.participantTypes, r.participantType, lang)],
     [T.day, r.day ? (API_DAY_TEXT[lang][r.day] || r.day) : T.dayNone],
     [T.programs, (r.programs || []).length ? mailProgramNames_(cfg, r.programs, lang) : [T.progNone]]

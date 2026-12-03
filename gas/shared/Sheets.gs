@@ -6,7 +6,7 @@ var RFW_SHEET = {
 };
 var RFW_HEADERS = {
   '신청': ['접수번호', '신청일시', '수정일시', '상태', '이름', '세부소속', '휴대전화번호', '참석일', '개인정보동의시각', '언어', '유입경로', '토큰',
-    '소속', '이메일', '세부프로그램', '참여자유형', '확인메일', '리마인드메일', '소속사업단'],
+    '소속', '이메일', '세부프로그램', '참여자유형', '확인메일', '리마인드메일'],
   '변경이력': ['일시', '접수번호', '변경자', '구분', '변경 전', '변경 후'],
   '설정': ['항목', '값', '설명'],
   '프로그램': ['날짜', '시간', '국문', '영문', '장소', '장소(영문)', '강조', '연사', 'ID'],
@@ -19,16 +19,15 @@ var RFW_HEADERS = {
 var RFW_LEGACY_HEADERS = {
   '신청': [['접수번호', '신청일시', '수정일시', '상태', '이름', '소속', '휴대전화번호', '참석일', '개인정보동의시각', '언어', '유입경로', '토큰', '소속구분', '이메일', '세부프로그램']]
 };
-var RFW_TEXT_COLS = { '신청': 19, '변경이력': 6, '설정': 3, '프로그램': 9, '관리자로그': 4, '방문집계': 2 };
+var RFW_TEXT_COLS = { '신청': 18, '변경이력': 6, '설정': 3, '프로그램': 9, '관리자로그': 4, '방문집계': 2 };
 var RFW_MIN_ROWS = 3000;
 
 // '신청' 탭 열 위치 (0부터)
 var REG_COL = {
   receiptNo: 0, createdAt: 1, updatedAt: 2, status: 3, name: 4, org: 5, phone: 6, day: 7, consentAt: 8, lang: 9, src: 10, token: 11,
-  affiliation: 12, email: 13, programs: 14, participantType: 15, mailConfirm: 16, mailReminder: 17,
-  projects: 18   // 2026-12-02 소속 사업단 — 메일 칸 뒤에 붙였다(옛 시트는 setup 이 열을 더한다)
+  affiliation: 12, email: 13, programs: 14, participantType: 15, mailConfirm: 16, mailReminder: 17
 };
-var REG_WIDTH = 19;
+var REG_WIDTH = 18;
 // 신청 내용을 고쳐 쓸 때(writeReg_·파기)는 메일 칸 앞까지만 쓴다. 메일 칸(확인메일·리마인드메일)은 api 프로젝트의 메일 코드만 쓴다.
 var REG_DATA_WIDTH = REG_COL.mailConfirm;
 var REG_STATUS_KO = { active: '신청', canceled: '취소' };
@@ -165,10 +164,7 @@ function rowToReg_(row, rowNum) {
     email: cellStr_(row[REG_COL.email]).trim(),
     programs: cellStr_(row[REG_COL.programs]).split(',').map(function (s) { return s.trim(); }).filter(String),
     mailConfirm: cellIso_(row[REG_COL.mailConfirm]).trim(),
-    mailReminder: cellIso_(row[REG_COL.mailReminder]).trim(),
-    // 시트를 손으로 고쳐 모르는 값이 들어가면 버리고, '해당 없음'이 섞이면 해당 없음만 남긴다
-    projects: (function (list) { return list.indexOf('none') >= 0 ? ['none'] : RFW_PROJECTS.filter(function (id) { return list.indexOf(id) >= 0; }); })(
-      cellStr_(row[REG_COL.projects]).split(',').map(function (s) { return s.trim(); }))
+    mailReminder: cellIso_(row[REG_COL.mailReminder]).trim()
   };
 }
 function regToRow_(r) {
@@ -191,7 +187,6 @@ function regToRow_(r) {
   row[REG_COL.participantType] = safeCell_(r.participantType || '');
   row[REG_COL.mailConfirm] = safeCell_(r.mailConfirm || '');
   row[REG_COL.mailReminder] = safeCell_(r.mailReminder || '');
-  row[REG_COL.projects] = safeCell_((r.projects || []).join(','));
   return row;
 }
 /** 접수번호가 있는 행만. 각 객체의 _row 는 시트 행 번호. */
@@ -224,7 +219,6 @@ function writeReg_(ss, r) {
     rowNum = found._row;
   }
   sh.getRange(rowNum, 1, 1, REG_DATA_WIDTH).setValues([regToRow_(r).slice(0, REG_DATA_WIDTH)]);
-  sh.getRange(rowNum, REG_COL.projects + 1, 1, 1).setValues([[safeCell_((r.projects || []).join(','))]]);   // 소속 사업단은 메일 칸 뒤라 따로 쓴다
 }
 
 /** 메일 결과 기록. updates: [{receiptNo, row, key: 'mailConfirm'|'mailReminder', value}].
@@ -283,8 +277,7 @@ function publicRow_(r) {
     receiptNo: r.receiptNo, createdAt: r.createdAt, updatedAt: r.updatedAt, status: r.status, name: r.name,
     affiliation: r.affiliation, participantType: r.participantType, org: r.org, email: r.email,   // 이메일은 자료 발송용이라 관리자에게 원문
     phoneMasked: maskPhone_(r.phone), phoneLast4: r.phone.slice(-4), day: r.day, programs: (r.programs || []).slice(),
-    consentAt: r.consentAt, lang: r.lang, src: r.src, mailConfirm: r.mailConfirm || '', mailReminder: r.mailReminder || '',
-    projects: (r.projects || []).slice()
+    consentAt: r.consentAt, lang: r.lang, src: r.src, mailConfirm: r.mailConfirm || '', mailReminder: r.mailReminder || ''
   };
 }
 
@@ -314,12 +307,11 @@ function diffReg_(r, next) {
     if (k === 'email') return maskEmail_(v);
     if (k === 'programs') return (v || []).join(',');
     if (k === 'day') return v ? v : '미정';
-    if (k === 'projects') return (v || []).length ? v.join(',') : '미확인';
     return v == null ? '' : v;
   }
-  ['name', 'affiliation', 'participantType', 'projects', 'org', 'phone', 'email', 'day', 'programs'].forEach(function (k) {
+  ['name', 'affiliation', 'participantType', 'org', 'phone', 'email', 'day', 'programs'].forEach(function (k) {
     if (!(k in next)) return;
-    var same = k === 'programs' || k === 'projects' ? val(k, next[k]) === val(k, r[k]) : next[k] === r[k];
+    var same = k === 'programs' ? val(k, next[k]) === val(k, r[k]) : next[k] === r[k];
     if (!same) { before[k] = val(k, r[k]); after[k] = val(k, next[k]); }
   });
   return { before: before, after: after, changed: Object.keys(after).length > 0 };

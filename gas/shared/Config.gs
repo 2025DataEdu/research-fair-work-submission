@@ -8,10 +8,10 @@ var RFW_DEFAULT_CONFIG = {
   showSpeakers: false,
   tagline: {
     ko: [
-      [{ t: '4단계', em: true }, { t: '의 ' }, { t: '성과', em: true }],
-      [{ t: '5단계', em: true }, { t: '의 ' }, { t: '미래', em: true }, { t: '로 ' }, { t: '잇다', em: true }]
+      [{ t: '성과', em: true }, { t: '를 나누고,' }],
+      [{ t: '미래', em: true }, { t: '를 잇다' }]
     ],
-    en: 'From Phase 4 to Phase 5'
+    en: 'Share [Achievements], Bridge the [Future]'
   },
   days: [
     { value: 'day1', capacity: null, remaining: null },
@@ -54,8 +54,8 @@ var RFW_DEFAULT_CONFIG = {
       ko: { title: '성과공유회 · Research & Innovation Conference', date: '12. 23.', dow: 'Wed' },
       en: { title: 'Showcase · Research & Innovation Conference', date: '12. 23.', dow: 'Wed' },
       items: [
-        { id: 'd2-2', time: '13:00~17:00', ko: 'JBNU Research & Innovation Conference', en: 'JBNU Research & Innovation Conference', place: '진수당 77주년 기념홀', placeEn: 'Jinsudang 77th Anniversary Hall', highlight: false, speaker: '' },
-        { id: 'd2-1', time: '15:00~17:00', ko: '대학원혁신 프로그램 성과공유회', en: 'Graduate School Innovation Program Showcase', place: '진수당 글로컬홀', placeEn: 'Jinsudang Glocal Hall', highlight: false, speaker: '' }
+        { id: 'd2-1', time: '13:00~17:00', ko: '대학원혁신 프로그램 성과공유회', en: 'Graduate School Innovation Program Showcase', place: '진수당 글로컬홀', placeEn: 'Jinsudang Glocal Hall', highlight: false, speaker: '' },
+        { id: 'd2-2', time: '13:00~17:00', ko: 'JBNU Research & Innovation Conference', en: 'JBNU Research & Innovation Conference', place: '진수당 77주년 기념홀', placeEn: 'Jinsudang 77th Anniversary Hall', highlight: false, speaker: '' }
       ]
     }
   },

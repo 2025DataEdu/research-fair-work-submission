@@ -9,11 +9,11 @@
   // 참석일 저장값 — '' 은 미정(선택 항목이라 허용). 화면에서는 22일·23일 토글 두 개로 고른다.
   var DAY_VALUES = ["", "day1", "day2", "both"];
   // 화면 순서 = 오류가 있을 때 포커스가 갈 순서
-  var FIELDS = ["name", "affiliation", "org", "projects", "participantType", "phone", "email", "day", "programs", "consent"];
+  var FIELDS = ["name", "affiliation", "org", "participantType", "phone", "email", "day", "programs", "consent"];
   // 여러 입력(라디오·체크박스)으로 된 칸 — 오류 표시는 묶음(#f-칸)과 각 입력에 단다
-  var GROUP_FIELDS = { affiliation: 1, projects: 1, participantType: 1, programs: 1 };
+  var GROUP_FIELDS = { affiliation: 1, participantType: 1, programs: 1 };
   var ERROR_KEYS = {
-    name: "form.name.error", affiliation: "form.affiliation.error", projects: "form.projects.error", participantType: "form.participantType.error",
+    name: "form.name.error", affiliation: "form.affiliation.error", participantType: "form.participantType.error",
     org: "form.org.error", phone: "form.phone.error", email: "form.email.error",
     day: "form.day.error", programs: "form.programs.error", consent: "form.consent.error"
   };
@@ -42,7 +42,7 @@
 
   /* ── 유틸 ── */
   function emptyDraft() {
-    return { name: "", affiliation: "", projects: [], participantType: "", org: "", phone: "", email: "", day: "", programs: [], consent: false };
+    return { name: "", affiliation: "", participantType: "", org: "", phone: "", email: "", day: "", programs: [], consent: false };
   }
   function initialLang() {
     var q = params.get("lang");
@@ -134,10 +134,17 @@
     if (state.lang === "ko" && Array.isArray(tg.ko)) {
       lines = tg.ko;
     } else {
-      // 영문 태그라인은 문자열 — ' to ' 기준 두 줄, 'Phase N' 강조
+      // 영문 태그라인은 문자열 — 쉼표 뒤(또는 ' to ' 앞)에서 두 줄. 강조: [대괄호] 안 낱말, 대괄호가 없으면 'Phase N'
       var str = typeof tg.en === "string" ? tg.en : "";
-      var parts = str.split(/ (?=to )/);
+      var bracket = /\[[^\]]+\]/.test(str);
+      var parts = str.split(/(?<=,) +| (?=to )/);
       lines = parts.map(function (line) {
+        if (bracket) {
+          return line.split(/(\[[^\]]+\])/).filter(Boolean).map(function (seg) {
+            var m = /^\[([^\]]+)\]$/.exec(seg);
+            return m ? { t: m[1], em: true } : { t: seg };
+          });
+        }
         return line.split(/(Phase \d+)/).filter(Boolean).map(function (seg) {
           return { t: seg, em: /^Phase \d+$/.test(seg) };
         });
@@ -155,6 +162,9 @@
         return '<span class="tagline__em">' + esc(seg.t) + dots + "</span>";
       }).join("") + "</span>";
     }).join("");
+    var plain = function (s) { return String(s || "").replace(/\s+/g, " ").trim().toLowerCase(); };
+    var sl = $(".slogan");
+    if (sl) sl.hidden = !plain(sl.textContent) || plain(sl.textContent) === plain(lines.map(function (l) { return l.map(function (s) { return s.t; }).join(""); }).join(" "));
   }
 
   // 주요 프로그램 — 날짜 띠(빨강) 아래 세션 카드(이름 + 시간 · 장소). 2026-12-02 고객 피드백으로 간소화:
@@ -274,13 +284,26 @@
   }
   // 체크박스 id — 프로그램 id 기준이라 다시 그려도 같다(포커스 복원)
   function progInputId(id) { return "f-prog-" + safeId(id); }
-  // 고른 날에 속한 것만 남긴다(중복 제거, 설정 순서)
-  function keepPrograms(day, list) {
+  // 설정에 있는 프로그램만 남긴다(정원이 차서 잠긴 날 것은 빼고, 중복 제거, 설정 순서)
+  function keepPrograms(list) {
     var out = [];
-    dayKeys(day).forEach(function (k) {
+    ["day1", "day2"].forEach(function (k) {
+      if (dayLocked(k)) return;
       programItems(k).forEach(function (it) { if ((list || []).indexOf(it.id) >= 0 && out.indexOf(it.id) < 0) out.push(it.id); });
     });
     return out;
+  }
+  // 참석일 = 고른 프로그램의 날짜 (2026-12-03 피드백: 날짜 카드 삭제). 하나도 안 고르면 '' (미정).
+  // 수정 모드에서 프로그램을 신청 때 그대로 두면 신청 때 참석일을 지킨다 — 프로그램 없이 날짜만 골랐던 예전 신청이
+  // 다른 칸만 고쳐 저장했는데 참석일을 잃지 않게.
+  function dayOfPrograms(list) {
+    var keys = [];
+    (list || []).forEach(function (id) { var h = findProgram(id); if (h && keys.indexOf(h.day) < 0) keys.push(h.day); });
+    if (state.mode === "edit" && state.reg && DAY_VALUES.indexOf(state.reg.day) >= 0) {
+      var a = (list || []).slice().sort().join(","), b = (state.reg.programs || []).slice().sort().join(",");
+      if (a === b) return state.reg.day;
+    }
+    return dayValue(keys);
   }
 
   // 칩 라디오 묶음 (소속·참여자 유형) — 기존 '소속 구분' 알약과 같은 부품
@@ -293,32 +316,6 @@
           '<span class="pill__text">' + esc(state.lang === "en" ? (a.en || a.ko) : a.ko) + "</span></span>" +
         "</label>";
     }).join("");
-  }
-  // 3 소속 사업단 (2026-12-02) — BK21·G-LAMP 는 함께 고를 수 있고, '해당 없음'은 단독. 체크 표시가 네모라 한 개만 고르는 칩(동그라미)과 구분된다
-  var PROJECT_OPTS = [{ id: "bk21", label: "BK21" }, { id: "glamp", label: "G-LAMP" }, { id: "none" }];
-  function projectLabel(id) { return id === "none" ? t("form.projects.none") : ((PROJECT_OPTS.filter(function (o) { return o.id === id; })[0] || {}).label || id); }
-  function projectsField(d) {
-    var picked = d.projects || [];
-    return '<div class="field" data-field="projects">' +
-      '<p class="field__label" id="f-projects-label"><span class="field__no" aria-hidden="true">3</span>' + esc(t("form.projects.label")) + "</p>" +
-      '<p class="field__hint" id="f-projects-hint">' + esc(t("form.projects.hint")) + "</p>" +
-      '<div class="pills" role="group" id="f-projects" aria-labelledby="f-projects-label" aria-describedby="f-projects-hint" aria-required="true">' +
-        PROJECT_OPTS.map(function (o) {
-          var id = "f-projects-" + o.id;
-          return '<label class="pill pill--check" for="' + id + '">' +
-            '<input class="pill__input" type="checkbox" name="projects" id="' + id + '" value="' + o.id + '"' + (picked.indexOf(o.id) >= 0 ? " checked" : "") + ">" +
-            '<span class="pill__box"><span class="pill__check">' + icon("check") + "</span>" +
-            '<span class="pill__text">' + esc(projectLabel(o.id)) + "</span></span></label>";
-        }).join("") +
-      "</div>" +
-      '<p class="field__error" id="f-projects-err" hidden></p>' +
-      "</div>";
-  }
-  function cleanProjects(list) {   // 서버 cleanProjects_ 와 같은 규칙 — 틀리면 null
-    if (!Array.isArray(list) || !list.length) return null;
-    if (list.indexOf("none") >= 0) return list.length === 1 ? ["none"] : null;
-    var out = ["bk21", "glamp"].filter(function (id) { return list.indexOf(id) >= 0; });
-    return out.length === list.length ? out : null;
   }
   function chipField(field, key, no, d) {
     return '<div class="field" data-field="' + field + '">' +
@@ -347,62 +344,39 @@
     "</div>";
   }
 
-  // 6 참석일 — 22일·23일 토글 두 개(누르면 선택, 다시 누르면 해제, 둘 다 = 양일). 정원이 찬 날은 잠근다
-  // (수정 모드에서 이미 신청한 날은 잠그지 않는다 — 그대로 저장할 수 있게)
+  // 정원이 찬 날은 그날 프로그램을 잠근다 (수정 모드에서 이미 신청한 날은 잠그지 않는다 — 그대로 저장할 수 있게)
   function dayLocked(k) {
     var c = dayCfg(k);
     var mine = state.mode === "edit" ? dayKeys(state.reg && state.reg.day) : [];
     return c.remaining != null && c.remaining <= 0 && mine.indexOf(k) < 0;
   }
-  function dayToggles(d) {
-    var prog = (state.config && state.config.program) || {};
-    var picked = dayKeys(d.day);
-    return ["day1", "day2"].map(function (k) {
-      var c = dayCfg(k);
-      var full = dayLocked(k);
-      var head = prog[k] && (prog[k][state.lang] || prog[k].ko);
-      var status = "";
-      if (full) status = '<span class="badge">' + esc(t("form.full")) + "</span>";
-      else if (c.capacity != null && c.remaining != null) status = '<span class="day__remain">' + esc(t("form.remaining", { n: c.remaining })) + "</span>";
-      var on = picked.indexOf(k) >= 0 && !full;
-      return '<button type="button" class="day' + (full ? " is-full" : "") + '" id="f-day-' + k + '" data-day="' + k + '" aria-pressed="' + on + '"' + (full ? " disabled" : "") + ">" +
-        // 좁은 두 칸에서도 행사 제목이 넓게 들어가게 — 날짜 줄 오른쪽에 체크, 그 아래 제목·남은 자리
-        '<span class="day__box">' +
-          '<span class="day__top"><span class="day__label">' + esc(t("form.day." + k)) + "</span>" +
-            '<span class="day__check">' + icon("check") + "</span></span>" +
-          (status ? '<span class="day__status">' + status + "</span>" : "") +
-        "</span></button>";
-    }).join("");
-  }
-
-  // 참석할 프로그램 카드 — 고른 날마다 소제목 + 카드 묶음. prevDay 가 있으면 새로 나타난 날의 묶음만 부드럽게 보인다.
-  function programsBlock(day, selected, prevDay) {
-    var before = prevDay == null ? null : dayKeys(prevDay);
-    var groups = dayKeys(day).map(function (k) {
+  // 6 참석 프로그램 — 날짜 소제목 아래 그날 프로그램을 처음부터 모두 보여 준다 (2026-12-03 피드백: 날짜 카드 삭제, 한 번에 고르기).
+  // 카드: 프로그램 이름, 그 아래 '시간 · 장소'. 정원이 찬 날은 묶음째 잠그고 '마감'을 붙인다.
+  function programsBlock(selected) {
+    var groups = ["day1", "day2"].map(function (k) {
       var items = programItems(k);
       if (!items.length) return "";   // 프로그램이 없는 날은 고를 것이 없다
-      var fresh = before && before.length && before.indexOf(k) < 0;   // 처음 나타날 때는 묶음 전체(.progs)가 움직인다
+      var c = dayCfg(k), full = dayLocked(k);
+      var status = full ? '<span class="badge">' + esc(t("form.full")) + "</span>"
+        : (c.capacity != null && c.remaining != null ? '<span class="day__remain">' + esc(t("form.remaining", { n: c.remaining })) + "</span>" : "");
       var cards = items.map(function (it) {
         var id = progInputId(it.id);
-        var place = programPlace(it);
+        var meta = [it.time, programPlace(it)].filter(Boolean).join(" · ");
         return '<label class="pcard" for="' + id + '">' +
           '<input class="check__input" type="checkbox" name="programs" id="' + id + '" value="' + esc(it.id) + '"' +
-            ((selected || []).indexOf(it.id) >= 0 ? " checked" : "") + ">" +
+            (!full && (selected || []).indexOf(it.id) >= 0 ? " checked" : "") + (full ? " disabled" : "") + ">" +
           '<span class="check__box">' + icon("check") + "</span>" +
           '<span class="pcard__text">' +
-            (it.time ? '<span class="pcard__time">' + esc(it.time) + "</span>" : "") +
             '<span class="pcard__name">' + esc(programName(it)) + "</span>" +
-            (place ? '<span class="pcard__place">' + esc(place) + "</span>" : "") +
+            (meta ? '<span class="pcard__meta">' + esc(meta) + "</span>" : "") +
           "</span></label>";
       }).join("");
-      return '<fieldset class="pgroup' + (fresh ? " is-new" : "") + '">' +
-        '<legend class="pgroup__head">' + esc(t("form.programs.groupTitle", { date: t("form.day." + k) })) + "</legend>" +
+      return '<fieldset class="pgroup' + (full ? " is-full" : "") + '">' +
+        '<legend class="pgroup__head">' + esc(t("form.programs.groupTitle", { date: t("form.day." + k) })) + (status ? " " + status : "") + "</legend>" +
         '<div class="pcards">' + cards + "</div></fieldset>";
     }).join("");
     if (!groups) return "";
-    return '<div class="progs' + (before && !before.length ? " is-new" : "") + '" data-field="programs" id="f-programs" role="group" aria-describedby="f-programs-hint">' +
-      '<p class="field__hint" id="f-programs-hint">' + esc(t("form.programs.hint")) + "</p>" +
-      groups +
+    return '<div class="progs" data-field="programs" id="f-programs">' + groups +
       '<p class="field__error" id="f-programs-err" hidden></p>' +
     "</div>";
   }
@@ -450,9 +424,9 @@
   function renderForm() {
     var d = state.draft;
     var edit = state.mode === "edit";
-    // 정원이 차서 잠긴 날은 고른 상태에서 뺀다(그날 프로그램도) — 서버 설정이 늦게 와서 마감이 바뀐 경우
-    d.day = dayValue(dayKeys(d.day).filter(function (k) { return !dayLocked(k); }));
-    d.programs = keepPrograms(d.day, d.programs);
+    // 정원이 차서 잠긴 날의 프로그램은 고른 상태에서 뺀다 — 서버 설정이 늦게 와서 마감이 바뀐 경우. 참석일은 남은 프로그램에서
+    d.programs = keepPrograms(d.programs);
+    d.day = dayOfPrograms(d.programs);
 
     var phoneHint = t("form.phone.hint"); // 영문 전용 — 국문은 빈 값이라 표시하지 않는다
 
@@ -473,30 +447,27 @@
           control: '<input class="input" id="f-name" name="name" type="text" autocomplete="name" maxlength="40" aria-required="true" aria-describedby="f-name-hint" value="' + esc(d.name) + '">'
         }) +
         affBlock(d) +
-        projectsField(d) +
-        chipField("participantType", "participantTypes", 4, d) +
+        chipField("participantType", "participantTypes", 3, d) +
         // maxlength 없음: "+82 10-1234-5678" 처럼 국가번호째 붙여 넣어도 잘리지 않게. 숫자 11자리는 formatPhone 이 제한한다.
-        fieldBlock("phone", 5, {
+        fieldBlock("phone", 4, {
           label: t("form.phone.label"), hint: phoneHint,
           control: '<input class="input input--tel" id="f-phone" name="phone" type="tel" inputmode="numeric" autocomplete="tel" aria-required="true"' +
             (phoneHint ? ' aria-describedby="f-phone-hint"' : "") +
             ' placeholder="' + esc(t("form.phone.placeholder")) + '" value="' + esc(formatPhone(d.phone)) + '">'
         }) +
-        fieldBlock("email", 6, {
+        fieldBlock("email", 5, {
           label: t("form.email.label"),
           control: '<input class="input" id="f-email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" maxlength="100" aria-required="true"' +
             ' placeholder="' + esc(t("form.email.placeholder")) + '" value="' + esc(d.email) + '">'
         }) +
 
-        // 6 참석일·프로그램 (선택 항목)
+        // 6 참석 프로그램 (선택 항목) — 참석일은 고른 프로그램에서 정한다. 서버가 참석일을 거절하면(DAY_FULL 등) f-day-err 에 보인다
         '<div class="field field--day" data-field="day" id="f-day" role="group" aria-labelledby="f-day-label" aria-describedby="f-day-hint">' +
-          '<p class="field__label" id="f-day-label"><span class="field__no" aria-hidden="true">7</span>' + esc(t("form.day.label")) +
+          '<p class="field__label" id="f-day-label"><span class="field__no" aria-hidden="true">6</span>' + esc(t("form.day.label")) +
             ' <span class="field__opt">' + esc(t("form.day.optional")) + "</span></p>" +
           '<p class="field__hint" id="f-day-hint">' + esc(t("form.day.hint")) + "</p>" +
-          '<div class="days days--toggle">' + dayToggles(d) + "</div>" +
+          programsBlock(d.programs) +
           '<p class="field__error" id="f-day-err" hidden></p>' +
-          // 참석할 프로그램 — 고른 날에 따라 이 부분만 다시 그린다(onDayChange)
-          '<div class="progs-slot" id="programs-slot" data-day="' + esc(d.day) + '">' + programsBlock(d.day, d.programs) + "</div>" +
         "</div>" +
 
         '<div class="field field--consent" data-field="consent">' +
@@ -580,7 +551,6 @@
     var when = whenWhere(r.day);
     var aff = optLabel("affiliations", r.affiliation);
     var ptype = optLabel("participantTypes", r.participantType);
-    var projects = (r.projects || []).map(projectLabel).join(" · ");
     var progs = doneProgramList(r);
     // 확인 메일이 켜져 있으면 "{email} 로 신청 확인 메일을 보냈어요.", 꺼져 있으면 "행사 전에 {email} 로 …"
     // 주소만 굵게, 나머지 문구는 원문 그대로
@@ -597,7 +567,6 @@
       '<dl class="summary">' +
         "<div><dt>" + esc(t("done.name")) + "</dt><dd>" + esc(r.name) + "</dd></div>" +
         "<div><dt>" + esc(t("done.org")) + "</dt><dd>" + (aff ? esc(aff) + ' <span class="summary__sep">·</span> ' : "") + esc(r.org) + "</dd></div>" +
-        (projects ? "<div><dt>" + esc(t("done.projects")) + "</dt><dd>" + esc(projects) + "</dd></div>" : "") +
         (ptype ? "<div><dt>" + esc(t("done.participantType")) + "</dt><dd>" + esc(ptype) + "</dd></div>" : "") +
         (r.email ? "<div><dt>" + esc(t("done.email")) + '</dt><dd class="summary__email">' + esc(r.email) + "</dd></div>" : "") +
         "<div><dt>" + esc(t("done.day")) + "</dt><dd>" + (r.day ? dayLabel(r.day) : none("done.dayNone")) + "</dd></div>" +
@@ -690,20 +659,16 @@
     var checked = function (name) { return $all('input[name="' + name + '"]', f).filter(function (r) { return r.checked; }); };
     var aff = checked("affiliation")[0];
     var ptype = checked("participantType")[0];
-    // 참석일 = 눌린 날짜 토글 (둘 다 → both, 하나 → day1|day2, 없음 → '')
-    var days = $all(".day", f).filter(function (b) { return b.getAttribute("aria-pressed") === "true"; })
-      .map(function (b) { return b.getAttribute("data-day"); });
+    var programs = checked("programs").map(function (c) { return c.value; });
     state.draft = {
       name: f.elements.name.value,
       affiliation: aff ? aff.value : "",
-      projects: checked("projects").map(function (c) { return c.value; }),
       participantType: ptype ? ptype.value : "",
       org: f.elements.org.value,
       phone: phoneDigits(f.elements.phone.value),
       email: f.elements.email.value,
-      day: dayValue(days),
-      // 화면에 있는 체크박스 = 고른 날의 프로그램뿐이라 다른 날 것은 자연히 빠진다
-      programs: checked("programs").map(function (c) { return c.value; }),
+      day: dayOfPrograms(programs),   // 참석일 = 고른 프로그램의 날짜 (둘 다 → both, 없음 → '')
+      programs: programs,
       consent: state.mode === "edit" || f.elements.consent.checked
     };
     return state.draft;
@@ -715,7 +680,6 @@
     if (!name || name.length > 40) e.name = ERROR_KEYS.name;
     if (!optList("affiliations").some(function (a) { return a.id === v.affiliation; })) e.affiliation = ERROR_KEYS.affiliation;
     if (!org || org.length > 60) e.org = ERROR_KEYS.org;
-    if (!cleanProjects(v.projects)) e.projects = ERROR_KEYS.projects;
     if (!optList("participantTypes").some(function (a) { return a.id === v.participantType; })) e.participantType = ERROR_KEYS.participantType;
     if (!PHONE_RE.test(phoneDigits(v.phone))) e.phone = ERROR_KEYS.phone;
     if (!email || email.length > 100 || !EMAIL_RE.test(email)) e.email = ERROR_KEYS.email;
@@ -768,7 +732,7 @@
     if (first === "programs") {
       target = $('#f-programs input:checked') || $("#f-programs input");
     } else if (first === "day") {
-      target = $all("#f-day .day").filter(function (b) { return !b.disabled; })[0];
+      target = $all("#f-programs input").filter(function (b) { return !b.disabled; })[0];
     } else if (GROUP_FIELDS[first]) {
       var radios = $all('input[name="' + first + '"]').filter(function (r) { return !r.disabled; });
       target = radios.filter(function (r) { return r.checked; })[0] || radios[0];
@@ -793,29 +757,10 @@
     }
   }
 
-  // 날짜 토글 — 누르면 선택, 다시 누르면 해제. 해제한 날의 프로그램 선택은 지운다(onDayChange)
-  function onDayToggle(ev) {
-    var b = ev.currentTarget;
-    if (b.disabled) return;
-    b.setAttribute("aria-pressed", String(b.getAttribute("aria-pressed") !== "true"));
-    onDayChange();
-  }
-  // 참석일을 바꾸면 프로그램 칸만 다시 그린다 — 해제한 날의 프로그램은 빼고, 남은 날의 고른 칸은 그대로
-  function onDayChange() {
-    var slot = $("#programs-slot");
-    var d = readForm();
-    d.programs = keepPrograms(d.day, d.programs);
-    if (slot) {
-      slot.innerHTML = programsBlock(d.day, d.programs, slot.getAttribute("data-day") || "");
-      slot.setAttribute("data-day", d.day);
-      bindPrograms();
-    }
-    revalidate("day");
-    revalidate("programs");
-  }
+  // 프로그램을 바꾸면 참석일도 바뀐다 — 서버가 띄운 참석일·프로그램 오류는 지운다
   function bindPrograms() {
     $all('input[name="programs"]').forEach(function (c) {
-      c.addEventListener("change", function () { revalidate("programs"); });
+      c.addEventListener("change", function () { revalidate("day"); revalidate("programs"); });
     });
   }
 
@@ -849,19 +794,8 @@
         revalidate("affiliation");
       });
     });
-    $all('input[name="projects"]').forEach(function (c) {
-      c.addEventListener("change", function () {
-        if (c.checked) $all('input[name="projects"]').forEach(function (x) {
-          if (x !== c && (c.value === "none" || x.value === "none")) x.checked = false;   // '해당 없음'과 사업은 함께 고를 수 없다
-        });
-        revalidate("projects");
-      });
-    });
     $all('input[name="participantType"]').forEach(function (r) {
       r.addEventListener("change", function () { revalidate("participantType"); });
-    });
-    $all("#f-day .day").forEach(function (b) {
-      b.addEventListener("click", onDayToggle);
     });
     bindPrograms();
     $("#f-consent").addEventListener("change", function () { revalidate("consent"); });
@@ -910,7 +844,7 @@
     state.reg = reg;
     // 피드백 3 이전 신청 건은 소속·참여자 유형이 비어 있을 수 있다 — 새 규칙대로 골라야 저장된다
     state.draft = {
-      name: reg.name, affiliation: reg.affiliation || "", projects: (reg.projects || []).slice(), participantType: reg.participantType || "",
+      name: reg.name, affiliation: reg.affiliation || "", participantType: reg.participantType || "",
       org: reg.org, phone: digits(reg.phone), email: reg.email || "",
       day: DAY_VALUES.indexOf(reg.day) >= 0 ? reg.day : "", programs: (reg.programs || []).slice(), consent: true
     };
@@ -962,7 +896,8 @@
         // 소속·참여자 유형·프로그램 목록이 서버 설정과 달랐을 수 있다 — 설정을 다시 받아 선택지를 새로 그린다(입력값은 유지)
         readForm();
         refreshConfig().then(function () {
-          state.draft.programs = keepPrograms(state.draft.day, state.draft.programs);
+          state.draft.programs = keepPrograms(state.draft.programs);
+          state.draft.day = dayOfPrograms(state.draft.programs);
           renderCard();
           showErrors(state.errors, true);
         });
@@ -983,13 +918,12 @@
         var p = $("#f-phone"); if (p) { p.focus({ preventScroll: true }); p.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "center" }); }
       }
     } else if (code === "DAY_FULL") {
-      // 정원이 찬 날만 빼고(그날 프로그램도) 다시 그린다 — 남은 날 선택은 그대로
+      // 정원이 찬 날의 프로그램만 빼고 다시 그린다 — 남은 날 선택은 그대로
       state.errors = { day: "errors.dayFull" };
       readForm();
       refreshConfig().then(function () {
-        var keep = dayKeys(state.draft.day).filter(function (k) { var c = dayCfg(k); return !(c.remaining != null && c.remaining <= 0); });
-        state.draft.day = dayValue(keep);
-        state.draft.programs = keepPrograms(state.draft.day, state.draft.programs);
+        state.draft.programs = keepPrograms(state.draft.programs);
+        state.draft.day = dayOfPrograms(state.draft.programs);
         renderCard();
         showErrors(state.errors, true);
       });
@@ -1017,8 +951,8 @@
     if (Object.keys(state.errors).length) return;
 
     var payload = {
-      name: v.name.trim(), affiliation: v.affiliation, projects: cleanProjects(v.projects), participantType: v.participantType, org: v.org.trim(),
-      phone: phoneDigits(v.phone), email: v.email.trim().toLowerCase(), day: v.day, programs: keepPrograms(v.day, v.programs)
+      name: v.name.trim(), affiliation: v.affiliation, participantType: v.participantType, org: v.org.trim(),
+      phone: phoneDigits(v.phone), email: v.email.trim().toLowerCase(), day: v.day, programs: keepPrograms(v.programs)
     };
     var edit = state.mode === "edit";
     setBusy(true, edit ? t("edit.saving") : t("form.submitting"));
@@ -1201,8 +1135,9 @@
   function rerenderKeepingFocus() {
     if (state.view === "form") {
       readForm();
-      // 서버 설정에서 없어진 프로그램은 뺀다(다른 날 것도)
-      state.draft.programs = keepPrograms(state.draft.day, state.draft.programs);
+      // 서버 설정에서 없어진 프로그램은 뺀다
+      state.draft.programs = keepPrograms(state.draft.programs);
+      state.draft.day = dayOfPrograms(state.draft.programs);
     }
     var a = document.activeElement, id = a && a.id, s = null, e = null;
     try { s = a.selectionStart; e = a.selectionEnd; } catch (x) { /* 선택 범위 없는 요소 */ }

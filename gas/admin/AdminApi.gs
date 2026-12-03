@@ -90,7 +90,6 @@ function adminWhoAmI() {
    - byAff / byType: 유효 신청의 소속 / 참여자 유형별 인원 {id: n, _other: n}. 설정의 항목은 0 이어도 나오고, 설정에 없는 id·빈 값은 _other
    - mail: 메일 현황 (유효 신청 기준). Sent = 보낸 시각이 찍힌 건, Failed = ERR, Pending = 이메일이 있고 칸이 빈 건.
      quota·quotaCheckedAt·lastRunAt·lastError 는 설정 탭 _mailStatus(api 프로젝트 mailJobs·testMail 이 기록), 없으면 null
-   - byProject: 유효 신청의 소속 사업단별 인원 {bk21|glamp|both|none|unset: {total, d22, d23}} — bk21·glamp 는 '그것만', both 는 둘 다(2026-12-02)
    - byProgram: 유효 신청의 세부 프로그램별 인원 [{id, day, ko, en, count}] 설정 순서(22일 먼저).
      설정에서 지워진 id 로 신청된 건은 {id, day(d2- 로 시작하면 day2, 아니면 day1), ko: id, en: id, count, removed: true} 로 id 순으로 뒤에 붙인다 */
 function adminGetSummary() {
@@ -104,8 +103,6 @@ function adminGetSummary() {
     (cfg.affiliations || []).forEach(function (a) { byAff[a.id] = 0; });
     (cfg.participantTypes || []).forEach(function (a) { byType[a.id] = 0; });
     var noDay = 0, sentAt = /^\d{4}-\d\d-\d\dT/;
-    var byProject = {};
-    ['bk21', 'glamp', 'both', 'none', 'unset'].forEach(function (k) { byProject[k] = { total: 0, d22: 0, d23: 0 }; });
     var mail = { confirmSent: 0, confirmFailed: 0, confirmPending: 0, reminderSent: 0, reminderPending: 0 };
     function bucket(map, id) { return id && has(map, id) && id !== '_other' ? id : '_other'; }
     ['day1', 'day2'].forEach(function (day) { cfg.program[day].items.forEach(function (it) { known[it.id] = true; }); });
@@ -114,10 +111,6 @@ function adminGetSummary() {
         src[r.src] = (src[r.src] || 0) + 1;
         byAff[bucket(byAff, r.affiliation)]++;
         byType[bucket(byType, r.participantType)]++;
-        var pb = byProject[projectBucket_(r.projects)];
-        pb.total++;
-        if (r.day === 'day1' || r.day === 'both') pb.d22++;
-        if (r.day === 'day2' || r.day === 'both') pb.d23++;
         if (r.day === '') noDay++;
         if (sentAt.test(r.mailConfirm)) mail.confirmSent++;
         else if (/^ERR/.test(r.mailConfirm)) mail.confirmFailed++;
@@ -174,7 +167,7 @@ function adminGetSummary() {
       total: byDay.day1 + byDay.day2 + byDay.both + byDay.none, canceled: canceled, createdTotal: regs.length, byDay: byDay,
       perDate: { d22: c.d22, d23: c.d23 },
       capacity: { d22: capOf('day1'), d23: capOf('day2') },
-      daily: daily, bySrc: src, byAff: byAff, byType: byType, byProject: byProject, byProgram: byProgram, mail: mail, open: cfg.open, closeAt: cfg.closeAt, generatedAt: kstIso_(),
+      daily: daily, bySrc: src, byAff: byAff, byType: byType, byProgram: byProgram, mail: mail, open: cfg.open, closeAt: cfg.closeAt, generatedAt: kstIso_(),
       visits: vs.visits, visitSubmits: vs.submits, conversion: conversionOf_(vs.visits, vs.submits),
       visitsDaily: vs.daily, visitsUpdatedAt: vs.updatedAt
     };
@@ -182,7 +175,7 @@ function adminGetSummary() {
 }
 
 /* {q, day: all|day1|day2|both|none(미정)|d22|d23, status: active|canceled|all, aff: 소속 id|'', ptype: 참여자 유형 id|'',
-    program: 세부 프로그램 id|'', project: bk21|glamp(각각 '둘 다' 포함)|none|unset(미확인)|'',
+    program: 세부 프로그램 id|'',
     sort: 'key:asc|desc'} — admin/js/api.js filterRows 와 같음. q 는 이름·소속·접수번호·이메일·전화번호에 건다 */
 function adminFilter_(regs, f) {
   f = f || {};
@@ -190,13 +183,12 @@ function adminFilter_(regs, f) {
   var qDigits = q.replace(/[^0-9]/g, '');
   var phoneLike = /^[0-9\s\-–.]+$/.test(q);
   var day = f.day || 'all', status = f.status || 'active';
-  var aff = String(f.aff || ''), ptype = String(f.ptype || ''), program = String(f.program || ''), project = ['bk21', 'glamp', 'both', 'none'].indexOf(String(f.project || '')) >= 0 ? String(f.project) : '';   // 모르는 값은 필터 없음
+  var aff = String(f.aff || ''), ptype = String(f.ptype || ''), program = String(f.program || '');
   var out = regs.filter(function (r) {
     if (status !== 'all' && r.status !== status) return false;
     if (aff && r.affiliation !== aff) return false;
     if (ptype && r.participantType !== ptype) return false;
     if (program && r.programs.indexOf(program) < 0) return false;
-    if (project && !projectMatch_(r.projects, project)) return false;
     if (day === 'd22' && r.day !== 'day1' && r.day !== 'both') return false;   // 미정은 어느 날에도 안 든다
     if (day === 'd23' && r.day !== 'day2' && r.day !== 'both') return false;
     if (day === 'none' && r.day !== '') return false;
@@ -238,13 +230,7 @@ function adminFind_(regs, receiptNo) {
   return r;
 }
 
-/** 목록 필터: bk21·glamp 는 둘 다 고른 사람도 포함, none = 해당 없음, unset = 옛 신청(미확인) */
-// 필터 = 현황 표의 줄과 같은 묶음: bk21 = BK21만, glamp = G-LAMP만, both = 둘 다, none = 해당 없음
-function projectMatch_(projects, key) {
-  return projectBucket_(projects || []) === key;
-}
-
-/** patch: {name?, affiliation?, participantType?, projects?, org?, phone?, email?, day?, programs?} — 관리자는 정원과 무관하게 참석일을 바꿀 수 있다(모의 구현과 같음).
+/** patch: {name?, affiliation?, participantType?, org?, phone?, email?, day?, programs?} — 관리자는 정원과 무관하게 참석일을 바꿀 수 있다(모의 구현과 같음).
     patch 에 없는 항목은 기존 값을 유지한다. 참석일이나 세부 프로그램이 patch 에 있으면 프로그램을 (새) 참석일 기준으로 다시 검사한다.
     참석일만 바꾸고 programs 를 보내지 않으면 기존 프로그램 중 새 참석일에 맞는 것만 남긴다(미정('')이면 모두 비움). */
 function adminUpdate(receiptNo, patch) {
@@ -274,7 +260,6 @@ function adminUpdate(receiptNo, patch) {
         if (typeof src.participantType !== 'string' || !idInList_(src.participantType, cfg.participantTypes)) fields.participantType = true;
         else next.participantType = src.participantType;
       }
-      if ('projects' in src) { var pj = cleanProjects_(src.projects); if (!pj) fields.projects = true; else next.projects = pj; }
       if ('email' in src) { var e = normEmail_(src.email); if (!emailOk_(e)) fields.email = true; else next.email = e; }
       if (('programs' in src || 'day' in src) && !fields.day) {
         var nd = 'day' in next ? next.day : r.day;

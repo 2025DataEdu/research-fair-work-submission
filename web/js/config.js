@@ -19,12 +19,12 @@ window.RFW_CONFIG = {
   open: true,                                   // 접수 열기/닫기 (관리자 설정)
   closeAt: "2026-12-19T18:00:00+09:00",         // 사전 접수 마감 — 이후 자동으로 마감 안내
   showSpeakers: false,                          // 연사 이름 노출 (기본 숨김)
-  tagline: {                                    // (안) 고객사 확정 필요
+  tagline: {                                    // 2026-12-03 고객 확정 문구
     ko: [
-      [{ t: "4단계", em: true }, { t: "의 " }, { t: "성과", em: true }],
-      [{ t: "5단계", em: true }, { t: "의 " }, { t: "미래", em: true }, { t: "로 " }, { t: "잇다", em: true }]
+      [{ t: "성과", em: true }, { t: "를 나누고," }],
+      [{ t: "미래", em: true }, { t: "를 잇다" }]
     ],
-    en: "From Phase 4 to Phase 5"
+    en: "Share [Achievements], Bridge the [Future]"
   },
   // 참석일 — 저장값 '' (미정) | day1 | day2 | both. 신청 폼은 22일·23일 토글 두 개(둘 다 = both, 안 고르면 '').
   // 정원은 날짜별(day1·day2)로 본다. both 의 remaining 은 두 날 중 적은 쪽. capacity: null 이면 정원 없음.
@@ -73,8 +73,8 @@ window.RFW_CONFIG = {
       ko: { title: "성과공유회 · Research & Innovation Conference", date: "12. 23.", dow: "Wed" },
       en: { title: "Showcase · Research & Innovation Conference", date: "12. 23.", dow: "Wed" },
       items: [
-        { id: "d2-2", time: "13:00~17:00", ko: "JBNU Research & Innovation Conference", en: "JBNU Research & Innovation Conference", place: "진수당 77주년 기념홀", placeEn: "Jinsudang 77th Anniversary Hall", highlight: false, speaker: "" },
-        { id: "d2-1", time: "15:00~17:00", ko: "대학원혁신 프로그램 성과공유회", en: "Graduate School Innovation Program Showcase", place: "진수당 글로컬홀", placeEn: "Jinsudang Glocal Hall", highlight: false, speaker: "" }
+        { id: "d2-1", time: "13:00~17:00", ko: "대학원혁신 프로그램 성과공유회", en: "Graduate School Innovation Program Showcase", place: "진수당 글로컬홀", placeEn: "Jinsudang Glocal Hall", highlight: false, speaker: "" },
+        { id: "d2-2", time: "13:00~17:00", ko: "JBNU Research & Innovation Conference", en: "JBNU Research & Innovation Conference", place: "진수당 77주년 기념홀", placeEn: "Jinsudang 77th Anniversary Hall", highlight: false, speaker: "" }
       ]
     }
   },
