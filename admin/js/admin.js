@@ -16,7 +16,7 @@
   var EVENT_END = '2026-12-23T18:00:00+09:00'; // 리마인드 메일은 이 시각 전까지만 보낸다 (서버 mailJobs 와 같음)
   var STATUS_LABEL = { active: '신청', canceled: '취소', all: '전체' };
   var SRC_LABEL = { sms: '문자', qr: '포스터 QR', web: '홈페이지', direct: '직접 접속' };
-  var SRC_SUB = { sms: '?src=sms', qr: '?src=qr', web: '?src=web', direct: '경로 값 없음' };
+  var SRC_SUB = {};   // 경로 이름 아래 작은 설명(?src=…, 경로 값 없음)은 뺐다 (2026-12-03 사용자 요청)
   var KIND_LABEL = { xlsx: '엑셀', csv: 'CSV', badge: '명찰 출력용', stats: '접수 통계 CSV', statsXlsx: '접수 통계 엑셀' };
   var WEEK = ['일', '월', '화', '수', '목', '금', '토'];
   var PAGE_SIZE = 50;
@@ -344,7 +344,7 @@
         '<span class="conv__pct">' + convText(c[k]) + '</span></span></td>';
     }
     var rows = SRC_KEYS.map(function (k) {
-      return '<tr><th scope="row"><span class="conv__src">' + SRC_LABEL[k] + '</span><small>' + esc(SRC_SUB[k]) + '</small></th>' + cells(k) + '</tr>';
+      return '<tr><th scope="row"><span class="conv__src">' + SRC_LABEL[k] + '</span>' + (SRC_SUB[k] ? '<small>' + esc(SRC_SUB[k]) + '</small>' : '') + '</th>' + cells(k) + '</tr>';
     }).join('');
     $('#srcBreak').innerHTML =
       '<div class="table-wrap table-wrap--compact conv-wrap"><table class="data-table data-table--plain conv-table">' +
