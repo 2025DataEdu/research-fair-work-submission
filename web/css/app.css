@@ -154,7 +154,8 @@ html[lang="en"] .hero__main { font-size: clamp(28px, 9.4cqi, 64px); letter-spaci
 
 .hero__body { display: grid; gap: 24px; margin-top: 32px; }
 @container intro (min-width: 640px) {
-  .hero__body { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 40px; align-items: end; }   /* 1:1 — 소개 문단 한 줄 글자 수 확보 (본고딕은 Pretendard 보다 6.5% 넓다) */
+  .hero__body { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 40px; align-items: center; }   /* 1:1 — 소개 문단 한 줄 글자 수 확보 (본고딕은 Pretendard 보다 6.5% 넓다) */
+  /* 2026-12-03: 제목(태그라인)을 소개 문단 높이의 가운데에 — 문단이 긴 영문판에서 아래 붙임(end)이면 위가 크게 비었다 */
   .hero__intro { text-align: left; }   /* 여섯 줄 문단이라 왼쪽 정렬(포스터의 오른쪽 정렬은 두 줄 문단 기준) */
 }
 
