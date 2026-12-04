@@ -425,7 +425,7 @@ function mailContent_(r, cfg, kind) {
   h.push('<p style="margin:0 0 6px;font-size:13px;font-weight:bold;letter-spacing:0.02em;color:' + MAIL_ACCENT + '">' + E(kind === 'reminder' ? T.eyebrowReminder : T.eyebrowConfirm) + '</p>');
   h.push('<p style="margin:0 0 20px;font-size:18px;font-weight:bold;line-height:1.5;color:' + INK + '">' + E(hello) + '</p>');
   h.push('<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:separate;margin:0 0 20px">' +
-    '<tr><td style="padding:14px 18px;background:' + PINK + ';border:1px solid ' + PINK_LINE + ';border-radius:10px">' +
+    '<tr><td align="center" style="padding:14px 18px;text-align:center;background:' + PINK + ';border:1px solid ' + PINK_LINE + ';border-radius:10px">' +
     '<span style="display:block;font-size:13px;color:' + SUB + '">' + E(T.receipt) + '</span>' +
     '<span style="display:block;font-size:22px;font-weight:bold;letter-spacing:0.03em;color:' + MAIL_ACCENT + '">' + E(r.receiptNo) + '</span></td></tr></table>');
   var cell = 'padding:10px 0;border-top:1px solid ' + LINE + ';vertical-align:top;font-size:15px;';
