@@ -333,11 +333,11 @@ fieldset.field { border: 0; padding: 0; }
 .input--tel { font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
 .is-invalid .input { border-color: var(--error); }
 .is-invalid .input:focus { border-color: var(--error); }   /* 오류 칸은 오류 테두리를 그대로 두고 바깥 2px 로 위치를 보인다 */
-.field__error {
+.field__error, .field__note {
   display: flex; align-items: flex-start; gap: 6px; margin-top: 8px;
   font-size: 14px; font-weight: 600; line-height: 1.45; color: var(--error);
 }
-.field__error .i { flex: none; width: 18px; height: 18px; margin-top: 1px; }
+.field__error .i, .field__note .i { flex: none; width: 18px; height: 18px; margin-top: 1px; }
 
 /* 참석일 카드 (라디오 그룹) */
 .days { display: grid; gap: 8px; margin-top: 12px; }

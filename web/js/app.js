@@ -412,11 +412,13 @@
       '<ul class="benefits__list">' + items + "</ul></section>";
   }
 
+  // opts.note: 입력칸 아래 늘 보이는 안내 (2026-12-04 피드백 — 휴대전화·이메일. 오류와 같은 빨간 ! + 빨간 글씨, 칸은 그대로)
   function fieldBlock(id, no, opts) {
     var hint = opts.hint ? '<p class="field__hint" id="f-' + id + '-hint">' + esc(opts.hint) + "</p>" : "";
+    var note = opts.note ? '<p class="field__note" id="f-' + id + '-note">' + icon("alert") + "<span>" + esc(opts.note) + "</span></p>" : "";
     return '<div class="field" data-field="' + id + '">' +
       '<label class="field__label" for="f-' + id + '"><span class="field__no" aria-hidden="true">' + no + "</span>" + esc(opts.label) + "</label>" +
-      hint + opts.control +
+      hint + opts.control + note +
       '<p class="field__error" id="f-' + id + '-err" hidden></p>' +
       "</div>";
   }
@@ -450,14 +452,14 @@
         chipField("participantType", "participantTypes", 3, d) +
         // maxlength 없음: "+82 10-1234-5678" 처럼 국가번호째 붙여 넣어도 잘리지 않게. 숫자 11자리는 formatPhone 이 제한한다.
         fieldBlock("phone", 4, {
-          label: t("form.phone.label"), hint: phoneHint,
+          label: t("form.phone.label"), hint: phoneHint, note: t("form.phone.error"),
           control: '<input class="input input--tel" id="f-phone" name="phone" type="tel" inputmode="numeric" autocomplete="tel" aria-required="true"' +
-            (phoneHint ? ' aria-describedby="f-phone-hint"' : "") +
+            ' aria-describedby="' + (phoneHint ? "f-phone-hint " : "") + 'f-phone-note"' +
             ' placeholder="' + esc(t("form.phone.placeholder")) + '" value="' + esc(formatPhone(d.phone)) + '">'
         }) +
         fieldBlock("email", 5, {
-          label: t("form.email.label"),
-          control: '<input class="input" id="f-email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" maxlength="100" aria-required="true"' +
+          label: t("form.email.label"), note: t("form.email.error"),
+          control: '<input class="input" id="f-email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" maxlength="100" aria-required="true" aria-describedby="f-email-note"' +
             ' placeholder="' + esc(t("form.email.placeholder")) + '" value="' + esc(d.email) + '">'
         }) +
 
@@ -693,20 +695,22 @@
   function setFieldError(field, key) {
     var err = $("#f-" + field + "-err");
     if (!err) return;
-    var hintId = $("#f-" + field + "-hint") ? "f-" + field + "-hint" : ($("#f-" + field + "-note") ? "f-" + field + "-note" : "");
+    var note = $("#f-" + field + "-note");
+    var hintId = [$("#f-" + field + "-hint") ? "f-" + field + "-hint" : "", note ? note.id : ""].filter(Boolean).join(" ");
+    var same = !!(key && note && note.classList.contains("field__note") && key === ERROR_KEYS[field]);   // 상시 문구와 같은 오류
     var group = !!GROUP_FIELDS[field];
     var targets = group ? $all('input[name="' + field + '"]') : [$("#f-" + field)];
     var wrap = $('[data-field="' + field + '"]');
     if (key) {
-      err.innerHTML = icon("alert") + "<span>" + esc(t(key)) + "</span>";
-      err.hidden = false;
+      err.innerHTML = same ? "" : icon("alert") + "<span>" + esc(t(key)) + "</span>";
+      err.hidden = same;
       if (wrap) wrap.classList.add("is-invalid");
     } else {
       err.innerHTML = "";
       err.hidden = true;
       if (wrap) wrap.classList.remove("is-invalid");
     }
-    var describedBy = [hintId, key ? err.id : ""].filter(Boolean).join(" ");
+    var describedBy = [hintId, key && !same ? err.id : ""].filter(Boolean).join(" ");
     if (group) {
       // 묶음(fieldset·radiogroup·group)에도 안내 + 오류
       var box = $("#f-" + field);
