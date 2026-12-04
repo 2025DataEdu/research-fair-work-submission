@@ -305,8 +305,11 @@ function smsProviderSend_(provider, phone, text) {
 }
 
 /* ================= 메일 =================
-   api 프로젝트는 '나로 실행'이라 배포한 계정 이름으로 MailApp 이 보낸다(하루 한도는 계정 종류에 따라 다름 —
-   관리자 화면 '메일' 현황에 남은 한도가 보인다). 관리자 웹앱은 접속한 사용자로 실행되므로 메일을 보내지 않는다.
+   api 프로젝트는 '나로 실행'이라 배포한 계정(2024databus@gmail.com) 이름으로 보낸다. 관리자 웹앱은 접속한 사용자로 실행되므로 메일을 보내지 않는다.
+   발송 경로 (2026-12-04): 개인 Gmail 계정은 MailApp 이 하루 100명까지라, Gmail API(고급 서비스 Gmail)로 먼저 보낸다.
+   Gmail API 는 MailApp 100명에서 빠지지 않는다(2026-12-04 운영 계정 시험: MailApp 남은 한도 99 → Gmail API 발송 뒤 99 → MailApp 발송 뒤 98). 대신 Gmail 계정 자체 한도(하루 약 500통)를 쓰므로
+   최근 24시간 기준 Gmail API 400통 → 다 차면 MailApp 50통 → 둘 다 차면 기다린다(합 450, 500 아래 여유 50). 오래된 기록이 24시간을 넘겨 빠지면 다시 Gmail API 부터.
+   센 기록은 스크립트 속성 MAIL_SENT_LOG(분 단위 개수)에 잠금 안에서 남긴다. 관리자 화면 '남은 하루 한도' = 이 두 경로에 남은 수.
    - 확인 메일: submit 성공 뒤 잠금 밖에서 바로. 결과(보낸 시각 / ERR … / SKIP)를 신청 탭 '확인메일' 칸에 남긴다.
    - 매시간 트리거 mailJobs: 실패·누락된 확인 메일 재시도 + 예약 시각(reminderAt) 뒤 리마인드 메일.
    메일 칸은 이 프로젝트만 쓰고(writeReg_ 는 메일 칸을 건드리지 않음), 쓸 때는 스크립트 잠금 안에서 한꺼번에 쓴다. */
@@ -317,6 +320,9 @@ var MAIL_RETRY_DAYS = 3;                  // 확인 메일 재시도: 신청일�
 var MAIL_RETRY_MIN_AGE_MS = 10 * 60000;   // 방금 들어온 신청은 submit 이 보내는 중일 수 있어 10분 뒤부터 재시도
 var MAIL_BUDGET_MS = 4 * 60000;           // 한 번 실행에 4분까지만 보낸다(Apps Script 실행 한도 6분)
 var MAIL_FLUSH_EVERY = 20;                // 이만큼 보낼 때마다 시트에 몰아서 기록
+var MAIL_CAP_GMAIL = 400;                 // 최근 24시간 Gmail API 로 보낼 수 있는 수
+var MAIL_CAP_MAILAPP = 50;                // Gmail API 가 다 찼을 때(또는 실패했을 때) MailApp 으로 더 보낼 수 있는 수
+var MAIL_LOG_KEY = 'MAIL_SENT_LOG';       // 스크립트 속성: { g: [[분, 개수]…], m: [[분, 개수]…] } — 24시간 지난 칸은 지운다
 var MAIL_TEXT = {
   ko: {
     confirmSubject: '[2026 JBNU 리서치페어 위크] 참가 신청이 접수됐어요 ({no})',
@@ -421,25 +427,102 @@ function mailContent_(r, cfg, kind) {
   return { subject: subject, text: t.join('\n'), html: h.join('') };
 }
 
-/** 메일 한 통 발송. 돌려주는 값 = 메일 칸에 남길 값: 보낸 시각(ISO) | 'ERR ' + 이유(80자까지) | 'SKIP'(이메일 없음). 예외는 던지지 않는다. */
+/** 메일 한 통 발송. 돌려주는 값 = 메일 칸에 남길 값: 보낸 시각(ISO) | 'ERR ' + 이유(80자까지) | 'SKIP'(이메일 없음)
+    | 'WAIT'(24시간 발송 한도가 차서 안 보냄 — 칸에 쓰지 않는다, 다음 mailJobs 가 이어서). 예외는 던지지 않는다.
+    경로: Gmail API(400통) → MailApp(50통). Gmail API 가 실패하면 MailApp 50통 안에서 다시 보낸다. mailLastVia_ 에 실제 경로를 남긴다. */
+var mailLastVia_ = '';
 function sendMail_(r, cfg, kind) {
+  mailLastVia_ = '';
   if (!r.email) return 'SKIP';
-  try {
-    var m = mailContent_(r, cfg, kind);
-    var opt = { to: r.email, subject: m.subject, body: m.text, htmlBody: m.html, name: MAIL_FROM_NAME[r.lang === 'en' ? 'en' : 'ko'] };
-    var reply = normEmail_((cfg.contact || {}).email);
-    if (reply && emailOk_(reply)) opt.replyTo = reply;
-    MailApp.sendEmail(opt);
-    return kstIso_();
-  } catch (err) {
+  var fail = function (err) {
     var why = String(err && err.message ? err.message : err).replace(/\s+/g, ' ').trim();
     console.error('메일 발송 실패(' + kind + ', ' + r.receiptNo + ', ' + maskEmail_(r.email) + '): ' + why);
     return ('ERR ' + why).slice(0, 80);
+  };
+  var opt;
+  try {
+    var m = mailContent_(r, cfg, kind);
+    opt = { to: r.email, subject: m.subject, body: m.text, htmlBody: m.html, name: MAIL_FROM_NAME[r.lang === 'en' ? 'en' : 'ko'] };
+    var reply = normEmail_((cfg.contact || {}).email);
+    if (reply && emailOk_(reply)) opt.replyTo = reply;
+  } catch (err) { return fail(err); }
+  var via = mailReserve_('');
+  if (!via) return 'WAIT';
+  if (via === 'gmail') {
+    try { gmailApiSend_(opt); mailLastVia_ = 'gmail'; return kstIso_(); }
+    catch (err) {
+      console.warn('Gmail API 발송 실패 → MailApp 으로 다시(' + r.receiptNo + '): ' + String(err && err.message ? err.message : err).slice(0, 160));
+      via = mailReserve_('mailapp');
+      if (!via) return fail(err);
+    }
   }
+  try { MailApp.sendEmail(opt); mailLastVia_ = 'mailapp'; return kstIso_(); }
+  catch (err) { return fail(err); }
 }
-/** 남은 하루 메일 한도. 알 수 없으면 null */
+
+/* ── 24시간 발송 기록 (스크립트 속성 MAIL_SENT_LOG) ── */
+function mailLogRead_(props, nowMin) {
+  var log = null;
+  try { log = JSON.parse(props.getProperty(MAIL_LOG_KEY) || 'null'); } catch (err) { log = null; }
+  var keep = function (list) { return (Array.isArray(list) ? list : []).filter(function (e) { return Array.isArray(e) && e[0] > nowMin - 1440 && e[1] > 0; }); };
+  return { g: keep(log && log.g), m: keep(log && log.m) };
+}
+function mailLogSum_(list) { return list.reduce(function (n, e) { return n + e[1]; }, 0); }
+/** MailApp 자체의 남은 하루 한도(100명 기준). 알 수 없으면 null */
+function mailAppQuota_() {
+  try { return MailApp.getRemainingDailyQuota(); } catch (err) { console.warn('MailApp 한도 확인 실패: ' + err); return null; }
+}
+/** 보낼 경로 하나를 잡고 기록한다: 'gmail' | 'mailapp' | ''(둘 다 참). only === 'mailapp' 이면 MailApp 만 본다.
+    여러 실행(신청 직후 확인 메일 · 매시간 작업)이 함께 세도 넘지 않게 스크립트 잠금 안에서. 잠금을 못 잡으면 '' (다음에 다시) */
+function mailReserve_(only) {
+  try {
+    return withLock_(function () {
+      var props = PropertiesService.getScriptProperties(), now = Math.floor(Date.now() / 60000);
+      var log = mailLogRead_(props, now), via = '';
+      if (only !== 'mailapp' && mailLogSum_(log.g) < MAIL_CAP_GMAIL) via = 'gmail';
+      else if (mailLogSum_(log.m) < MAIL_CAP_MAILAPP) { var q = mailAppQuota_(); if (q == null || q > 0) via = 'mailapp'; }
+      if (!via) return '';
+      var list = via === 'gmail' ? log.g : log.m, last = list[list.length - 1];
+      if (last && last[0] === now) last[1]++; else list.push([now, 1]);
+      props.setProperty(MAIL_LOG_KEY, JSON.stringify(log));
+      return via;
+    }, 10000);
+  } catch (err) { console.warn('메일 발송 기록 잠금 실패: ' + err); return ''; }
+}
+/** 최근 24시간 기준으로 지금 더 보낼 수 있는 수 = Gmail API 남은 수 + MailApp 남은 수(50 과 MailApp 자체 한도 중 작은 쪽). 알 수 없으면 null */
 function mailQuota_() {
-  try { return MailApp.getRemainingDailyQuota(); } catch (err) { console.warn('메일 한도 확인 실패: ' + err); return null; }
+  try {
+    var log = mailLogRead_(PropertiesService.getScriptProperties(), Math.floor(Date.now() / 60000));
+    var g = Math.max(0, MAIL_CAP_GMAIL - mailLogSum_(log.g)), m = Math.max(0, MAIL_CAP_MAILAPP - mailLogSum_(log.m));
+    var q = mailAppQuota_();
+    return g + (q == null ? m : Math.min(m, q));
+  } catch (err) { console.warn('메일 한도 확인 실패: ' + err); return null; }
+}
+
+/** Gmail API(고급 서비스 Gmail)로 한 통. opt = MailApp.sendEmail 과 같은 모양 {to, subject, body, htmlBody, name, replyTo?}.
+    한글 제목·이름은 RFC 2047(UTF-8 B) 로, 본문은 text/plain + text/html 두 갈래(base64, 76자 줄)로 싼다. 실패하면 예외. */
+function gmailApiSend_(opt) {
+  var b64 = function (s) { return Utilities.base64Encode(s, Utilities.Charset.UTF_8); };
+  var wrap = function (s) { return s.replace(/.{1,76}/g, '$&\r\n').replace(/\r\n$/, ''); };
+  // 인코딩 낱말 하나가 75자를 넘지 않게 12글자씩 나눠 접는다
+  var word = function (s) {
+    var ch = Array.from(String(s)), out = [];
+    for (var i = 0; i < ch.length; i += 12) out.push('=?UTF-8?B?' + b64(ch.slice(i, i + 12).join('')) + '?=');
+    return out.join('\r\n ');
+  };
+  var me = '';
+  try { me = Session.getEffectiveUser().getEmail() || ''; } catch (err) { me = ''; }
+  var boundary = 'rfw-' + Utilities.getUuid().replace(/-/g, '');
+  var head = [];
+  if (me) head.push('From: ' + word(opt.name || '') + ' <' + me + '>');
+  head.push('To: ' + opt.to);
+  if (opt.replyTo) head.push('Reply-To: ' + opt.replyTo);
+  head.push('Subject: ' + word(opt.subject), 'MIME-Version: 1.0', 'Content-Type: multipart/alternative; boundary="' + boundary + '"');
+  var part = function (type, text) {
+    return ['--' + boundary, 'Content-Type: ' + type + '; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', wrap(b64(text))].join('\r\n');
+  };
+  var mime = head.join('\r\n') + '\r\n\r\n' + part('text/plain', opt.body) + '\r\n' + part('text/html', opt.htmlBody) + '\r\n--' + boundary + '--';
+  return Gmail.Users.Messages.send({ raw: Utilities.base64EncodeWebSafe(mime, Utilities.Charset.UTF_8).replace(/=+$/, '') }, 'me');
 }
 
 /** submit 직후: 확인 메일을 보내고(설정이 꺼져 있으면 SKIP) 결과를 '확인메일' 칸에 남긴다. 실패해도 예외를 던지지 않는다.
@@ -447,6 +530,7 @@ function mailQuota_() {
 function sendConfirmNow_(ss, r, cfg) {
   try {
     var v = cfg && cfg.confirmMail ? sendMail_(r, cfg, 'confirm') : 'SKIP';
+    if (v === 'WAIT') { r.mailConfirm = ''; console.warn('확인 메일: 24시간 발송 한도가 차서 다음 메일 작업 때 보내요(' + r.receiptNo + ')'); return; }
     r.mailConfirm = v;
     withLock_(function () { writeMailCells_(ss, [{ receiptNo: r.receiptNo, row: r._row, key: 'mailConfirm', value: v }]); }, 10000);
   } catch (err) {
@@ -467,7 +551,7 @@ function runMailJobs_(nowMs) {
   cache.put('mail:running', '1', 360);
   var started = Date.now();
   var out = { confirm: 0, reminder: 0, failed: 0, stopped: '' };
-  var lastError = null, pending = [], ss = null, quota = null;
+  var lastError = null, pending = [], ss = null;
   function flush() {
     if (!pending.length) return;
     var batch = pending;
@@ -475,10 +559,9 @@ function runMailJobs_(nowMs) {
     withLock_(function () { writeMailCells_(ss, batch); });
   }
   function send(r, cfg, kind) {
-    if (quota != null && quota <= 0) { out.stopped = 'quota'; return false; }
     if (Date.now() - started > MAIL_BUDGET_MS) { out.stopped = 'time'; return false; }
     var v = sendMail_(r, cfg, kind);
-    if (quota != null && v !== 'SKIP') quota--;
+    if (v === 'WAIT') { out.stopped = 'quota'; return false; }   // 24시간 한도(Gmail API 400 + MailApp 50)가 찼다
     if (/^ERR/.test(v)) { out.failed++; lastError = r.receiptNo + ': ' + v.slice(4); }
     else if (v !== 'SKIP') out[kind]++;
     pending.push({ receiptNo: r.receiptNo, row: r._row, key: kind === 'reminder' ? 'mailReminder' : 'mailConfirm', value: v });
@@ -489,7 +572,6 @@ function runMailJobs_(nowMs) {
     ss = rfwSpreadsheet_();
     var cfg = readConfig_(ss);
     var regs = activeRegs_(readRegs_(ss));
-    quota = mailQuota_();
     if (cfg.confirmMail) {
       var since = nowMs - MAIL_RETRY_DAYS * 86400000, until = nowMs - MAIL_RETRY_MIN_AGE_MS;
       for (var i = 0; i < regs.length; i++) {
@@ -505,7 +587,7 @@ function runMailJobs_(nowMs) {
         if (!send(regs[j], cfg, 'reminder')) break;
       }
     }
-    if (out.stopped === 'quota') lastError = '하루 메일 한도를 다 써서 멈췄어요. 남은 발송은 다음 실행 때 이어서 해요.';
+    if (out.stopped === 'quota') lastError = '최근 24시간 메일 한도(450통)를 다 써서 멈췄어요. 남은 발송은 다음 실행 때 이어서 해요.';
   } catch (err) {
     lastError = String(err && err.message ? err.message : err).slice(0, 200);
     console.error('메일 작업 오류: ' + (err && err.stack ? err.stack : err));
@@ -528,10 +610,9 @@ function runMailJobs_(nowMs) {
 
 /** 편집기에서 실행: 실행한 계정 주소로 확인 메일·리마인드 메일 예시 두 통을 보내고 남은 하루 한도를 로그에 남긴다.
     신청 탭은 건드리지 않는다. 남은 한도는 관리자 화면에서도 보이게 _mailStatus 의 quota·checkedAt 만 고친다. */
-function testMail() {
-  // 받는 주소: 스크립트 속성 TEST_MAIL_TO → 실행한 계정 → 접속 계정 → 시트 소유자 순으로 찾는다
-  // (개인 Gmail 계정은 권한 설정에 따라 getEffectiveUser().getEmail() 이 빈 값일 수 있다)
-  var ss = rfwSpreadsheet_(), cfg = readConfig_(ss);
+// 시험 메일 받는 주소: 스크립트 속성 TEST_MAIL_TO → 실행한 계정 → 접속 계정 → 시트 소유자 순으로 찾는다
+// (개인 Gmail 계정은 권한 설정에 따라 getEffectiveUser().getEmail() 이 빈 값일 수 있다)
+function testMailTo_(ss) {
   var to = normEmail_(prop_('TEST_MAIL_TO'));
   [function () { return Session.getEffectiveUser().getEmail(); },
    function () { return Session.getActiveUser().getEmail(); },
@@ -542,6 +623,12 @@ function testMail() {
   if (!to || !emailOk_(to)) {
     throw new Error('받을 주소를 찾지 못했어요. 프로젝트 설정 → 스크립트 속성에 TEST_MAIL_TO(받을 이메일 주소)를 넣고 다시 실행해 주세요.');
   }
+  return to;
+}
+
+function testMail() {
+  var ss = rfwSpreadsheet_(), cfg = readConfig_(ss);
+  var to = testMailTo_(ss);
   var p1 = (cfg.program.day1.items[0] || {}).id, p2 = (cfg.program.day2.items[0] || {}).id;
   var sample = {
     receiptNo: 'RF26-0000-0000', name: '홍길동(예시)', org: '컴퓨터공학과', email: to, lang: 'ko', token: 'example-token',
@@ -550,10 +637,11 @@ function testMail() {
   };
   ['confirm', 'reminder'].forEach(function (kind) {
     var v = sendMail_(sample, cfg, kind);
-    Logger.log((kind === 'confirm' ? '확인 메일' : '리마인드 메일') + ' 예시 → ' + to + ': ' + (/^ERR/.test(v) ? '실패 ' + v.slice(4) : '보냄'));
+    Logger.log((kind === 'confirm' ? '확인 메일' : '리마인드 메일') + ' 예시 → ' + to + ': ' +
+      (/^ERR/.test(v) ? '실패 ' + v.slice(4) : v === 'WAIT' ? '24시간 한도가 차서 못 보냄' : '보냄 (' + (mailLastVia_ === 'gmail' ? 'Gmail API' : 'MailApp') + ')'));
   });
   var q = mailQuota_();
-  Logger.log('남은 하루 메일 한도: ' + (q == null ? '알 수 없음' : q + '통') + '. 예시 속 수정 링크는 예시용이라 열리지 않아요.');
+  Logger.log('남은 하루 메일 한도: ' + (q == null ? '알 수 없음' : q + '통') + ' (최근 24시간 Gmail API ' + MAIL_CAP_GMAIL + ' + MailApp ' + MAIL_CAP_MAILAPP + '통 기준). 예시 속 수정 링크는 예시용이라 열리지 않아요.');
   try {
     var st = cfg._mailStatus || { quota: null, checkedAt: null, lastRunAt: null, lastError: null };
     st.quota = q; st.checkedAt = kstIso_();

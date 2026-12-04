@@ -96,6 +96,30 @@ class FakeBook {
   }
 }
 
+
+// Gmail API 로 보낸 MIME 원문 → {to, subject, body, htmlBody, name, replyTo, from} (gmailApiSend_ 가 만드는 모양만 푼다)
+function parseMime(src) {
+  if (/[^\x00-\x7f]/.test(src)) throw new Error('MIME 원문에 ASCII 아닌 글자');
+  const [headRaw, ...rest] = src.split('\r\n\r\n');
+  const head = {};
+  headRaw.replace(/\r\n[ \t]+/g, ' ').split('\r\n').forEach((l) => { const i = l.indexOf(':'); head[l.slice(0, i).toLowerCase()] = l.slice(i + 1).trim(); });
+  const words = (v) => String(v || '').replace(/\?=\s+=\?/g, '?==?').replace(/=\?UTF-8\?B\?([^?]*)\?=/g, (m, b) => Buffer.from(b, 'base64').toString('utf8'));
+  const boundary = /boundary="([^"]+)"/.exec(head['content-type'] || '')[1];
+  const parts = {};
+  rest.join('\r\n\r\n').split('--' + boundary).forEach((p) => {
+    const t = /Content-Type: (text\/(?:plain|html))/.exec(p);
+    if (!t) return;
+    const body = p.split('\r\n\r\n').slice(1).join('').replace(/\r\n/g, '');
+    if (/[^A-Za-z0-9+/=]/.test(body)) throw new Error('본문 base64 형식 오류');
+    if (p.split('\r\n').some((line) => line.length > 998)) throw new Error('998자 넘는 줄');
+    parts[t[1]] = Buffer.from(body, 'base64').toString('utf8');
+  });
+  const from = /^(.*) <([^>]+)>$/.exec(head.from || '') || [];
+  const out = { to: head.to, subject: words(head.subject), body: parts['text/plain'], htmlBody: parts['text/html'], name: words(from[1]), from: from[2] || '' };
+  if (head['reply-to']) out.replyTo = head['reply-to'];
+  return out;
+}
+
 function makeProject(name, files, opts) {
   const props = new Map(Object.entries(opts.props || {}));
   const cache = new Map();
@@ -103,7 +127,9 @@ function makeProject(name, files, opts) {
   const state = { user: '', lockOwned: 0 };
   const triggers = [];
   // 가짜 MailApp: 보낸 메일을 모으고, 하루 한도를 한 통마다 1 줄인다. fail(opt) 가 참이면 그 메일은 예외.
-  const mail = { quota: 1000, sent: [], fail: null };
+  // 가짜 Gmail API: raw(MIME)를 풀어 MailApp 과 같은 모양 {to, subject, body, htmlBody, name, replyTo, from} 에 via:'gmail' 을 붙여 같은 sent 에 모은다.
+  // gmailDown 이 참이면 Gmail API 는 모두 예외, fail(opt) 가 참이면 그 메일도 예외.
+  const mail = { quota: 1000, sent: [], fail: null, gmailDown: false, raws: [] };
   const ctx = {
     console: {
       log: (...a) => logs.push(a.join(' ')), info: (...a) => logs.push(a.join(' ')),
@@ -163,8 +189,25 @@ function makeProject(name, files, opts) {
         if (alg !== 'SHA_256') throw new Error('지원하지 않는 알고리즘');
         return Array.from(crypto.createHash('sha256').update(String(s), 'utf8').digest()).map((b) => (b > 127 ? b - 256 : b));
       },
-      base64EncodeWebSafe: (bytes) => Buffer.from(bytes.map((b) => b & 255)).toString('base64').replace(/\+/g, '-').replace(/\//g, '_'),
+      base64Encode: (d) => (typeof d === 'string' ? Buffer.from(d, 'utf8') : Buffer.from(d.map((b) => b & 255))).toString('base64'),
+      base64EncodeWebSafe: (d) => (typeof d === 'string' ? Buffer.from(d, 'utf8') : Buffer.from(d.map((b) => b & 255))).toString('base64').replace(/\+/g, '-').replace(/\//g, '_'),
       sleep: () => {}
+    },
+    Gmail: {
+      Users: {
+        Messages: {
+          send: (res, user) => {
+            if (user !== 'me' || !res || typeof res.raw !== 'string') throw new Error('Gmail.send 인자 형식 오류');
+            if (mail.gmailDown) throw new Error('GoogleJsonResponseException: Gmail API 일시 오류');
+            if (/[^A-Za-z0-9_-]/.test(res.raw)) throw new Error('raw 는 패딩 없는 base64url 이어야 함');
+            mail.raws.push(res.raw);
+            const opt = parseMime(Buffer.from(res.raw.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8'));
+            if (mail.fail && mail.fail(opt)) throw new Error('Invalid To header: ' + opt.to);
+            mail.sent.push(Object.assign(opt, { via: 'gmail' }));
+            return { id: 'g' + mail.sent.length };
+          }
+        }
+      }
     },
     MailApp: {
       sendEmail: (opt) => {
@@ -306,6 +349,11 @@ check('프로그램 기본 4행 (날마다 세션 2개)', progRows === 5, progRo
 const key1 = api.props.get('GAS_KEY');
 api.ctx.setup();
 check('setup 재실행: 설정·프로그램 그대로, 키 유지', tab('설정').getLastRow() === confRows && tab('프로그램').getLastRow() === progRows && api.props.get('GAS_KEY') === key1);
+// 메일 발송 한도: 실제 값은 Gmail API 400 + MailApp 50. 이 테스트는 메일을 수백 통 보내므로 따로 시험하는 곳(메일 mailJobs 절) 말고는 크게 둔다.
+// 보내는 계정 주소: 실제 웹앱은 배포한 계정(나로 실행) — Gmail API 의 From 에 쓴다.
+check('메일 한도 상수 400 · 50', api.ctx.MAIL_CAP_GMAIL === 400 && api.ctx.MAIL_CAP_MAILAPP === 50);
+api.ctx.MAIL_CAP_GMAIL = 1e6;
+api.state.user = 'rfw-sender@example.com';
 
 section('admin setup()');
 as(ADMIN);
@@ -1183,6 +1231,7 @@ section('메일: 확인 메일 내용 · 이스케이프 · 영문 · 회신 주
   const x = post({ action: 'submit', ...person({ name: `<b>김&"'</b>`, org: '<script>alert(1)</script>', email: 'esc@example.com' }) });
   const m = lastMail();
   check('이스케이프 신청 저장', x.ok && m.to === 'esc@example.com', x);
+  check('확인 메일은 Gmail API 로: 보내는 주소·이름', m.via === 'gmail' && m.from === 'rfw-sender@example.com' && m.name === '2026 JBNU 리서치페어 위크' && api.ctx.mailLastVia_ === 'gmail', { via: m.via, from: m.from, name: m.name });
   check('HTML 본문: 사용자 값 태그가 그대로 들어가지 않음', !m.htmlBody.includes('<script>') && !m.htmlBody.includes('<b>김') &&
     m.htmlBody.includes('&lt;script&gt;alert(1)&lt;/script&gt;') && m.htmlBody.includes('&lt;b&gt;김&amp;&quot;&#39;&lt;/b&gt;'), m.htmlBody);
   check('HTML 본문: 흰 바탕·강조색·인라인 스타일, 스크립트 없음', /background:#ffffff/.test(m.htmlBody) && m.htmlBody.includes('#C62931') && !/<script|<style|class=/.test(m.htmlBody));
@@ -1253,18 +1302,53 @@ section('메일: mailJobs 확인 메일 재시도 · 리마인드 · 한도 · �
   const total = want();
   check('리마인드 대상 있음', total > 5, total);
   check('리마인드: 예약 시각 전에는 안 보냄', run('2026-12-21T09:59:00+09:00').reminder === 0 && want() === total);
-  M.quota = 3;
+  const caps = [api.ctx.MAIL_CAP_GMAIL, api.ctx.MAIL_CAP_MAILAPP];
+  api.props.delete('MAIL_SENT_LOG');
+  api.ctx.MAIL_CAP_GMAIL = 2; api.ctx.MAIL_CAP_MAILAPP = 1;
+  const s1 = M.sent.length;
   const q1 = run('2026-12-21T12:00:00+09:00');
-  check('리마인드: 하루 한도가 0 이 되면 멈춤', q1.reminder === 3 && q1.stopped === 'quota' && want() === total - 3 && M.quota === 0, q1);
+  check('리마인드: 24시간 한도(Gmail API 2 → MailApp 1)가 차면 멈춤', q1.reminder === 3 && q1.stopped === 'quota' && want() === total - 3 &&
+    M.sent.slice(s1).map((x) => x.via || 'mailapp').join() === 'gmail,gmail,mailapp', { q1, via: M.sent.slice(s1).map((x) => x.via || 'mailapp') });
   const st1 = plain(api.ctx.readConfig_(book))._mailStatus;
-  check('_mailStatus: 한도 0·멈춘 이유 기록', st1 && st1.quota === 0 && ISO_RE.test(st1.checkedAt) && ISO_RE.test(st1.lastRunAt) && /한도/.test(st1.lastError), st1);
+  check('_mailStatus: 한도 0·멈춘 이유 기록', st1 && st1.quota === 0 && ISO_RE.test(st1.checkedAt) && ISO_RE.test(st1.lastRunAt) && /450통/.test(st1.lastError), st1);
   const sm1 = A('adminGetSummary').data.mail;
   check('summary.mail: 한도·마지막 실행·오류', sm1.quota === 0 && sm1.quotaCheckedAt === st1.checkedAt && sm1.lastRunAt === st1.lastRunAt && sm1.lastError === st1.lastError, sm1);
+  // 24시간이 지난 기록은 빠진다 → 다시 Gmail API 부터
+  const nowMin = Math.floor(Date.now() / 60000);
+  api.props.set('MAIL_SENT_LOG', JSON.stringify({ g: [[nowMin - 1440, 2]], m: [[nowMin - 1441, 1]] }));
+  check('24시간 지난 기록은 빠짐 → 다시 Gmail API', api.ctx.mailReserve_('') === 'gmail' && JSON.parse(api.props.get('MAIL_SENT_LOG')).g.length === 1 && JSON.parse(api.props.get('MAIL_SENT_LOG')).m.length === 0);
+  api.props.set('MAIL_SENT_LOG', JSON.stringify({ g: [[nowMin - 1439, 2]], m: [] }));
+  check('24시간 안 기록은 그대로 → MailApp', api.ctx.mailReserve_('') === 'mailapp' && api.ctx.mailReserve_('') === '');
+  api.props.set('MAIL_SENT_LOG', JSON.stringify({ g: [[nowMin, 2]], m: [] }));
+  M.quota = 0;
+  check('MailApp 자체 한도가 0 이면 MailApp 도 안 씀', api.ctx.mailReserve_('') === '' && api.ctx.mailQuota_() === 0);
   M.quota = 1000;
+  api.props.set('MAIL_SENT_LOG', 'not json');
+  check('기록이 깨져 있으면 빈 기록으로', api.ctx.mailReserve_('') === 'gmail' && api.ctx.mailQuota_() === 1 + 1);
+  // 신청 직후 확인 메일이 한도에 걸리면 칸을 비운 채로 두고, 다음 mailJobs 가 보낸다
+  api.props.set('MAIL_SENT_LOG', JSON.stringify({ g: [[nowMin, 2]], m: [[nowMin, 1]] }));
+  const w = post({ action: 'submit', ...person({ email: 'wait@example.com' }) }).data;
+  check('한도가 찬 때 신청: 신청은 성공, 확인메일 칸은 빈 칸', !!w && regCell(w.receiptNo, 17) === '' && !M.sent.some((x) => x.to === 'wait@example.com'));
+  api.props.delete('MAIL_SENT_LOG');
+  // Gmail API 가 실패하면 MailApp(50통 안)으로 다시
+  M.gmailDown = true;
+  const s2 = M.sent.length;
+  const fb = api.ctx.sendMail_({ email: 'fb@example.com', receiptNo: 'RF26-0000-0001', name: '대체', lang: 'ko', token: 't', programs: [], day: '' }, plain(api.ctx.RFW_DEFAULT_CONFIG), 'confirm');
+  M.gmailDown = false;
+  const fbLog = JSON.parse(api.props.get('MAIL_SENT_LOG'));
+  check('Gmail API 실패 → MailApp 으로 보냄(두 경로 모두 셈)', ISO_RE.test(fb) && M.sent.length === s2 + 1 && !M.sent[s2].via && M.sent[s2].to === 'fb@example.com' &&
+    fbLog.g[0][1] === 1 && fbLog.m[0][1] === 1 && api.ctx.mailLastVia_ === 'mailapp', { fb, fbLog });
+  api.props.set('MAIL_SENT_LOG', JSON.stringify({ g: [], m: [[nowMin, 1]] }));
+  M.gmailDown = true;
+  const fb2 = api.ctx.sendMail_({ email: 'fb2@example.com', receiptNo: 'RF26-0000-0002', name: '대체', lang: 'ko', token: 't', programs: [], day: '' }, plain(api.ctx.RFW_DEFAULT_CONFIG), 'confirm');
+  M.gmailDown = false;
+  check('Gmail API 실패 + MailApp 도 다 참 → ERR(Gmail 이유)', /^ERR .*Gmail API 일시 오류/.test(fb2) && !M.sent.some((x) => x.to === 'fb2@example.com'), fb2);
+  api.props.delete('MAIL_SENT_LOG');
+  [api.ctx.MAIL_CAP_GMAIL, api.ctx.MAIL_CAP_MAILAPP] = caps;
   api.ctx.MAIL_FLUSH_EVERY = 2;                      // 몇 통마다 몰아 쓰기
   const q2 = run('2026-12-21T13:00:00+09:00');
   api.ctx.MAIL_FLUSH_EVERY = 20;
-  check('리마인드: 다음 실행에서 나머지 이어서(몰아 쓰기)', q2.reminder === total - 3 && q2.stopped === '' && want() === 0 && q2.lastError === null, q2);
+  check('리마인드: 다음 실행에서 나머지 이어서(몰아 쓰기, 한도 시험 중 신청 1건 더)', q2.reminder === total - 3 + 1 && q2.stopped === '' && want() === 0 && q2.lastError === null, q2);
   const canceledRows = A('adminList', { status: 'canceled' }).data.rows;
   check('리마인드: 취소 건은 안 보냄', canceledRows.every((r) => r.mailReminder === ''));
   check('리마인드: 이메일 없는 건은 안 보냄', regCell(z.receiptNo, 18) === '');
@@ -1302,7 +1386,7 @@ section('메일: mailJobs 확인 메일 재시도 · 리마인드 · 한도 · �
   const ms = after.findIndex((r) => r[0] === '_mailStatus');
   check('_mailStatus 행은 하나, 다른 행은 그대로', after.filter((r) => r[0] === '_mailStatus').length === 1 && after.length === before.length &&
     after.every((r, i) => i === ms || deepEq(r, before[i])) && after[ms][2] === '메일 발송 현황 (JSON). 서버가 매시간 기록하니 고치지 마세요');
-  check('_mailStatus 는 관리자 설정 저장으로 지워지지 않음', (() => { A('adminSaveConfig', getCfg()); return confRows().filter((r) => r[0] === '_mailStatus').length === 1 && JSON.parse(confRows()[ms][1]).quota === M.quota; })());
+  check('_mailStatus 는 관리자 설정 저장으로 지워지지 않음', (() => { A('adminSaveConfig', getCfg()); return confRows().filter((r) => r[0] === '_mailStatus').length === 1 && JSON.parse(confRows()[ms][1]).quota === api.ctx.mailQuota_(); })());
   api.cache.clear();
   check('공개 config 에 _mailStatus 없음', !('_mailStatus' in post({ action: 'config' }).data));
 
@@ -1316,7 +1400,7 @@ section('메일: mailJobs 확인 메일 재시도 · 리마인드 · 한도 · �
     confirmPending: rows.filter((r) => r.email && r.mailConfirm === '').length,
     reminderSent: rows.filter((r) => ISO_RE.test(r.mailReminder)).length,
     reminderPending: rows.filter((r) => r.email && r.mailReminder === '').length,
-    quota: M.quota, quotaCheckedAt: sm.quotaCheckedAt, lastRunAt: sm.lastRunAt, lastError: null
+    quota: api.ctx.mailQuota_(), quotaCheckedAt: sm.quotaCheckedAt, lastRunAt: sm.lastRunAt, lastError: null
   };
   check('summary.mail 키·값', deepEq(sm, exp) && ISO_RE.test(sm.quotaCheckedAt) && ISO_RE.test(sm.lastRunAt) && exp.confirmSent > 0 && exp.reminderSent > 0, { got: sm, want: exp });
 
@@ -1328,7 +1412,7 @@ section('메일: mailJobs 확인 메일 재시도 · 리마인드 · 한도 · �
   const two = M.sent.slice(nT);
   check('testMail: 실행 계정으로 확인·리마인드 예시 두 통', two.length === 2 && two.every((x) => x.to === 'runner@example.com') &&
     /참가 신청이 접수됐어요 \(RF26-0000-0000\)/.test(two[0].subject) && /행사 안내/.test(two[1].subject) && two[1].body.includes('행사 자료 보기'), two.map((x) => x.subject));
-  check('testMail: 남은 한도 로그·반환', q === M.quota && api.logs.some((l) => l.includes('남은 하루 메일 한도: ' + M.quota + '통')));
+  check('testMail: 남은 한도 로그·반환·경로', q === api.ctx.mailQuota_() && api.logs.some((l) => l.includes('남은 하루 메일 한도: ' + q + '통')) && api.logs.some((l) => l.includes('보냄 (Gmail API)')));
   check('testMail: 신청 탭 그대로', JSON.stringify([...tab('신청').cells]) === regSnap);
   api.state.user = '';
   let tmErr = ''; try { api.ctx.testMail(); } catch (e) { tmErr = e.message; }

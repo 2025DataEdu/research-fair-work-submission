@@ -533,7 +533,7 @@
     function n(v) { return v == null ? '–' : fmtN(v); }
     var failed = m.confirmFailed ? '<span class="tag tag--warn">' + fmtN(m.confirmFailed) + '</span>' : n(m.confirmFailed);
     var remindSub = m.reminderAt ? '예약 ' + fmtCloseAt(m.reminderAt) : '예약 없음';
-    var quota = m.quota == null ? NA : '<b class="tnum">' + fmtN(m.quota) + '</b>통' + (m.quota <= 0 ? ' <span class="tag tag--warn">오늘 한도를 다 썼어요 · 다음 시간에 이어서 보내요</span>' : '') +
+    var quota = m.quota == null ? NA : '<b class="tnum">' + fmtN(m.quota) + '</b>통' + (m.quota <= 0 ? ' <span class="tag tag--warn">한도를 다 썼어요 · 자리가 나는 대로 이어서 보내요</span>' : '') +
       (m.quotaCheckedAt ? ' <span class="muted">· ' + esc(fmtCloseAt(m.quotaCheckedAt)) + ' 확인</span>' : '');
     box.innerHTML =
       '<div class="table-wrap table-wrap--compact"><table class="data-table data-table--plain conv-table mail-table">' +
@@ -545,7 +545,8 @@
       '<td class="num">' + n(m.reminderSent) + '</td><td class="num">–</td><td class="num">' + n(m.reminderPending) + '</td></tr>' +
       '</tbody></table></div>' +
       '<dl class="dl mail-dl">' +
-      '<dt>남은 하루 한도</dt><dd>' + quota + '</dd>' +
+      // 최근 24시간 기준 Gmail API 400통 + 넘치면 MailApp 50통 (api 프로젝트 2026-12-04)
+      '<dt>남은 하루 한도</dt><dd>' + quota + ' <span class="muted">(최근 24시간 450통 기준)</span></dd>' +
       '<dt>마지막 발송 작업</dt><dd>' + (m.lastRunAt ? '<span class="tnum">' + esc(fmtCloseAt(m.lastRunAt)) + '</span>' : NA) + '</dd>' +
       '<dt>행사 자료 링크</dt><dd>' + (m.materialsUrl ? '<a href="' + esc(m.materialsUrl) + '" target="_blank" rel="noopener">' + esc(m.materialsUrl) + '<span class="sr-only"> (새 창)</span></a>' : '<span class="muted">넣지 않음 · 리마인드 메일에 자료 링크가 빠져요</span>') + '</dd>' +
       (m.lastError ? '<dt>최근 오류</dt><dd class="form-msg is-error">' + esc(m.lastError) + '</dd>' : '') +
