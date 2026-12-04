@@ -316,6 +316,9 @@ function smsProviderSend_(provider, phone, text) {
 var MAIL_FROM_NAME = { ko: '2026 JBNU 리서치페어 위크', en: '2026 JBNU Research Fair Week' };
 var MAIL_EVENT_END = '2026-12-23T18:00:00+09:00';   // 리마인드는 이 시각 전까지만 보낸다
 var MAIL_ACCENT = '#C62931';   // 2026 키비주얼 빨강 (참가자 화면 --accent 와 같음), 흰 바탕 5.6:1
+// 메일 그림은 접수 페이지(Cloudflare Pages)에 올린 파일을 주소로 부른다 — 메일에는 파일을 붙이지 않는다(가볍게, 스팸 점수 낮게).
+// mail-header.jpg = 공유 미리보기 그림(og-image)에서 아래 언덕을 잘라낸 1200×540. 그림을 막는 메일 앱에서도 글로 다 읽히게 그림은 꾸밈만.
+var MAIL_ASSET_BASE = 'https://rfw2026.pages.dev/assets/';
 var MAIL_RETRY_DAYS = 3;                  // 확인 메일 재시도: 신청일시가 3일 이내인 건만
 var MAIL_RETRY_MIN_AGE_MS = 10 * 60000;   // 방금 들어온 신청은 submit 이 보내는 중일 수 있어 10분 뒤부터 재시도
 var MAIL_BUDGET_MS = 4 * 60000;           // 한 번 실행에 4분까지만 보낸다(Apps Script 실행 한도 6분)
@@ -332,7 +335,9 @@ var MAIL_TEXT = {
     receipt: '접수번호', name: '이름', aff: '소속', ptype: '참여자 유형', day: '참석일', programs: '참석 프로그램',
     dayNone: '미정 — 정해지면 아래 링크에서 고를 수 있어요', progNone: '선택 안 함',
     whenWhere: '일시·장소', event: '2026년 12월 22일(화)~23일(수) · 전북대학교 진수당',
-    benefits: '사전등록 혜택', materials: '행사 자료 보기', edit: '신청 내용 확인·수정·취소', contact: '문의', contactName: '운영사무국'
+    benefits: '사전등록 혜택', materials: '행사 자료 보기', edit: '신청 내용 확인·수정·취소', contact: '문의', contactName: '운영사무국',
+    eyebrowConfirm: '참가 신청 완료', eyebrowReminder: '행사 안내', headerAlt: '2026 JBNU 리서치페어 위크 · 2026. 12. 22.(화) – 12. 23.(수) · 전북대학교 진수당',
+    logoAlt: '전북대학교', footNote: '이 메일은 2026 JBNU 리서치페어 위크 참가 신청 페이지에서 신청하신 분께 보내 드렸어요.'
   },
   en: {
     confirmSubject: '[2026 JBNU Research Fair Week] Registration confirmed ({no})',
@@ -342,7 +347,9 @@ var MAIL_TEXT = {
     receipt: 'Registration No.', name: 'Name', aff: 'Affiliation', ptype: 'Participant type', day: 'Date', programs: 'Programs',
     dayNone: 'Not decided yet — you can choose later using the link below', progNone: 'None selected',
     whenWhere: 'Date & venue', event: 'Tue, Dec 22 – Wed, Dec 23, 2026 · Jinsudang, Jeonbuk National University',
-    benefits: 'Pre-registration benefits', materials: 'View event materials', edit: 'View, edit or cancel your registration', contact: 'Contact', contactName: 'Secretariat'
+    benefits: 'Pre-registration benefits', materials: 'View event materials', edit: 'View, edit or cancel your registration', contact: 'Contact', contactName: 'Secretariat',
+    eyebrowConfirm: 'Registration confirmed', eyebrowReminder: 'Event reminder', headerAlt: '2026 JBNU Research Fair Week · Dec 22–23, 2026 · Jinsudang, Jeonbuk National University',
+    logoAlt: 'Jeonbuk National University', footNote: 'You are receiving this email because you registered on the 2026 JBNU Research Fair Week page.'
   }
 };
 
@@ -397,32 +404,61 @@ function mailContent_(r, cfg, kind) {
   t.push('', T.edit + ': ' + link);
   if (contactText) t.push('', T.contact + ': ' + contactText);
 
-  // HTML (인라인 스타일, 흰 바탕, 강조색 하나)
-  var cell = 'padding:8px 0;border-top:1px solid #e5e5e5;vertical-align:top;';
+  // HTML (2026-12-04 디자인) — 메일 앱 호환: 표 배치 · 인라인 스타일 · 웹 글꼴 없음 · 600px 카드(휴대폰에서는 화면 폭).
+  // 연한 회색 바탕 위 흰 카드: 진수당 머리 그림 → 머리말(빨강 작은 글씨)·인사 → 접수번호 상자 → 신청 내용 표 → 일시·장소 → 혜택 상자 → 버튼 → 꼬리(로고·문의)
+  var FONT = "font-family:'Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',Arial,sans-serif;";
+  var PINK = '#FDF1F2', PINK_LINE = '#F4D3D6', INK = '#1F1F1F', SUB = '#5C5C5C', LINE = '#ECECEC';
+  var button = function (href, label, solid) {
+    return '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;margin:0 0 12px">' +
+      '<tr><td style="border-radius:8px;' + (solid ? 'background:' + MAIL_ACCENT + ';' : 'background:#ffffff;border:1px solid ' + MAIL_ACCENT + ';') + '">' +
+      '<a href="' + E(href) + '" style="display:inline-block;padding:13px 22px;' + FONT + 'font-size:15px;font-weight:bold;line-height:1.2;text-decoration:none;color:' +
+      (solid ? '#ffffff' : MAIL_ACCENT) + ';border-radius:8px">' + E(label) + '</a></td></tr></table>';
+  };
   var h = [];
-  h.push('<div style="background:#ffffff;color:#1a1a1a;font-family:\'Apple SD Gothic Neo\',\'Malgun Gothic\',Arial,sans-serif;' +
-    'font-size:15px;line-height:1.6;max-width:600px;margin:0 auto;padding:24px 20px">');
-  h.push('<p style="margin:0 0 12px;font-size:13px;font-weight:bold;color:' + MAIL_ACCENT + '">' + E(MAIL_FROM_NAME[lang]) + '</p>');
-  h.push('<p style="margin:0 0 16px">' + E(hello) + '</p>');
-  h.push('<p style="margin:0 0 16px">' + E(T.receipt) + ' <b style="color:' + MAIL_ACCENT + '">' + E(r.receiptNo) + '</b></p>');
-  h.push('<table role="presentation" style="border-collapse:collapse;width:100%;margin:0 0 20px">');
-  rows.forEach(function (x) {
+  h.push('<div style="margin:0;padding:24px 12px;background:#F4F1F1">');
+  h.push('<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;margin:0 auto;border-collapse:separate;' +
+    'background:#ffffff;border:1px solid #E9E2E2;border-radius:14px;overflow:hidden;' + FONT + 'color:' + INK + ';font-size:15px;line-height:1.6">');
+  // 머리 그림
+  h.push('<tr><td style="padding:0;line-height:0;font-size:0"><img src="' + MAIL_ASSET_BASE + 'mail-header.jpg" width="600" alt="' + E(T.headerAlt) + '"' +
+    ' style="display:block;width:100%;max-width:600px;height:auto;border:0;outline:none;text-decoration:none"></td></tr>');
+  // 본문
+  h.push('<tr><td style="padding:28px 28px 8px">');
+  h.push('<p style="margin:0 0 6px;font-size:13px;font-weight:bold;letter-spacing:0.02em;color:' + MAIL_ACCENT + '">' + E(kind === 'reminder' ? T.eyebrowReminder : T.eyebrowConfirm) + '</p>');
+  h.push('<p style="margin:0 0 20px;font-size:18px;font-weight:bold;line-height:1.5;color:' + INK + '">' + E(hello) + '</p>');
+  h.push('<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:separate;margin:0 0 20px">' +
+    '<tr><td style="padding:14px 18px;background:' + PINK + ';border:1px solid ' + PINK_LINE + ';border-radius:10px">' +
+    '<span style="display:block;font-size:13px;color:' + SUB + '">' + E(T.receipt) + '</span>' +
+    '<span style="display:block;font-size:22px;font-weight:bold;letter-spacing:0.03em;color:' + MAIL_ACCENT + '">' + E(r.receiptNo) + '</span></td></tr></table>');
+  var cell = 'padding:10px 0;border-top:1px solid ' + LINE + ';vertical-align:top;font-size:15px;';
+  h.push('<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;margin:0 0 20px">');
+  rows.forEach(function (x, i) {
     var v = Array.isArray(x[1]) ? x[1].map(E).join('<br>') : E(x[1]);
-    h.push('<tr><th style="' + cell + 'text-align:left;font-weight:normal;color:#555;white-space:nowrap;padding-right:16px">' + E(x[0]) +
-      '</th><td style="' + cell + '">' + v + '</td></tr>');
+    var c = cell + (i === rows.length - 1 ? 'border-bottom:1px solid ' + LINE + ';' : '');
+    h.push('<tr><th scope="row" style="' + c + 'width:112px;text-align:left;font-weight:normal;color:' + SUB + ';padding-right:12px">' + E(x[0]) +
+      '</th><td style="' + c + 'color:' + INK + '">' + v + '</td></tr>');
   });
   h.push('</table>');
-  h.push('<p style="margin:0 0 20px"><b>' + E(T.whenWhere) + '</b><br>' + E(T.event) + '</p>');
+  h.push('<p style="margin:0 0 20px"><span style="display:block;font-size:13px;font-weight:bold;color:' + SUB + '">' + E(T.whenWhere) + '</span>' + E(T.event) + '</p>');
   if (benefits.length) {
-    h.push('<p style="margin:0 0 4px"><b>' + E(T.benefits) + '</b></p><ul style="margin:0 0 20px;padding-left:20px">');
-    benefits.forEach(function (b) { h.push('<li>' + E(b) + '</li>'); });
-    h.push('</ul>');
+    h.push('<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:separate;margin:0 0 24px">' +
+      '<tr><td style="padding:16px 18px;background:' + PINK + ';border-radius:10px">' +
+      '<p style="margin:0 0 6px;font-size:14px;font-weight:bold;color:' + MAIL_ACCENT + '">' + E(T.benefits) + '</p>');
+    benefits.forEach(function (b) {
+      h.push('<p style="margin:0 0 4px;padding-left:16px;text-indent:-16px;font-size:14px;color:' + INK + '">' +
+        '<span style="color:' + MAIL_ACCENT + ';font-weight:bold">✓</span>&nbsp;' + E(b) + '</p>');
+    });
+    h.push('</td></tr></table>');
   }
-  if (materials) {
-    h.push('<p style="margin:0 0 12px"><a href="' + E(materials) + '" style="color:' + MAIL_ACCENT + ';font-weight:bold">' + E(T.materials) + '</a></p>');
-  }
-  h.push('<p style="margin:0 0 20px"><a href="' + E(link) + '" style="color:' + MAIL_ACCENT + ';font-weight:bold">' + E(T.edit) + '</a></p>');
-  if (contactText) h.push('<p style="margin:0;font-size:13px;color:#555">' + E(T.contact) + ': ' + E(contactText) + '</p>');
+  // 버튼: 리마인드에 자료 링크가 있으면 그게 주 버튼(빨강), 수정 링크는 테두리 버튼. 그 밖에는 수정 링크가 주 버튼
+  if (materials) h.push(button(materials, T.materials, true));
+  h.push(button(link, T.edit, !materials));
+  h.push('</td></tr>');
+  // 꼬리
+  h.push('<tr><td style="padding:20px 28px 24px;border-top:1px solid ' + LINE + ';background:#FAF8F8">');
+  h.push('<img src="' + MAIL_ASSET_BASE + 'jbnu-logo.png" width="116" height="28" alt="' + E(T.logoAlt) + '" style="display:block;width:116px;height:28px;border:0;margin:0 0 12px">');
+  if (contactText) h.push('<p style="margin:0 0 6px;font-size:13px;color:' + SUB + '">' + E(T.contact) + ': ' + E(contactText) + '</p>');
+  h.push('<p style="margin:0;font-size:12px;line-height:1.5;color:#8A8A8A">' + E(T.footNote) + '</p>');
+  h.push('</td></tr></table>');
   h.push('</div>');
   return { subject: subject, text: t.join('\n'), html: h.join('') };
 }
