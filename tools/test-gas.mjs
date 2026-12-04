@@ -422,7 +422,7 @@ check('토큰 32자 이상', s1.data.token.length >= 32);
   const m = api.mail.sent[api.mail.sent.length - 1];
   check('확인 메일 발송: 받는 사람·제목·보내는 이름', m && m.to === 'hong.gd@example.com' && m.subject === '[2026 JBNU 리서치페어 위크] 참가 신청이 접수됐어요 (' + s1.data.receiptNo + ')' && m.name === '2026 JBNU 리서치페어 위크', m && { to: m.to, subject: m.subject, name: m.name });
   check('확인 메일: 문의 이메일 없으면 replyTo 없음', m && !('replyTo' in m));
-  check('확인 메일 본문: 접수번호·수정 링크·혜택', m && m.body.includes(s1.data.receiptNo) && m.body.includes('https://rfw.example/?t=' + s1.data.token) && m.body.includes('사전등록 혜택') && m.htmlBody.includes('#C62931'));
+  check('확인 메일 본문: 접수번호·수정 링크, 혜택은 빠짐', m && m.body.includes(s1.data.receiptNo) && m.body.includes('https://rfw.example/?t=' + s1.data.token) && !m.body.includes('사전등록 혜택') && !m.htmlBody.includes('사전등록 혜택') && m.htmlBody.includes('#C62931'));
   check('시트: 번호는 0 으로 시작하는 문자열', row[6] === '01012345678', row[6]);
   check('시트: 상태 신청, 시각 +09:00', row[3] === '신청' && /\+09:00$/.test(row[1]), row);
   const v = tab('방문집계').getRange(2, 1, tab('방문집계').getLastRow() - 1, 4).getValues().find((r) => r[1] === 'sms');
@@ -1239,7 +1239,7 @@ section('메일: 확인 메일 내용 · 이스케이프 · 영문 · 회신 주
   check('본문: 접수번호·소속 · 세부 소속·참여자 유형·참석일·프로그램·일시 장소', m.body.includes('접수번호 ' + x.data.receiptNo) &&
     m.body.includes('소속: 전북대학교 · <script>alert(1)</script>') && m.body.includes('참여자 유형: 대학원생(석사·박사)') && m.body.includes('참석일: 12. 22.(화)') &&
     m.body.includes('참석 프로그램: BK21 4단계 성과공유·운영사례') && m.body.includes('일시·장소: 2026년 12월 22일(화)~23일(수) · 전북대학교 진수당'), m.body);
-  check('본문: 혜택 목록·수정 링크, 확인 메일에는 자료 링크 없음', m.body.includes('사전등록 혜택\n- ' + D.benefits[0].ko) && m.body.includes('신청 내용 확인·수정·취소: https://rfw.example/?t=' + x.data.token) &&
+  check('본문: 혜택은 빠짐·수정 링크, 확인 메일에는 자료 링크 없음', !m.body.includes('사전등록 혜택') && !m.body.includes(D.benefits[0].ko) && !m.htmlBody.includes(D.benefits[0].ko) && m.body.includes('신청 내용 확인·수정·취소: https://rfw.example/?t=' + x.data.token) &&
     !m.body.includes('행사 자료 보기') && m.body.includes('문의: 운영사무국 02-516-2130'), m.body);
   const nd = post({ action: 'submit', ...person({ day: '', programs: [], email: 'nd@example.com' }) });
   check('미정·프로그램 없음 문구', nd.ok && lastMail().body.includes('참석일: 미정 — 정해지면 아래 링크에서 고를 수 있어요') && lastMail().body.includes('참석 프로그램: 선택 안 함'), lastMail().body);
@@ -1248,7 +1248,7 @@ section('메일: 확인 메일 내용 · 이스케이프 · 영문 · 회신 주
   check('영문 확인 메일: 제목·보내는 이름', en.ok && me.subject === '[2026 JBNU Research Fair Week] Registration confirmed (' + en.data.receiptNo + ')' && me.name === '2026 JBNU Research Fair Week', me.subject);
   check('영문 확인 메일: 본문', me.body.startsWith('Dear 김전북, your registration') && me.body.includes('Affiliation: Jeonbuk National University · ') &&
     me.body.includes('Participant type: Faculty') && me.body.includes('Date: Dec 22-23 (both days)') && me.body.includes('Programs: Conference on University Research Capacity & Outstanding Achievements') &&
-    me.body.includes('Pre-registration benefits\n- ' + D.benefits[0].en), me.body);
+    !me.body.includes('Pre-registration benefits') && !me.htmlBody.includes(D.benefits[0].en), me.body);
   // 문의처 이메일이 있으면 회신 주소
   const cc = getCfg(); cc.contact = { phone: '063-270-0000', email: 'Office@Example.ac.kr' };
   A('adminSaveConfig', cc);

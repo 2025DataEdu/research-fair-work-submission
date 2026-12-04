@@ -335,7 +335,7 @@ var MAIL_TEXT = {
     receipt: '접수번호', name: '이름', aff: '소속', ptype: '참여자 유형', day: '참석일', programs: '참석 프로그램',
     dayNone: '미정 — 정해지면 아래 링크에서 고를 수 있어요', progNone: '선택 안 함',
     whenWhere: '일시·장소', event: '2026년 12월 22일(화)~23일(수) · 전북대학교 진수당',
-    benefits: '사전등록 혜택', materials: '행사 자료 보기', edit: '신청 내용 확인·수정·취소', contact: '문의', contactName: '운영사무국',
+    materials: '행사 자료 보기', edit: '신청 내용 확인·수정·취소', contact: '문의', contactName: '운영사무국',
     eyebrowConfirm: '참가 신청 완료', eyebrowReminder: '행사 안내', headerAlt: '2026 JBNU 리서치페어 위크 · 2026. 12. 22.(화) – 12. 23.(수) · 전북대학교 진수당',
     logoAlt: '전북대학교', footNote: '이 메일은 2026 JBNU 리서치페어 위크 참가 신청 페이지에서 신청하신 분께 보내 드렸어요.'
   },
@@ -347,7 +347,7 @@ var MAIL_TEXT = {
     receipt: 'Registration No.', name: 'Name', aff: 'Affiliation', ptype: 'Participant type', day: 'Date', programs: 'Programs',
     dayNone: 'Not decided yet — you can choose later using the link below', progNone: 'None selected',
     whenWhere: 'Date & venue', event: 'Tue, Dec 22 – Wed, Dec 23, 2026 · Jinsudang, Jeonbuk National University',
-    benefits: 'Pre-registration benefits', materials: 'View event materials', edit: 'View, edit or cancel your registration', contact: 'Contact', contactName: 'Secretariat',
+    materials: 'View event materials', edit: 'View, edit or cancel your registration', contact: 'Contact', contactName: 'Secretariat',
     eyebrowConfirm: 'Registration confirmed', eyebrowReminder: 'Event reminder', headerAlt: '2026 JBNU Research Fair Week · Dec 22–23, 2026 · Jinsudang, Jeonbuk National University',
     logoAlt: 'Jeonbuk National University', footNote: 'You are receiving this email because you registered on the 2026 JBNU Research Fair Week page.'
   }
@@ -388,7 +388,7 @@ function mailContent_(r, cfg, kind) {
     [T.day, r.day ? (API_DAY_TEXT[lang][r.day] || r.day) : T.dayNone],
     [T.programs, (r.programs || []).length ? mailProgramNames_(cfg, r.programs, lang) : [T.progNone]]
   ];
-  var benefits = (cfg.benefits || []).map(function (b) { return (lang === 'en' && b.en) ? b.en : b.ko; }).filter(String);
+  // 사전등록 혜택은 메일에 넣지 않는다(2026-12-04 사용자 결정 — 접수 페이지 혜택 상자에만)
   var materials = kind === 'reminder' && /^https:\/\//.test(cfg.materialsUrl || '') ? cfg.materialsUrl : '';
   var link = editLink_(r);
   var contact = cfg.contact || {};
@@ -399,13 +399,12 @@ function mailContent_(r, cfg, kind) {
   var t = [hello, '', T.receipt + ' ' + r.receiptNo, ''];
   rows.forEach(function (x) { t.push(x[0] + ': ' + (Array.isArray(x[1]) ? x[1].join(', ') : x[1])); });
   t.push('', T.whenWhere + ': ' + T.event);
-  if (benefits.length) { t.push('', T.benefits); benefits.forEach(function (b) { t.push('- ' + b); }); }
   if (materials) t.push('', T.materials + ': ' + materials);
   t.push('', T.edit + ': ' + link);
   if (contactText) t.push('', T.contact + ': ' + contactText);
 
   // HTML (2026-12-04 디자인) — 메일 앱 호환: 표 배치 · 인라인 스타일 · 웹 글꼴 없음 · 600px 카드(휴대폰에서는 화면 폭).
-  // 연한 회색 바탕 위 흰 카드: 진수당 머리 그림 → 머리말(빨강 작은 글씨)·인사 → 접수번호 상자 → 신청 내용 표 → 일시·장소 → 혜택 상자 → 버튼 → 꼬리(로고·문의)
+  // 연한 회색 바탕 위 흰 카드: 진수당 머리 그림 → 머리말(빨강 작은 글씨)·인사 → 접수번호 상자 → 신청 내용 표 → 일시·장소 → 버튼 → 꼬리(로고·문의)
   var FONT = "font-family:'Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',Arial,sans-serif;";
   var PINK = '#FDF1F2', PINK_LINE = '#F4D3D6', INK = '#1F1F1F', SUB = '#5C5C5C', LINE = '#ECECEC';
   var button = function (href, label, solid) {
@@ -439,16 +438,6 @@ function mailContent_(r, cfg, kind) {
   });
   h.push('</table>');
   h.push('<p style="margin:0 0 20px"><span style="display:block;font-size:13px;font-weight:bold;color:' + SUB + '">' + E(T.whenWhere) + '</span>' + E(T.event) + '</p>');
-  if (benefits.length) {
-    h.push('<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:separate;margin:0 0 24px">' +
-      '<tr><td style="padding:16px 18px;background:' + PINK + ';border-radius:10px">' +
-      '<p style="margin:0 0 6px;font-size:14px;font-weight:bold;color:' + MAIL_ACCENT + '">' + E(T.benefits) + '</p>');
-    benefits.forEach(function (b) {
-      h.push('<p style="margin:0 0 4px;padding-left:16px;text-indent:-16px;font-size:14px;color:' + INK + '">' +
-        '<span style="color:' + MAIL_ACCENT + ';font-weight:bold">✓</span>&nbsp;' + E(b) + '</p>');
-    });
-    h.push('</td></tr></table>');
-  }
   // 버튼: 리마인드에 자료 링크가 있으면 그게 주 버튼(빨강), 수정 링크는 테두리 버튼. 그 밖에는 수정 링크가 주 버튼
   if (materials) h.push(button(materials, T.materials, true));
   h.push(button(link, T.edit, !materials));
