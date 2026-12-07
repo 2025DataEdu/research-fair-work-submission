@@ -827,10 +827,13 @@ section('검증 규칙: 소속 · 참여자 유형 · 이메일 · 참석일 · 
   check('API submit: 참석일 미정·프로그램 없음 → VALIDATION programs', r0.code === 'VALIDATION' && deepEq(r0.fields, { programs: true }), r0);
   const r1 = post({ action: 'submit', ...person({ day: 'both', programs: [] }) });
   check('API submit: 양일 프로그램 없음 → VALIDATION programs', r1.code === 'VALIDATION' && deepEq(r1.fields, { programs: true }), r1);
-  // 예전에 받은 미정 신청(관리자 수정으로 만든다 — 관리자는 미정으로 고칠 수 있다)
+  // 예전에 받은 미정 신청(이제는 참가자·관리자 모두 미정으로 못 바꾸므로 시트를 직접 고쳐 만든다)
   const r = post({ action: 'submit', ...person({ day: 'day1', programs: ['d1-1'] }) });
   as(ADMIN);
-  check('관리자 수정: 참석일 미정·프로그램 없음으로 바꿀 수 있음', A('adminUpdate', r.data.receiptNo, { day: '', programs: [] }).ok);
+  const toNone = A('adminUpdate', r.data.receiptNo, { day: '', programs: [] });
+  check('관리자 수정: 참석일 미정으로는 못 바꿈 → VALIDATION day', toNone.code === 'VALIDATION' && toNone.fields.day === true, toNone);
+  setRegCells(r.data.receiptNo, { 8: '', 15: '' });
+  check('관리자 수정: 예전 미정 신청도 다른 칸은 고칠 수 있음', A('adminUpdate', r.data.receiptNo, { org: '미정 그대로' }).ok);
   check('미정은 시트에 빈 칸', regCell(r.data.receiptNo, 8) === '' && regCell(r.data.receiptNo, 15) === '');
   check('API lookup: 미정 그대로', post({ action: 'lookup', token: r.data.token }).data.day === '');
   const r2 = post({ action: 'submit', ...person({ affiliation: 'nope', participantType: 'nope', email: 'nope' }) });
@@ -958,9 +961,9 @@ section('옛 신청 건 본인 수정: 새 칸을 채워야 저장');
     deepEq(h.after, { affiliation: 'external', participantType: 'researcher', email: 'ne***@example.com', programs: 'd2-2' }), h);
   const nd = post({ action: 'update', token: leg.token, name: l.name, affiliation: 'external', participantType: 'researcher', org: l.org, phone: l.phone, email: 'new.mail@example.com', day: '', programs: [] });
   check('본인 수정: 프로그램을 모두 빼면 VALIDATION programs', nd.code === 'VALIDATION' && deepEq(nd.fields, { programs: true }), nd);
-  check('관리자 수정: 미정으로', A('adminUpdate', leg.receiptNo, { day: '', programs: [] }).ok);
-  const h2 = A('adminHistory', leg.receiptNo).data[0];
-  check('변경이력: 미정은 "미정"', deepEq(h2.before, { day: 'day2', programs: 'd2-2' }) && deepEq(h2.after, { day: '미정', programs: '' }), h2);
+  // 이력 값 규칙: 참석일 '' 는 "미정" (예전 미정 신청의 이력을 읽을 때 쓰인다)
+  const dd = plain(api.ctx.diffReg_({ day: 'day2', programs: ['d2-2'] }, { day: '', programs: [] }));
+  check('변경이력: 미정은 "미정"', deepEq(dd.before, { day: 'day2', programs: 'd2-2' }) && deepEq(dd.after, { day: '미정', programs: '' }), dd);
 }
 
 section('adminGetSummary byAff · byType · byDay.none · byProgram, adminList 필터');
@@ -995,7 +998,7 @@ section('adminGetSummary byAff · byType · byDay.none · byProgram, adminList �
   const st = mk({ affiliation: 'jbnu', participantType: 'undergrad', day: 'both', programs: ['d1-2', 'd2-2'], email: 'Unique.Search@Example.org' });
   // 미정 신청은 이제 새로 못 받으므로 예전 신청처럼 관리자 수정으로 만든다
   const nd = mk({ affiliation: 'jbnu', participantType: 'postdoc', day: 'day1', programs: ['d1-1'] });
-  A('adminUpdate', nd.receiptNo, { day: '', programs: [] });
+  setRegCells(nd.receiptNo, { 8: '', 15: '' });
   mk({ affiliation: 'external', participantType: 'other', day: 'both', programs: ['d2-1'] });
   const cx = mk({ affiliation: 'external', participantType: 'faculty', day: 'day1', programs: ['d1-2'] });
   post({ action: 'cancel', token: cx.token });
@@ -1087,15 +1090,15 @@ section('adminUpdate: 소속 · 참여자 유형 · 이메일 · 참석일 미�
   check('22일 + 23일 프로그램을 같이 보내면 → fields.programs', deepEq(fieldsOf(U({ day: 'day1', programs: ['d2-3'] })), { programs: true }));
   const nHist = A('adminHistory', t.receiptNo).data.length;
   check('같은 값(프로그램 순서만 다름)이면 이력 안 남김', U({ programs: ['d1-1', 'd1-1'] }).ok && A('adminHistory', t.receiptNo).data.length === nHist);
-  // 참석일 미정
-  const nd = U({ day: '' });
-  check('참석일 미정으로 바꾸면 프로그램도 비움', nd.ok && nd.data.day === '' && deepEq(nd.data.programs, []), nd);
-  const hn = A('adminHistory', t.receiptNo).data[0];
-  check('변경이력: 미정은 "미정"', deepEq(hn.before, { day: 'day1', programs: 'd1-1' }) && deepEq(hn.after, { day: '미정', programs: '' }), hn);
-  check('미정인데 프로그램 → fields.programs', deepEq(fieldsOf(U({ programs: ['d1-1'] })), { programs: true }));
-  check('미정 + 프로그램 같이 → fields.programs', deepEq(fieldsOf(U({ day: '', programs: ['d1-1'] })), { programs: true }));
+  // 참석일 미정 — 관리자도 미정으로는 못 바꾼다(2026-12-08). 예전 미정 신청(시트 직접 수정으로 만듦)은 날짜를 골라 고칠 수 있다
+  check('참석일 미정으로 → fields.day', deepEq(fieldsOf(U({ day: '' })), { day: true }));
+  check('미정 + 프로그램 같이 → fields.day', deepEq(fieldsOf(U({ day: '', programs: ['d1-1'] })), { day: true }));
+  setRegCells(t.receiptNo, { 8: '', 15: '' });
+  check('예전 미정인데 프로그램만 → fields.programs', deepEq(fieldsOf(U({ programs: ['d1-1'] })), { programs: true }));
   const back = U({ day: 'day2' });
-  check('미정 → 23일 (프로그램 없음)', back.ok && back.data.day === 'day2' && deepEq(back.data.programs, []), back);
+  check('예전 미정 → 23일 (프로그램 없음)', back.ok && back.data.day === 'day2' && deepEq(back.data.programs, []), back);
+  const hb = A('adminHistory', t.receiptNo).data[0];
+  check('변경이력: 예전 미정은 "미정"', deepEq(hb.before, { day: '미정' }) && deepEq(hb.after, { day: 'day2' }), hb);
 }
 
 section('설정: 소속 · 참여자 유형 · 혜택 · 메일 설정 (adminSaveConfig) · 공개/관리자 설정 구분');

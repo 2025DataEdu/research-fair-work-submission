@@ -252,7 +252,8 @@ function adminUpdate(receiptNo, patch) {
           next.phone = p;
         }
       }
-      if ('day' in src) { var dv = normDay_(src.day); if (RFW_DAY_VALUES.indexOf(dv) < 0) fields.day = true; else next.day = dv; }
+      // 참석일 '미정'('')으로는 바꿀 수 없다(2026-12-08). 예전 미정 신청은 그대로 두거나 날짜를 고른다
+      if ('day' in src) { var dv = normDay_(src.day); if (RFW_DAY_VALUES.indexOf(dv) < 0 || dv === '') fields.day = true; else next.day = dv; }
       if ('affiliation' in src) {
         if (typeof src.affiliation !== 'string' || !idInList_(src.affiliation, cfg.affiliations)) fields.affiliation = true; else next.affiliation = src.affiliation;
       }

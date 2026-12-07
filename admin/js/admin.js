@@ -35,8 +35,8 @@
       ['참여자 유형', '목록 중 하나 선택 (목록은 위 ‘참여자 유형’ 설정에서 바꿔요)'],
       ['휴대전화번호', '예시) 010-1234-5678'],
       ['이메일', '예시) name@example.com'],
-      ['참석일·프로그램 (선택)', '참석하실 날짜를 누르면 그날 프로그램이 나와요. 아직 정하지 않았다면 비워 두셔도 돼요. / 참석하실 프로그램을 모두 골라 주세요. 고르지 않아도 돼요.']],
-    days: '12. 22.(화) · 12. 23.(수) — 날짜 버튼을 둘 다 누르면 양일, 누르지 않으면 미정'
+      ['참석 프로그램', '참석하실 프로그램을 모두 골라 주세요. 하나 이상 골라야 신청할 수 있어요.']],
+    days: '12. 22.(화) · 12. 23.(수) — 고른 프로그램의 날짜로 정해져요(두 날 모두면 양일)'
   };
   // 설정 목록 편집기: 소속 · 참여자 유형 · 사전등록 혜택 (같은 부품을 쓴다)
   var LISTS = {
@@ -268,19 +268,18 @@
   }
 
   function renderSummary() {
-    var s = S.summary, b = s.byDay, none = b.none || 0;
+    var s = S.summary, b = s.byDay;   // 참석일 '미정'은 보여 주지 않는다(2026-12-08 — 새로는 받지 않음)
     $('#kpis').removeAttribute('aria-busy');
     $('#dashMeta').textContent = asOfText(s.generatedAt) + ' · 사전 접수 마감 ' + fmtCloseAt(s.closeAt);
     $('#kpis').innerHTML =
-      kpi('전체 신청', s.total, '취소 제외 · 22일만 <b>' + fmtN(b.day1) + '</b> / 23일만 <b>' + fmtN(b.day2) + '</b> / 양일 <b>' + fmtN(b.both) + '</b> / 미정 <b>' + fmtN(none) + '</b>', true) +
+      kpi('전체 신청', s.total, '취소 제외 · 22일만 <b>' + fmtN(b.day1) + '</b> / 23일만 <b>' + fmtN(b.day2) + '</b> / 양일 <b>' + fmtN(b.both) + '</b>', true) +
       kpi('22일 예상 인원', s.perDate.d22, '22일만 <b>' + fmtN(b.day1) + '</b> + 양일 <b>' + fmtN(b.both) + '</b>') +
       kpi('23일 예상 인원', s.perDate.d23, '23일만 <b>' + fmtN(b.day2) + '</b> + 양일 <b>' + fmtN(b.both) + '</b>') +
       kpi('취소', s.canceled, '집계에서 제외 · 신청 합계 <b>' + fmtN(s.createdTotal) + '</b> = 유효 <b>' + fmtN(s.total) + '</b> + 취소 <b>' + fmtN(s.canceled) + '</b>');
 
     // 참석일 선택별 (유효 신청 기준)
-    var maxDay = Math.max(b.day1, b.day2, b.both, none, 1);
-    $('#dayBreak').innerHTML = '<ul class="hbars hbars--stacked">' + ['day1', 'day2', 'both', 'none'].map(function (k) {
-      if (k === 'none') return hbar('<a class="hbar__link" href="' + listHref('day', 'none') + '">미정</a>', '참석일을 아직 고르지 않음 · 날짜별 예상 인원에 넣지 않아요', none, maxDay, '명', s.total);
+    var maxDay = Math.max(b.day1, b.day2, b.both, 1);
+    $('#dayBreak').innerHTML = '<ul class="hbars hbars--stacked">' + ['day1', 'day2', 'both'].map(function (k) {
       return hbar(k === 'both' ? '양일' : DAY_SHORT[k] + '만', DAY_LABEL[k], b[k], maxDay, '명', s.total);
     }).join('') + '</ul>';
 
@@ -923,7 +922,7 @@
     $('#drawerOrg').textContent = affOrgText(r);
     var dis = canceled ? ' disabled' : '';
     var curDay = r.day || '';
-    var dayRadios = ['day1', 'day2', 'both', ''].map(function (k) {
+    var dayRadios = ['day1', 'day2', 'both'].map(function (k) {   // '미정' 선택지는 없앴다(2026-12-08)
       return '<label class="radio"><input type="radio" name="d-day" value="' + k + '"' + (curDay === k ? ' checked' : '') + dis + '>' + esc(DAY_LABEL[k]) + '</label>';
     }).join('');
     // 소속·참여자 유형: 설정에 없는 값(빈 값·지워진 항목)이면 그 값을 첫 선택지로 남겨 '바뀌지 않음'으로 둔다
@@ -975,10 +974,10 @@
       '<div class="field"><label for="d-phone">휴대전화번호 (바꿀 때만 입력)</label><input id="d-phone" type="tel" inputmode="numeric" autocomplete="off" placeholder="현재 ' + esc(r.phoneMasked) + '"' + dis + ' aria-describedby="d-phone-help d-phone-err">' +
       '<p class="field__help" id="d-phone-help">목록에서는 전체 번호를 보여 주지 않아요. 새 번호를 넣으면 바뀌어요.</p><p class="field__error" id="d-phone-err" hidden>휴대전화번호를 확인해 주세요.</p></div>' +
       '<div class="field"><label for="d-email">이메일</label><input id="d-email" type="email" maxlength="100" autocomplete="off" placeholder="예시) name@example.com" value="' + esc(r.email || '') + '"' + dis + ' aria-describedby="d-email-err"><p class="field__error" id="d-email-err" hidden>이메일 주소를 확인해 주세요.</p></div>' +
-      '<fieldset class="radio-list"><legend>참석일 (선택)</legend>' + dayRadios + '</fieldset>' +
+      '<fieldset class="radio-list" id="d-day" aria-describedby="d-day-err"><legend>참석일</legend>' + dayRadios + '<p class="field__error" id="d-day-err" hidden>참석일을 골라 주세요.</p></fieldset>' +
       '<fieldset class="radio-list prog-fieldset" id="d-prog" aria-describedby="d-prog-help d-prog-err"><legend>세부 프로그램 (선택)</legend>' +
-      '<p class="field__help" id="d-prog-help">고른 참석일의 프로그램만 나와요. 안 골라도 돼요. 참석일을 ‘미정’으로 바꾸면 고른 프로그램이 모두 지워져요.</p>' + progGroups +
-      '<p class="field__help" data-prog-none' + (curDay ? ' hidden' : '') + '>참석일이 미정이라 고를 프로그램이 없어요.</p>' +
+      '<p class="field__help" id="d-prog-help">고른 참석일의 프로그램만 나와요.</p>' + progGroups +
+      '<p class="field__help" data-prog-none' + (curDay ? ' hidden' : '') + '>참석일을 고르면 그날 프로그램이 나와요.</p>' +
       '<p class="field__error" id="d-prog-err" hidden>고른 참석일의 프로그램만 선택할 수 있어요.</p></fieldset>' +
       '<div class="form-actions"><button type="submit" class="btn btn--primary" id="btnEditSave" disabled' + (canceled ? ' hidden' : '') + '>수정 저장</button><p class="form-msg" id="editMsg" role="status"></p></div>' +
       '</form></section>' +
@@ -1014,7 +1013,7 @@
     if (org !== r.org) p.org = org;
     if (phone) p.phone = phone;
     if (email !== (r.email || '')) p.email = email;
-    if (day !== (r.day || '')) p.day = day; // '' = 미정
+    if (day !== (r.day || '')) p.day = day;
     // 프로그램: 참석일이 바뀌었거나 고른 것이 달라졌을 때만 보낸다(지워진 프로그램 id 는 비교에서 뺀다 → 열자마자 '수정됨'이 되지 않게)
     var progs = pickedPrograms(day);
     var base = (r.programs || []).filter(function (id) { return !!progInfo(id); });
@@ -1030,6 +1029,7 @@
       var errEl = e.target.id && $('#' + e.target.id + '-err');
       if (errEl && !errEl.hidden) { errEl.hidden = true; e.target.setAttribute('aria-invalid', 'false'); }
       if (e.target.name === 'd-day') {
+        $('#d-day-err').hidden = true; $('#d-day').setAttribute('aria-invalid', 'false');
         $all('[data-prog-group]', form).forEach(function (g) { g.hidden = !dayHas(e.target.value, g.getAttribute('data-prog-group')); });
         $('[data-prog-none]', form).hidden = !!e.target.value;
       }
@@ -1050,6 +1050,7 @@
       if ('org' in p && (!p.org || p.org.length > 60)) errs.org = 1;
       if ('phone' in p && !/^01[016789]\d{7,8}$/.test(p.phone)) errs.phone = 1;
       if ('email' in p && (!p.email || p.email.length > 100 || !EMAIL_RE.test(p.email))) errs.email = 1;
+      if (!$('input[name="d-day"]:checked')) errs.day = 1;   // 예전 미정 신청을 고칠 때는 참석일부터 고른다
       showFieldErrors(errs);
       if (Object.keys(errs).length) return;
       var btn = $('#btnEditSave'); busy(btn, true);
@@ -1078,7 +1079,7 @@
   }
 
   // 오류 키(서버 fields 와 같음) → 입력칸 id
-  var EDIT_FIELDS = [['name', 'd-name'], ['affiliation', 'd-aff'], ['org', 'd-org'], ['participantType', 'd-type'], ['phone', 'd-phone'], ['email', 'd-email'], ['programs', 'd-prog']];
+  var EDIT_FIELDS = [['name', 'd-name'], ['affiliation', 'd-aff'], ['org', 'd-org'], ['participantType', 'd-type'], ['phone', 'd-phone'], ['email', 'd-email'], ['day', 'd-day'], ['programs', 'd-prog']];
   function showFieldErrors(errs) {
     var first = null;
     EDIT_FIELDS.forEach(function (x) {
@@ -1091,6 +1092,7 @@
     if (first) {
       // 프로그램 묶음은 보이는 첫 체크 상자로
       if (first.id === 'd-prog') first = $all('input[name="d-prog"]', first).filter(function (el) { return el.offsetParent !== null; })[0] || first;
+      if (first.id === 'd-day') first = $('input[name="d-day"]', first) || first;
       first.focus();
     }
   }
@@ -1166,17 +1168,16 @@
     return [r.receiptNo, fmtDT(r.createdAt, true), fmtDT(r.updatedAt, true), STATUS_LABEL[r.status], r.name, affLabel(r.affiliation), r.org, typeLabel(r.participantType), r.phone, r.email || '',
       DAY_LABEL[r.day || ''], progNames(r.programs), mailExport(r.mailConfirm), mailExport(r.mailReminder), r.day || '', r.lang === 'en' ? '영문' : '국문', SRC_LABEL[r.src], fmtDT(r.consentAt, true)];
   }
-  // 명찰 시트: 22일 = day1 + both, 23일 = day2 + both, 미정 = 참석일 미정 (모두 취소 제외), 이름 가나다순
+  // 명찰 시트: 22일 = day1 + both, 23일 = day2 + both (모두 취소 제외), 이름 가나다순. 참석일 미정(예전 신청)은 명찰에 넣지 않는다(2026-12-08)
   function badgeSplit(rows) {
-    var act = rows.filter(function (r) { return r.status === 'active'; });
+    var act = rows.filter(function (r) { return r.status === 'active' && r.day; });
     return {
       all: act,
       d22: act.filter(function (r) { return dayHas(r.day, 'day1'); }),
-      d23: act.filter(function (r) { return dayHas(r.day, 'day2'); }),
-      none: act.filter(function (r) { return !r.day; })
+      d23: act.filter(function (r) { return dayHas(r.day, 'day2'); })
     };
   }
-  function badgeSub(bs) { return '22일 시트 ' + fmtN(bs.d22.length) + ' · 23일 시트 ' + fmtN(bs.d23.length) + (bs.none.length ? ' · 미정 시트 ' + fmtN(bs.none.length) : ''); }
+  function badgeSub(bs) { return '22일 시트 ' + fmtN(bs.d22.length) + ' · 23일 시트 ' + fmtN(bs.d23.length); }
 
   function setCard(kind, countHtml, why) {
     $('#cnt-' + kind).innerHTML = countHtml;
@@ -1262,7 +1263,7 @@
         var bs = badgeSplit(rows), byName = function (a, b) { return a.name.localeCompare(b.name, 'ko'); };
         var wb2 = XLSX.utils.book_new();
         // 명찰 열: 이름 | 소속 · 세부 소속 | 참여자 유형 | 참석일
-        [['22일', bs.d22], ['23일', bs.d23], ['미정', bs.none]].forEach(function (x) {
+        [['22일', bs.d22], ['23일', bs.d23]].forEach(function (x) {
           if (!x[1].length) return;
           var list = x[1].slice().sort(byName);
           var sh = XLSX.utils.aoa_to_sheet([['이름', '소속 · 세부 소속', '참여자 유형', '참석일']].concat(list.map(function (r) { return [r.name, affOrgText(r), typeLabel(r.participantType), DAY_SHORT[r.day || '']]; })));
@@ -1270,7 +1271,7 @@
           XLSX.utils.book_append_sheet(wb2, sh, x[0] + ' 명찰');
         });
         var ws4 = XLSX.utils.aoa_to_sheet(meta.concat([['명단 인원', bs.all.length + '명 (취소 제외)'], ['22일 시트', bs.d22.length + '명 (22일만 + 양일)'], ['23일 시트', bs.d23.length + '명 (23일만 + 양일)'],
-          ['미정 시트', bs.none.length + '명 (참석일 미정)'], ['참고', '양일 신청자는 22일·23일 시트에 모두 들어 있어요. 미정 시트는 인원이 있을 때만 만들어요.']]));
+          ['참고', '양일 신청자는 22일·23일 시트에 모두 들어 있어요.']]));
         ws4['!cols'] = [{ wch: 12 }, { wch: 60 }];
         XLSX.utils.book_append_sheet(wb2, ws4, '내보내기 정보');
         XLSX.writeFile(wb2, 'RFW2026_명찰_' + stamp() + '.xlsx');

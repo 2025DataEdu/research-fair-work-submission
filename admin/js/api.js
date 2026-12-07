@@ -650,7 +650,7 @@
           patch.phone = p;
         }
       }
-      if ('day' in patch) { patch.day = patch.day == null ? '' : String(patch.day); if (DAY_VALUES.indexOf(patch.day) < 0) fields.day = true; }
+      if ('day' in patch) { patch.day = patch.day == null ? '' : String(patch.day); if (DAY_VALUES.indexOf(patch.day) < 0 || patch.day === '') fields.day = true; }   // 미정으로는 못 바꾼다(2026-12-08)
       // 소속·참여자 유형·이메일·세부 프로그램: patch 에 없으면 기존 값 유지
       [['affiliation', config.affiliations], ['participantType', config.participantTypes]].forEach(function (x) {
         if (!(x[0] in patch)) return;
