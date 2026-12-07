@@ -28,7 +28,7 @@ Worker가 IP당 횟수 제한을 하고, Apps Script에는 Worker만 아는 비�
 - `participantType`: 참여자 유형. 설정 `participantTypes[].id` 중 하나(필수, 기본 `faculty` 교수·교원 · `researcher` 연구원 · `grad` 대학원생(석사·박사) · `postdoc` 박사후연구원 · `undergrad` 학부생 · `other` 기타)
 - (피드백 2 의 `affType` 은 없어졌다. 보내도 무시하고 `affiliation`·`participantType` 이 없으면 `VALIDATION`)
 - `email`: 필수. 앞뒤 공백을 빼고 소문자로 저장. 100자 이내, `^[^\s@]+@[^\s@]+\.[^\s@]{2,}$`
-- `programs`: 고른 세부 프로그램 id 배열(`program.day1.items[].id` / `program.day2.items[].id`). **선택 항목**(빈 배열 가능, 날마다 최소 1개 규칙 없음). 고른 참석일(day1 → 22일 항목, day2 → 23일 항목, both → 둘 다)에 속한 id 만 허용하고, 참석일이 미정(`''`)이면 빈 배열만. 정원 없이 인원 집계만. 중복을 빼고 설정 순서(22일 먼저, items 순)로 정렬해 저장
+- `programs`: 고른 세부 프로그램 id 배열(`program.day1.items[].id` / `program.day2.items[].id`). **하나 이상 필수**(2026-12-07 고객 피드백 — 빈 배열이면 `fields.programs`. 설정에 프로그램이 하나도 없을 때만 빈 배열 허용. 날마다 최소 1개 규칙은 없음). 참석일은 화면이 고른 프로그램에서 정하므로 새 신청·본인 수정은 미정이 될 수 없고, 예전 미정 신청은 관리자 수정(`adminUpdate`, 이 규칙 없음)으로만 그대로 고칠 수 있다. 고른 참석일(day1 → 22일 항목, day2 → 23일 항목, both → 둘 다)에 속한 id 만 허용하고, 참석일이 미정(`''`)이면 빈 배열만. 정원 없이 인원 집계만. 중복을 빼고 설정 순서(22일 먼저, items 순)로 정렬해 저장
 - 새 칸이 빈 옛 신청은 `affiliation: ""`, `participantType: ""`, `email: ""`, `programs: []` 로 읽는다. 본인이 수정(`update`)하려면 새 규칙대로 채워야 저장된다
 - `config` 응답에 `affiliations`·`participantTypes`(`[{id, ko, en}]`, 화면 순서), `benefits`(`[{ko, en, icon}]`, 0~5개 — 폼 머리 '사전등록 혜택' 상자, 0개면 숨김. `icon` 은 `doc`(사전 안내자료)·`gift`(경품·기념품)·`''`(별 모양)), `confirmMail`(true 면 완료 화면에 '확인 메일을 보냈어요' 문구)과 프로그램 항목 `id` 가 들어 있다. 캐시 키 `cfg:public:v4`
 - `submit` 성공 뒤 `confirmMail` 이 true 면 신청 확인 메일을 보낸다(아래 '메일'). 메일이 실패해도 신청은 성공
@@ -82,7 +82,7 @@ Worker가 IP당 횟수 제한을 하고, Apps Script에는 Worker만 아는 비�
 - `adminGetSummary()` `mail` = `{confirmMail, confirmSent, confirmFailed, confirmPending, reminderAt, reminderSent, reminderPending, materialsUrl, quota, quotaCheckedAt, lastRunAt, lastError}` — 유효 신청 기준. Sent = 보낸 시각이 찍힌 건, Failed = `ERR`, Pending = 이메일이 있고 칸이 빈 건(`SKIP` 은 어디에도 안 셈). `quota`(남은 하루 메일 한도)·`quotaCheckedAt`·`lastRunAt`·`lastError` 는 설정 탭 `_mailStatus` 값, 아직 없으면 `null`
 - 목록·내보내기 행(`publicRow`)에 `affiliation`, `participantType`(id), `email`(원문 — 자료 발송용), `day`(`''` = 미정), `programs`(id 배열), `mailConfirm`·`mailReminder`(메일 칸 값 그대로)가 있다. 내보내기 파일(CSV·엑셀·명찰·통계)은 화면(`admin/js/admin.js`)이 이 행과 설정으로 만든다
 - `adminList` 필터 `day`(`all`|`day1`|`day2`|`both`|`none`(미정)|`d22`(day1+both)|`d23`(day2+both)), `aff`(소속 id), `ptype`(참여자 유형 id), `program`(세부 프로그램 id) — `''` = 전체. 검색어 `q` 는 이름·세부 소속·접수번호·이메일에 걸린다. 참석일 정렬에서 미정은 맨 뒤
-- `adminUpdate(receiptNo, patch)` patch: `{name?, affiliation?, participantType?, org?, phone?, email?, day?, programs?}` — 참가자와 같은 검증. 없는 항목은 기존 값 유지. `day` 는 `''`(미정) 도 된다. `programs` 를 보내면 (새) 참석일 기준으로 검사하고(틀리면 `fields.programs`), 참석일만 바꾸면 기존 프로그램 중 새 참석일에 맞는 것만 남긴다(미정이면 모두 비움). 관리자는 정원과 무관하게 참석일을 바꿀 수 있다
+- `adminUpdate(receiptNo, patch)` patch: `{name?, affiliation?, participantType?, org?, phone?, email?, day?, programs?}` — 참가자와 같은 검증(단, 프로그램 하나 이상 규칙은 없다 — 예전 미정 신청을 고칠 수 있게). 없는 항목은 기존 값 유지. `day` 는 `''`(미정) 도 된다. `programs` 를 보내면 (새) 참석일 기준으로 검사하고(틀리면 `fields.programs`), 참석일만 바꾸면 기존 프로그램 중 새 참석일에 맞는 것만 남긴다(미정이면 모두 비움). 관리자는 정원과 무관하게 참석일을 바꿀 수 있다
 - `adminRestore` 정원 확인: 22일 = day1·both, 23일 = day2·both 만. 미정 신청은 정원과 무관하게 복원된다
 - `adminGetConfig()` / `adminSaveConfig(cfg)` 응답은 참가자 설정에 관리자 전용 `reminderAt`·`materialsUrl` 을 더한 모양(`_mailStatus`·`dailyNotes` 는 빠짐)
 - `adminSaveConfig(cfg)` 검증 — 틀리면 `VALIDATION` + `fields.<항목>`. 항목을 빼고 보내면 지금 값 유지
@@ -118,7 +118,7 @@ api 웹앱은 배포한 계정으로 실행되므로 그 계정 이름으로 보
 - `adminReportList()` = `[{at, kind, madeAt, by, total, label, prevAt, diff}]` 최근 순. `label` 예 `12.08(화) 10:00 회차` / `12.08(화) 14:23 수시`, `diff` = 직전 정기 회차(정기·소급 중 바로 앞) 대비 유효 신청 증감, 첫 회차는 `null`
 - `adminReportMake()` = 지금 시각 `수시` 줄을 만들고 목록 항목 하나를 돌려준다. 1분 안에 다시 부르면 방금 것을 돌려준다(admin 스크립트 잠금)
 - `adminReportData(at, kind)` = `{report, prev, trend:[{at, kind, total, summary}], people:[{receiptNo, createdAt, name, affiliation, org, day, programs, participantType}], programs:[{id, day, time, ko, place}], participantTypes, affiliations, entry}`. `people` 은 신청일시 순, 이름·세부 소속·소속·신청일시는 **내려받는 지금** 신청 행 값(파기 뒤면 빈 값), 연락처 없음. `trend` = 그 회차까지의 정기·소급 회차(+ 수시면 맨 끝에 그 줄). 관리자로그에 `내보내기` kind `report` 를 남기고, 못 남기면 자료를 주지 않는다. 없는 회차 → `NOT_FOUND`
-- 엑셀은 관리자 화면 `admin/js/report-xlsx.js` 가 만든다(ExcelJS 4.4.0 을 내려받기 때 cdnjs 에서 불러옴, 2026-12-07 승인 양식): 요약(A4 1장 — 전체 접수·직전 대비·오늘 신규·날짜별 예정, 참석일, 프로그램별 인원과 직전 대비, 같은 시간 두 프로그램 모두 고른 수, 많이 고른 조합 상위 5개(5·6위 동점이면 그 묶음은 '그 밖의 조합'), 참여자 유형 × 프로그램) · 신청자별 프로그램(●, 연락처 없음) · 회차별 추이. 파일 이름 `RFW2026_현황보고_YYYYMMDD-HHMM[_수시].xlsx`
+- 엑셀은 관리자 화면 `admin/js/report-xlsx.js` 가 만든다(ExcelJS 4.4.0 을 내려받기 때 cdnjs 에서 불러옴, 2026-12-07 승인 양식): 요약(A4 1장 — 전체 접수·직전 대비·오늘 신규·날짜별 예정, 참석일, 프로그램별 인원과 직전 대비, 같은 시간 두 프로그램 모두 고른 수, 많이 고른 조합 상위 5개(5·6위 동점이면 그 묶음은 '그 밖의 조합'), 참여자 유형 × 프로그램) · 프로그램 조합(2026-12-08 — 나올 수 있는 조합 모두(프로그램 6개 이하일 때, 0명은 흐리게), ●·선택 수·인원·순위(동점 같은 순위)·비고(같은 시간 겹침, 선택 안 함), 합계) · 신청자별 프로그램(●, 연락처 없음) · 회차별 추이. 파일 이름 `RFW2026_현황보고_YYYYMMDD-HHMM[_수시].xlsx`
 
 ## 집계 규칙
 - 날짜별 예상 인원: 22일 = day1 + both, 23일 = day2 + both (취소 제외, 참석일 미정은 어느 날에도 안 셈)

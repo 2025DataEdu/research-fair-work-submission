@@ -231,9 +231,10 @@
     // 참석일은 선택 — '' (미정) 허용, 그 밖의 값만 오류
     var day = p.day == null ? "" : p.day;
     if (DAY_VALUES.indexOf(day) < 0) f.day = true;
-    // 프로그램도 선택 — 고른 날의 id 만 허용(참석일 미정이면 빈 배열만). 날마다 최소 1개 규칙은 없앴다
+    // 프로그램은 하나 이상(2026-12-07, 서버 validateReg_ 와 같음) — 고른 날의 id 만 허용. 설정에 프로그램이 없을 때만 빈 선택 허용
     var progs = p.programs == null ? [] : (Array.isArray(p.programs) ? p.programs.map(String) : null);
     if (!progs) f.programs = true;
+    else if (!progs.length && (programIds(cfg, 'day1').length || programIds(cfg, 'day2').length)) f.programs = true;
     else if (!f.day) {
       var allowed = [];
       dayKeys(day).forEach(function (k) { allowed = allowed.concat(programIds(cfg, k)); });

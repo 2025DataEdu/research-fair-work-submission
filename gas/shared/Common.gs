@@ -135,7 +135,8 @@ function cleanPrograms_(list, day, cfg) {
 
 /* ---------- 검증 (web/js/api.js 모의 구현과 같은 규칙) ---------- */
 /** cfg: 소속·참여자 유형·세부 프로그램 확인용 설정(readConfig_). 없으면 기본 설정.
-    참석일('' = 미정)과 세부 프로그램은 선택 항목. */
+    세부 프로그램은 하나 이상 골라야 한다(2026-12-07 고객 피드백 — 참석일은 고른 프로그램에서 정하므로 미정으로는 새로 신청·본인 수정 불가).
+    설정에 프로그램이 하나도 없을 때만 빈 선택을 허용한다. 관리자 수정(adminUpdate)은 이 함수를 쓰지 않아 예전 미정 신청도 고칠 수 있다. */
 function validateReg_(p, needConsent, cfg) {
   cfg = cfg || RFW_DEFAULT_CONFIG;
   var f = {};
@@ -149,7 +150,10 @@ function validateReg_(p, needConsent, cfg) {
   if (!RFW_PHONE_RE.test(normPhone_(p.phone))) f.phone = true;
   if (!emailOk_(normEmail_(p.email))) f.email = true;
   if (RFW_DAY_VALUES.indexOf(day) < 0) f.day = true;
-  else if (!cleanPrograms_(p.programs, day, cfg)) f.programs = true;
+  else {
+    var progs = cleanPrograms_(p.programs, day, cfg);
+    if (!progs || (!progs.length && programDays_(cfg, 'both').some(function (g) { return g.ids.length; }))) f.programs = true;
+  }
   if (needConsent && p.consent !== true) f.consent = true;
   return Object.keys(f).length ? f : null;
 }

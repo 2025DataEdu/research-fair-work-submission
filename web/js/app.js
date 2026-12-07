@@ -463,10 +463,10 @@
             ' placeholder="' + esc(t("form.email.placeholder")) + '" value="' + esc(d.email) + '">'
         }) +
 
-        // 6 참석 프로그램 (선택 항목) — 참석일은 고른 프로그램에서 정한다. 서버가 참석일을 거절하면(DAY_FULL 등) f-day-err 에 보인다
+        // 6 참석 프로그램 (필수, 2026-12-07 — 하나 이상) — 참석일은 고른 프로그램에서 정한다. 서버가 참석일을 거절하면(DAY_FULL 등) f-day-err 에 보인다
         '<div class="field field--day" data-field="day" id="f-day" role="group" aria-labelledby="f-day-label" aria-describedby="f-day-hint">' +
           '<p class="field__label" id="f-day-label"><span class="field__no" aria-hidden="true">6</span>' + esc(t("form.day.label")) +
-            ' <span class="field__opt">' + esc(t("form.day.optional")) + "</span></p>" +
+            (t("form.day.optional") ? ' <span class="field__opt">' + esc(t("form.day.optional")) + "</span>" : "") + "</p>" +
           '<p class="field__hint" id="f-day-hint">' + esc(t("form.day.hint")) + "</p>" +
           programsBlock(d.programs) +
           '<p class="field__error" id="f-day-err" hidden></p>' +
@@ -685,9 +685,10 @@
     if (!optList("participantTypes").some(function (a) { return a.id === v.participantType; })) e.participantType = ERROR_KEYS.participantType;
     if (!PHONE_RE.test(phoneDigits(v.phone))) e.phone = ERROR_KEYS.phone;
     if (!email || email.length > 100 || !EMAIL_RE.test(email)) e.email = ERROR_KEYS.email;
-    // 참석일·프로그램은 선택 항목 — 화면에서 고를 수 있는 값만 나오므로 따로 확인하지 않는다
-    // (서버가 거절하면 fields.day / fields.programs 로 받아 표시한다)
+    // 프로그램은 하나 이상 (2026-12-07). 고를 수 있는 프로그램이 하나도 없는 설정이면 넘어간다.
+    // 고른 값 자체는 화면에서 고를 수 있는 것만 나오므로 서버가 거절할 때(fields.day / fields.programs)만 따로 표시한다
     if (DAY_VALUES.indexOf(v.day) < 0) e.day = ERROR_KEYS.day;
+    else if (!(v.programs || []).length && $all('#f-programs input:not([disabled])').length) e.programs = ERROR_KEYS.programs;
     if (!v.consent && state.mode !== "edit") e.consent = ERROR_KEYS.consent;
     return e;
   }

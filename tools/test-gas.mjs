@@ -465,7 +465,7 @@ section('lookup · update · cancel');
     deepEq(JSON.parse(hist[4]), { org: p1.org, day: 'both', programs: 'd1-1,d1-3,d2-1' }) &&
     deepEq(JSON.parse(hist[5]), { org: '전북대 화학공학과', day: 'day2', programs: 'd2-1' }), hist);
   const uMiss = post({ action: 'update', token: t, name: '홍길동', org: '전북대 화학공학과', phone: '01012345678', day: 'day2' });
-  check('update 새 칸 빠짐 → VALIDATION affiliation·participantType·email (프로그램은 선택)', uMiss.code === 'VALIDATION' && deepEq(uMiss.fields, { affiliation: true, participantType: true, email: true }), uMiss);
+  check('update 새 칸 빠짐 → VALIDATION affiliation·participantType·email·programs', uMiss.code === 'VALIDATION' && deepEq(uMiss.fields, { affiliation: true, participantType: true, email: true, programs: true }), uMiss);
   const uDup = post({ action: 'update', token: t, name: 'a', affiliation: 'jbnu', participantType: 'grad', org: 'b', phone: post({ action: 'lookup', token: s4.data.token }).data.phone, email: 'a@b.co', day: 'day2', programs: ['d2-1'] });
   check('update 다른 신청 번호 → DUPLICATE', uDup.code === 'DUPLICATE', uDup);
   check('update 검증', post({ action: 'update', token: t, name: '', org: 'b', phone: '010', day: 'x' }).code === 'VALIDATION');
@@ -796,15 +796,17 @@ section('검증 규칙: 소속 · 참여자 유형 · 이메일 · 참석일 · 
   check('이메일 없음 → email', deepEq(v({ email: undefined }), { email: true }));
   check('이메일 앞뒤 공백·대문자 허용', v({ email: '  Kim.JB@JBNU.ac.kr ' }) === null);
   check('이메일 100자 허용', v({ email: 'x'.repeat(94) + '@a.com' }) === null);
-  // 참석일: '' = 미정(허용)
-  check('참석일 미정("") + 프로그램 없음 → 통과', v({ day: '', programs: [] }) === null);
-  check('참석일·프로그램 칸 없음 → 통과(미정)', v({ day: undefined, programs: undefined }) === null);
-  check('참석일 null → 통과(미정)', v({ day: null, programs: [] }) === null);
+  // 2026-12-07: 프로그램은 하나 이상 — 참석일 미정(프로그램 없음)으로는 신청·본인 수정 불가
+  check('참석일 미정("") + 프로그램 없음 → programs', deepEq(v({ day: '', programs: [] }), { programs: true }));
+  check('참석일·프로그램 칸 없음 → programs', deepEq(v({ day: undefined, programs: undefined }), { programs: true }));
+  check('참석일 null → programs', deepEq(v({ day: null, programs: [] }), { programs: true }));
+  const noProgs = plain(cfg); noProgs.program.day1.items = []; noProgs.program.day2.items = [];
+  check('설정에 프로그램이 하나도 없으면 빈 선택 허용', v({ day: '', programs: [] }, noProgs) === null);
   check('참석일 미정 + 프로그램 → programs', deepEq(v({ day: '', programs: ['d1-1'] }), { programs: true }));
   for (const d of ['day9', 'none', 'DAY1', 0]) check(`참석일 ${JSON.stringify(d)} → day`, deepEq(v({ day: d, programs: [] }), { day: true }));
-  // 세부 프로그램: 선택 항목(날마다 최소 1개 규칙 없음), 고른 날 것만
-  check('고른 날 프로그램 없음([]) → 통과', v({ programs: [] }) === null);
-  check('프로그램 칸 없음 → 통과', v({ programs: undefined }) === null);
+  // 세부 프로그램: 하나 이상(날마다 최소 1개 규칙은 없음), 고른 날 것만
+  check('고른 날 프로그램 없음([]) → programs', deepEq(v({ programs: [] }), { programs: true }));
+  check('프로그램 칸 없음 → programs', deepEq(v({ programs: undefined }), { programs: true }));
   check('다른 날 프로그램만 → programs', deepEq(v({ programs: ['d2-1'] }), { programs: true }));
   check('다른 날 프로그램 섞임 → programs', deepEq(v({ programs: ['d1-1', 'd2-1'] }), { programs: true }));
   check('없는 프로그램 id → programs', deepEq(v({ programs: ['d1-1', 'nope'] }), { programs: true }));
@@ -812,7 +814,7 @@ section('검증 규칙: 소속 · 참여자 유형 · 이메일 · 참석일 · 
   check('문자열 아닌 원소 → programs', deepEq(v({ programs: [1] }), { programs: true }));
   check('양일: 22일 것만 → 통과', v({ day: 'both', programs: ['d1-1'] }) === null);
   check('양일: 23일 것만 → 통과', v({ day: 'both', programs: ['d2-2'] }) === null);
-  check('양일: 없음 → 통과', v({ day: 'both', programs: [] }) === null);
+  check('양일: 없음 → programs', deepEq(v({ day: 'both', programs: [] }), { programs: true }));
   check('양일: 날마다 하나씩 → 통과', v({ day: 'both', programs: ['d1-2', 'd2-2'] }) === null);
   check('23일: 23일 것 여러 개 → 통과', v({ day: 'day2', programs: ['d2-2', 'd2-1'] }) === null);
   const noDay2 = plain(cfg); noDay2.program.day2.items = [];
@@ -821,12 +823,16 @@ section('검증 규칙: 소속 · 참여자 유형 · 이메일 · 참석일 · 
   check('cleanPrograms_: 미정이면 빈 배열만', deepEq(plain(c.cleanPrograms_([], '', cfg)), []) && c.cleanPrograms_(['d1-1'], '', cfg) === null);
   check('maskEmail_', c.maskEmail_('abcd@example.com') === 'ab***@example.com' && c.maskEmail_('a@x.com') === 'a***@x.com' && c.maskEmail_('') === '');
   check('htmlEsc_', c.htmlEsc_(`<a href="x">'&'</a>`) === '&lt;a href=&quot;x&quot;&gt;&#39;&amp;&#39;&lt;/a&gt;' && c.htmlEsc_(null) === '');
-  const r = post({ action: 'submit', ...person({ day: '', programs: [] }) });
-  check('API submit: 참석일 미정·프로그램 없음 → 저장', r.ok && r.data.day === '' && deepEq(r.data.programs, []), r);
-  check('API submit: 미정은 시트에 빈 칸', r.ok && regCell(r.data.receiptNo, 8) === '' && regCell(r.data.receiptNo, 15) === '');
-  check('API lookup: 미정 그대로', r.ok && post({ action: 'lookup', token: r.data.token }).data.day === '');
+  const r0 = post({ action: 'submit', ...person({ day: '', programs: [] }) });
+  check('API submit: 참석일 미정·프로그램 없음 → VALIDATION programs', r0.code === 'VALIDATION' && deepEq(r0.fields, { programs: true }), r0);
   const r1 = post({ action: 'submit', ...person({ day: 'both', programs: [] }) });
-  check('API submit: 양일 프로그램 없음 → 저장', r1.ok && deepEq(r1.data.programs, []), r1);
+  check('API submit: 양일 프로그램 없음 → VALIDATION programs', r1.code === 'VALIDATION' && deepEq(r1.fields, { programs: true }), r1);
+  // 예전에 받은 미정 신청(관리자 수정으로 만든다 — 관리자는 미정으로 고칠 수 있다)
+  const r = post({ action: 'submit', ...person({ day: 'day1', programs: ['d1-1'] }) });
+  as(ADMIN);
+  check('관리자 수정: 참석일 미정·프로그램 없음으로 바꿀 수 있음', A('adminUpdate', r.data.receiptNo, { day: '', programs: [] }).ok);
+  check('미정은 시트에 빈 칸', regCell(r.data.receiptNo, 8) === '' && regCell(r.data.receiptNo, 15) === '');
+  check('API lookup: 미정 그대로', post({ action: 'lookup', token: r.data.token }).data.day === '');
   const r2 = post({ action: 'submit', ...person({ affiliation: 'nope', participantType: 'nope', email: 'nope' }) });
   check('API submit: 소속·참여자 유형·이메일 → VALIDATION', r2.code === 'VALIDATION' && deepEq(r2.fields, { affiliation: true, participantType: true, email: true }), r2);
   const r3 = post({ action: 'submit', ...person({ day: '', programs: ['d1-1'] }) });
@@ -944,14 +950,15 @@ section('옛 신청 건 본인 수정: 새 칸을 채워야 저장');
   const l = post({ action: 'lookup', token: leg.token }).data;
   check('새 칸이 빈 신청 lookup: "" / []', l.affiliation === '' && l.participantType === '' && l.email === '' && deepEq(l.programs, []), l);
   const bad = post({ action: 'update', token: leg.token, name: l.name, org: l.org, phone: l.phone, day: 'day2' });
-  check('옛 모양 update → VALIDATION affiliation·participantType·email', bad.code === 'VALIDATION' && deepEq(bad.fields, { affiliation: true, participantType: true, email: true }), bad);
+  check('옛 모양 update → VALIDATION affiliation·participantType·email·programs', bad.code === 'VALIDATION' && deepEq(bad.fields, { affiliation: true, participantType: true, email: true, programs: true }), bad);
   const ok = post({ action: 'update', token: leg.token, name: l.name, affiliation: 'external', participantType: 'researcher', org: l.org, phone: l.phone, email: 'New.Mail@Example.com', day: 'day2', programs: ['d2-2'] });
   check('채워서 update → 저장', ok.ok && ok.data.affiliation === 'external' && ok.data.participantType === 'researcher' && ok.data.email === 'new.mail@example.com' && deepEq(ok.data.programs, ['d2-2']), ok);
   const h = A('adminHistory', leg.receiptNo).data[0];
   check('변경이력: 소속·참여자 유형, 이메일 가림, 프로그램 쉼표 문자열', deepEq(h.before, { affiliation: '', participantType: '', email: '', programs: '' }) &&
     deepEq(h.after, { affiliation: 'external', participantType: 'researcher', email: 'ne***@example.com', programs: 'd2-2' }), h);
   const nd = post({ action: 'update', token: leg.token, name: l.name, affiliation: 'external', participantType: 'researcher', org: l.org, phone: l.phone, email: 'new.mail@example.com', day: '', programs: [] });
-  check('본인 수정: 참석일 미정으로', nd.ok && nd.data.day === '' && deepEq(nd.data.programs, []), nd);
+  check('본인 수정: 프로그램을 모두 빼면 VALIDATION programs', nd.code === 'VALIDATION' && deepEq(nd.fields, { programs: true }), nd);
+  check('관리자 수정: 미정으로', A('adminUpdate', leg.receiptNo, { day: '', programs: [] }).ok);
   const h2 = A('adminHistory', leg.receiptNo).data[0];
   check('변경이력: 미정은 "미정"', deepEq(h2.before, { day: 'day2', programs: 'd2-2' }) && deepEq(h2.after, { day: '미정', programs: '' }), h2);
 }
@@ -986,8 +993,10 @@ section('adminGetSummary byAff · byType · byDay.none · byProgram, adminList �
   mk({ affiliation: 'external', participantType: 'faculty', day: 'day1', programs: ['d1-2', 'd1-3'] });
   mk({ affiliation: 'external', participantType: 'faculty', day: 'day1', programs: ['d1-3', 'd1-2'] });
   const st = mk({ affiliation: 'jbnu', participantType: 'undergrad', day: 'both', programs: ['d1-2', 'd2-2'], email: 'Unique.Search@Example.org' });
-  const nd = mk({ affiliation: 'jbnu', participantType: 'postdoc', day: '', programs: [] });
-  mk({ affiliation: 'external', participantType: 'other', day: 'both', programs: [] });
+  // 미정 신청은 이제 새로 못 받으므로 예전 신청처럼 관리자 수정으로 만든다
+  const nd = mk({ affiliation: 'jbnu', participantType: 'postdoc', day: 'day1', programs: ['d1-1'] });
+  A('adminUpdate', nd.receiptNo, { day: '', programs: [] });
+  mk({ affiliation: 'external', participantType: 'other', day: 'both', programs: ['d2-1'] });
   const cx = mk({ affiliation: 'external', participantType: 'faculty', day: 'day1', programs: ['d1-2'] });
   post({ action: 'cancel', token: cx.token });
   const s1x = A('adminGetSummary').data;
@@ -1034,12 +1043,12 @@ section('adminGetSummary byAff · byType · byDay.none · byProgram, adminList �
   const pd = A('adminGetSummary').data.perDate;
   const capCfg = getCfg(); capCfg.days[0].capacity = pd.d22; capCfg.days[1].capacity = pd.d23;
   check('정원 = 지금 인원으로 저장', A('adminSaveConfig', capCfg).ok);
-  check('정원이 찬 뒤에도 참석일 미정 신청은 받음', post({ action: 'submit', ...person({ day: '', programs: [] }) }).ok);
+  check('정원이 찬 뒤에도 미정(프로그램 없음) 신청은 프로그램 규칙으로 막힘', post({ action: 'submit', ...person({ day: '', programs: [] }) }).code === 'VALIDATION');
   check('정원이 찬 날 → DAY_FULL', post({ action: 'submit', ...person({ day: 'day1' }) }).code === 'DAY_FULL');
   A('adminCancel', nd.receiptNo);
   check('정원이 차도 미정 신청 복원', A('adminRestore', nd.receiptNo).ok);
   const ndl = post({ action: 'lookup', token: nd.token }).data;
-  check('미정 → 정원 찬 날로 본인 수정 → DAY_FULL', post({ action: 'update', token: nd.token, ...ndl, day: 'day2', programs: [] }).code === 'DAY_FULL');
+  check('미정 → 정원 찬 날로 본인 수정 → DAY_FULL', post({ action: 'update', token: nd.token, ...ndl, day: 'day2', programs: ['d2-1'] }).code === 'DAY_FULL');
   const capOff = getCfg(); capOff.days[0].capacity = null; capOff.days[1].capacity = null;
   A('adminSaveConfig', capOff);
 }
@@ -1241,8 +1250,10 @@ section('메일: 확인 메일 내용 · 이스케이프 · 영문 · 회신 주
     m.body.includes('참석 프로그램: BK21 4단계 성과공유·운영사례') && m.body.includes('일시·장소: 2026년 12월 22일(화)~23일(수) · 전북대학교 진수당'), m.body);
   check('본문: 혜택은 빠짐·수정 링크, 확인 메일에는 자료 링크 없음', !m.body.includes('사전등록 혜택') && !m.body.includes(D.benefits[0].ko) && !m.htmlBody.includes(D.benefits[0].ko) && m.body.includes('신청 내용 확인·수정·취소: https://rfw.example/?t=' + x.data.token) &&
     !m.body.includes('행사 자료 보기') && m.body.includes('문의: 운영사무국 02-516-2130'), m.body);
-  const nd = post({ action: 'submit', ...person({ day: '', programs: [], email: 'nd@example.com' }) });
-  check('미정·프로그램 없음 문구', nd.ok && lastMail().body.includes('참석일: 미정 — 정해지면 아래 링크에서 고를 수 있어요') && lastMail().body.includes('참석 프로그램: 선택 안 함'), lastMail().body);
+  // 예전에 받은 미정 신청(이제 새로는 못 받음)에 리마인드가 나갈 때의 문구
+  const ndm = api.ctx.mailContent_({ receiptNo: 'RF26-1201-0001', name: '김미정', lang: 'ko', token: 'tok', affiliation: 'jbnu', participantType: 'grad', org: '화학과', day: '', programs: [] },
+    api.ctx.readConfig_(api.ctx.rfwSpreadsheet_()), 'reminder');
+  check('미정·프로그램 없음 문구', ndm.text.includes('참석일: 미정 — 정해지면 아래 링크에서 고를 수 있어요') && ndm.text.includes('참석 프로그램: 선택 안 함'), ndm.text);
   const en = post({ action: 'submit', ...person({ lang: 'en', email: 'en@example.com', day: 'both', programs: ['d2-1'], participantType: 'faculty' }) });
   const me = lastMail();
   check('영문 확인 메일: 제목·보내는 이름', en.ok && me.subject === '[2026 JBNU Research Fair Week] Registration confirmed (' + en.data.receiptNo + ')' && me.name === '2026 JBNU Research Fair Week', me.subject);

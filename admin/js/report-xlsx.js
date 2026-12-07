@@ -1,5 +1,5 @@
 /* 사전접수 현황 보고서 엑셀 (2026-12-07 고객사 승인 양식) — 관리자 화면 '현황 보고서' 카드가 쓴다.
-   서버 adminReportData 자료 → ExcelJS 통합문서 → .xlsx Blob. 시트 3개: 요약(A4 1장) · 신청자별 프로그램 · 회차별 추이.
+   서버 adminReportData 자료 → ExcelJS 통합문서 → .xlsx Blob. 시트 4개: 요약(A4 1장) · 프로그램 조합(2026-12-08 추가) · 신청자별 프로그램 · 회차별 추이.
    ExcelJS 는 내려받기를 누를 때 CDN 에서 한 번만 불러온다(관리자 화면 첫 로딩을 무겁게 하지 않으려고).
    window.RFWReport = { load(): Promise, build(data): Promise<{blob, name}> } */
 (function (global) {
@@ -73,6 +73,67 @@
       var basisText = ymd(rep.at) + (rep.kind === '수시' ? ' (수시)' : ' (' + slotName(rep) + ' 회차)');
 
       var S = wb.addWorksheet('요약', { views: [{ showGridLines: false }] });   // 맨 앞 시트 — 내용은 아래에서
+
+      // 같은 날 같은 시간 프로그램 쌍 (예: 23일 13:00~17:00 두 개) — 요약 안내문과 조합 시트 비고에 쓴다
+      var pairs = [];
+      PROGS.forEach(function (a, i) {
+        PROGS.forEach(function (b, j) { if (j > i && a.day === b.day && a.time && a.time === b.time) pairs.push([i, j]); });
+      });
+
+      /* ---- 시트 2: 프로그램 조합 (2026-12-08 고객 피드백 — 전체 조합 · 선택 수 · 인원) ---- */
+      var C = wb.addWorksheet('프로그램 조합', { views: [{ state: 'frozen', ySplit: 3 }] });
+      var CCOLS = [['순위', 7]].concat(PROGS.map(function (p) { return [p.col, 14]; })).concat([['선택 수', 9], ['인원', 10], ['비고', 34]]);
+      var CP0 = 2, CSEL = 2 + PROGS.length, CCNT = CSEL + 1, CNOTE = CSEL + 2;
+      CCOLS.forEach(function (c, i) { C.getColumn(i + 1).width = c[1]; });
+      C.mergeCells(1, 1, 1, CCOLS.length);
+      C.getCell(1, 1).value = '프로그램 조합 전체'; C.getCell(1, 1).font = f({ size: 14, bold: true, color: { argb: ACCENT } });
+      C.mergeCells(2, 1, 2, CCOLS.length);
+      C.getCell(2, 1).value = '기준 ' + basisText + ' · 유효 신청(취소 제외) ' + N + '명 · ● = 고른 프로그램 · 인원 많은 순(같으면 선택 수 많은 순)';
+      C.getCell(2, 1).font = f({ color: { argb: SUB } });
+      var ch = C.getRow(3); ch.height = 50;
+      CCOLS.forEach(function (c, i) {
+        var cell = ch.getCell(i + 1), isP = i + 1 >= CP0 && i + 1 < CSEL;
+        cell.value = c[0]; cell.font = f({ bold: true, color: { argb: isP ? 'FFFFFFFF' : 'FF1F1F1F' } });
+        cell.fill = fill(isP ? ACCENT : GRAY); cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }; cell.border = border;
+      });
+      var comboCnt = {};
+      people.forEach(function (p) { var k = p.progs.map(function (b) { return b ? 1 : 0; }).join(''); comboCnt[k] = (comboCnt[k] || 0) + 1; });
+      var keys = [];
+      if (PROGS.length <= 6) {                                    // 나올 수 있는 조합 모두(아무도 안 고른 조합은 0명)
+        for (var m = 0; m < (1 << PROGS.length); m++) {
+          var k = ''; for (var b = 0; b < PROGS.length; b++) k += (m >> (PROGS.length - 1 - b)) & 1;
+          keys.push(k);
+        }
+      } else keys = Object.keys(comboCnt);
+      var ones = function (k) { return k.split('').filter(function (x) { return x === '1'; }).length; };
+      keys.sort(function (a, b) { return (comboCnt[b] || 0) - (comboCnt[a] || 0) || ones(b) - ones(a) || (a < b ? 1 : -1); });
+      var rank = 0, prevN = null;
+      keys.forEach(function (k, idx) {
+        var n = comboCnt[k] || 0, row = C.getRow(4 + idx), zero = !n;
+        if (n !== prevN) { rank = idx + 1; prevN = n; }
+        var notes = [];
+        pairs.forEach(function (pr) { if (k[pr[0]] === '1' && k[pr[1]] === '1') notes.push('같은 시간 겹침 (' + PROGS[pr[0]].day.slice(0, 5) + ' ' + PROGS[pr[0]].time + ')'); });
+        if (ones(k) === 0) notes.push('프로그램 선택 안 함(참석일 미정)');
+        var vals = [zero ? '–' : rank].concat(k.split('').map(function (x) { return x === '1' ? '●' : ''; })).concat([ones(k) + '개', n, notes.join(', ')]);
+        vals.forEach(function (v, i) {
+          var c = row.getCell(i + 1), isP = i + 1 >= CP0 && i + 1 < CSEL;
+          c.value = v; c.border = border;
+          c.alignment = { horizontal: i + 1 === CNOTE ? 'left' : 'center', vertical: 'middle' };
+          c.font = f(zero ? { color: { argb: 'FFB0B0B0' } } : isP ? { color: { argb: ACCENT }, bold: true } : i + 1 === CCNT ? { bold: true } : i + 1 === CNOTE && notes.length && pairs.length && notes[0].indexOf('겹침') >= 0 ? { color: { argb: ACCENT } } : {});
+          if (i + 1 === CCNT) c.numFmt = '0"명"';
+          if (idx % 2 && !zero) c.fill = fill('FFFAFAFA');
+        });
+      });
+      var CT = 4 + keys.length, ctr = C.getRow(CT); ctr.height = 22;
+      C.mergeCells(CT, 1, CT, CSEL);
+      ctr.getCell(1).value = '합계 (' + keys.filter(function (k) { return comboCnt[k]; }).length + '가지 조합)';
+      ctr.getCell(CCNT).value = keys.length ? { formula: 'SUM(' + colLetter(CCNT) + '4:' + colLetter(CCNT) + (CT - 1) + ')', result: N } : 0;
+      ctr.getCell(CCNT).numFmt = '0"명"';
+      for (var cti = 1; cti <= CCOLS.length; cti++) {
+        var ctc = ctr.getCell(cti); ctc.font = f({ bold: true }); ctc.fill = fill(PINK2); ctc.border = border; ctc.alignment = { horizontal: cti === 1 ? 'right' : 'center', vertical: 'middle' };
+      }
+      C.pageSetup = { paperSize: 9, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '3:3', margins: margins };
+      C.headerFooter.oddFooter = '&C&8 프로그램 조합 전체 · &P / &N쪽';
 
       /* ---- 시트 2: 신청자별 프로그램 ---- */
       var P0 = 9, PN = P0 + PROGS.length - 1;                     // 프로그램 열 (I~)
@@ -253,6 +314,8 @@
           [5, 6, '–', { font: { color: { argb: SUB } } }], [7, 8, rest.reduce(function (a, x) { return a + x[1]; }, 0), { numFmt: NUM, font: { color: { argb: SUB } } }]]);
       }
       if (!ranked.length) bodyRow([[1, 8, '아직 신청이 없어요.', { font: { color: { argb: SUB } } }]]);
+      merge(y, 1, 8); S.getCell(y, 1).value = '※ 모든 조합의 선택 수와 인원은 「프로그램 조합」 시트에 있어요.';
+      S.getCell(y, 1).font = f({ size: 9, color: { argb: SUB } }); y++;
 
       section('참여자 유형별 인원 · 프로그램');
       var pc = Math.min(PROGS.length, 4);                           // 요약 표는 8열 안 — 프로그램 4개까지

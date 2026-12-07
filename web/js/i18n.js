@@ -41,17 +41,17 @@ window.RFW_I18N = {
       participantType: { label: "참여자 유형", error: "참여자 유형을 선택해 주세요." },
       phone: { label: "휴대전화번호", placeholder: "예시) 010-1234-5678", error: "행사 운영 및 참가 안내를 위한 연락처로 활용됩니다.", hint: "" },  // hint: 영문 전용 — 국문 양식에는 안내 문구 없음 (빈 값이면 표시 안 함)
       email: { label: "이메일", placeholder: "예시) name@example.com", error: "행사 자료를 받아보실 수 있게 정확한 이메일 주소를 입력해주세요" },   // 피드백 3 — 힌트 삭제(혜택 상자와 중복)
-      // 피드백 3 — 참석일·프로그램은 선택 항목. 날짜 토글(누르면 선택, 다시 누르면 해제) + 고른 날의 프로그램 카드
+      // 2026-12-07 고객 피드백 — 프로그램은 하나 이상 골라야 신청된다(참석일은 고른 프로그램에서 자동)
       day: {
-        label: "참석 프로그램", optional: "(선택)",
-        hint: "참석하실 프로그램을 모두 골라 주세요. 아직 정하지 않았다면 비워 두셔도 돼요.",
+        label: "참석 프로그램", optional: "",
+        hint: "참석하실 프로그램을 모두 골라 주세요. 하나 이상 골라야 신청할 수 있어요.",
         error: "참석일을 확인해 주세요.",   // 서버가 이상한 값을 거절했을 때만
         day1: "12. 22.(화)", day2: "12. 23.(수)"
       },
       programs: {
-        hint: "참석하실 프로그램을 모두 골라 주세요. 고르지 않아도 돼요.",
+        hint: "참석하실 프로그램을 모두 골라 주세요. 하나 이상 골라야 신청할 수 있어요.",
         groupTitle: "{date} 프로그램",
-        error: "프로그램 선택을 확인해 주세요."   // 서버가 거절했을 때만
+        error: "참석할 프로그램을 하나 이상 골라 주세요."
       },
       consent: {
         label: "개인정보 수집·이용에 동의합니다.",
@@ -76,7 +76,7 @@ window.RFW_I18N = {
     privacy: {
       title: "개인정보 수집·이용 안내",
       rows: [
-        ["수집 항목", "이름, 소속·세부 소속, 참여자 유형, 휴대전화번호, 이메일, 참석일·참석 프로그램(선택)"],
+        ["수집 항목", "이름, 소속·세부 소속, 참여자 유형, 휴대전화번호, 이메일, 참석일·참석 프로그램"],
         ["수집·이용 목적", "참가 확인, 신청 확인·행사 안내 문자와 이메일 발송, 행사 자료 이메일 발송, 명찰·좌석 준비, 결과보고 통계"],
         ["보유·이용 기간", "행사 종료 6개월 후 파기"],
         ["동의 거부 권리", "동의를 거부할 수 있어요. 다만 동의하지 않으면 사전 참가 신청을 할 수 없어요."]
@@ -173,15 +173,15 @@ window.RFW_I18N = {
       phone: { label: "Mobile phone", placeholder: "e.g. 010-1234-5678", error: "We use this number for event operations and attendance notices.", hint: "Korean mobile number (starts with 010)" },
       email: { label: "Email", placeholder: "e.g. name@example.com", error: "Please enter an accurate email address so you can receive the event materials." },
       day: {
-        label: "Programs", optional: "(optional)",
-        hint: "Choose all the programs you'd like to attend. You can leave this blank if you haven't decided yet.",
+        label: "Programs", optional: "",
+        hint: "Choose all the programs you'd like to attend. Please select at least one.",
         error: "Please check your attendance date.",
         day1: "Dec 22 (Tue)", day2: "Dec 23 (Wed)"
       },
       programs: {
-        hint: "Choose any programs you'd like to attend (optional).",
+        hint: "Choose all the programs you'd like to attend. Please select at least one.",
         groupTitle: "{date} programs",
-        error: "Please check your program selection."
+        error: "Please select at least one program to attend."
       },
       consent: {
         label: "I agree to the collection and use of personal information.",
@@ -204,7 +204,7 @@ window.RFW_I18N = {
     privacy: {
       title: "Collection and Use of Personal Information",
       rows: [
-        ["Items collected", "Name, affiliation and department/organization, participant type, mobile phone number, email, attendance date and programs (optional)"],
+        ["Items collected", "Name, affiliation and department/organization, participant type, mobile phone number, email, attendance date and programs"],
         ["Purpose", "Confirming attendance, confirmation and event notices by text message and email, emailing event materials, name tags and seating, statistics for the final report"],
         ["Retention", "Destroyed 6 months after the event"],
         ["Right to refuse", "You may refuse, but you cannot pre-register without agreeing."]
