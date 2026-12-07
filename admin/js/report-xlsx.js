@@ -82,13 +82,14 @@
 
       /* ---- 시트 2: 프로그램 조합 (2026-12-08 고객 피드백 — 전체 조합 · 선택 수 · 인원) ---- */
       var C = wb.addWorksheet('프로그램 조합', { views: [{ state: 'frozen', ySplit: 3 }] });
+      var pickedN = people.filter(function (p) { return p.progs.some(Boolean); }).length;   // 프로그램을 하나 이상 고른 사람
       var CCOLS = [['순위', 7]].concat(PROGS.map(function (p) { return [p.col, 14]; })).concat([['선택 수', 9], ['인원', 10], ['비고', 34]]);
       var CP0 = 2, CSEL = 2 + PROGS.length, CCNT = CSEL + 1, CNOTE = CSEL + 2;
       CCOLS.forEach(function (c, i) { C.getColumn(i + 1).width = c[1]; });
       C.mergeCells(1, 1, 1, CCOLS.length);
       C.getCell(1, 1).value = '프로그램 조합 전체'; C.getCell(1, 1).font = f({ size: 14, bold: true, color: { argb: ACCENT } });
       C.mergeCells(2, 1, 2, CCOLS.length);
-      C.getCell(2, 1).value = '기준 ' + basisText + ' · 유효 신청(취소 제외) ' + N + '명 · ● = 고른 프로그램 · 인원 많은 순(같으면 선택 수 많은 순)';
+      C.getCell(2, 1).value = '기준 ' + basisText + ' · 유효 신청(취소 제외) ' + N + '명' + (pickedN < N ? ' 중 프로그램을 고른 ' + pickedN + '명' : '') + ' · ● = 고른 프로그램 · 인원 많은 순(같으면 선택 수 많은 순)';
       C.getCell(2, 1).font = f({ color: { argb: SUB } });
       var ch = C.getRow(3); ch.height = 50;
       CCOLS.forEach(function (c, i) {
@@ -106,6 +107,8 @@
         }
       } else keys = Object.keys(comboCnt);
       var ones = function (k) { return k.split('').filter(function (x) { return x === '1'; }).length; };
+      // 아무 프로그램도 고르지 않은 경우(예전 미정 신청)는 이 시트에서 뺀다 (2026-12-08 고객 피드백)
+      keys = keys.filter(function (k) { return ones(k) > 0; });
       keys.sort(function (a, b) { return (comboCnt[b] || 0) - (comboCnt[a] || 0) || ones(b) - ones(a) || (a < b ? 1 : -1); });
       var rank = 0, prevN = null;
       keys.forEach(function (k, idx) {
@@ -113,7 +116,6 @@
         if (n !== prevN) { rank = idx + 1; prevN = n; }
         var notes = [];
         pairs.forEach(function (pr) { if (k[pr[0]] === '1' && k[pr[1]] === '1') notes.push('같은 시간 겹침 (' + PROGS[pr[0]].day.slice(0, 5) + ' ' + PROGS[pr[0]].time + ')'); });
-        if (ones(k) === 0) notes.push('프로그램 선택 안 함(참석일 미정)');
         var vals = [zero ? '–' : rank].concat(k.split('').map(function (x) { return x === '1' ? '●' : ''; })).concat([ones(k) + '개', n, notes.join(', ')]);
         vals.forEach(function (v, i) {
           var c = row.getCell(i + 1), isP = i + 1 >= CP0 && i + 1 < CSEL;
@@ -127,7 +129,7 @@
       var CT = 4 + keys.length, ctr = C.getRow(CT); ctr.height = 22;
       C.mergeCells(CT, 1, CT, CSEL);
       ctr.getCell(1).value = '합계 (' + keys.filter(function (k) { return comboCnt[k]; }).length + '가지 조합)';
-      ctr.getCell(CCNT).value = keys.length ? { formula: 'SUM(' + colLetter(CCNT) + '4:' + colLetter(CCNT) + (CT - 1) + ')', result: N } : 0;
+      ctr.getCell(CCNT).value = keys.length ? { formula: 'SUM(' + colLetter(CCNT) + '4:' + colLetter(CCNT) + (CT - 1) + ')', result: pickedN } : 0;
       ctr.getCell(CCNT).numFmt = '0"명"';
       for (var cti = 1; cti <= CCOLS.length; cti++) {
         var ctc = ctr.getCell(cti); ctc.font = f({ bold: true }); ctc.fill = fill(PINK2); ctc.border = border; ctc.alignment = { horizontal: cti === 1 ? 'right' : 'center', vertical: 'middle' };
