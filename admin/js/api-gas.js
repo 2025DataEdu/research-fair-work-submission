@@ -9,9 +9,10 @@
 
   var TIMEOUT = 30000;
   var METHODS = ['adminWhoAmI', 'adminGetSummary', 'adminList', 'adminUpdate', 'adminCancel', 'adminRestore', 'adminHistory',
-    'adminGetConfig', 'adminSaveConfig', 'adminLogExport', 'adminExportLog', 'adminConfigLog', 'adminAccessLog'];
+    'adminGetConfig', 'adminSaveConfig', 'adminLogExport', 'adminExportLog', 'adminConfigLog', 'adminAccessLog',
+    'adminReportList', 'adminReportMake', 'adminReportData'];
   // 서버에 기록이 남는 호출 — 응답을 못 받으면 처리됐을 수도 있다고 알린다
-  var WRITES = { adminUpdate: 1, adminCancel: 1, adminRestore: 1, adminSaveConfig: 1, adminLogExport: 1 };
+  var WRITES = { adminUpdate: 1, adminCancel: 1, adminRestore: 1, adminSaveConfig: 1, adminLogExport: 1, adminReportMake: 1, adminReportData: 1 };
   // 서버가 message 를 비워 보냈을 때 쓸 문구
   var DEFAULT_MSG = {
     VALIDATION: '입력값을 확인해 주세요.',

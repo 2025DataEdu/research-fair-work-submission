@@ -553,6 +553,68 @@ function adminAccessLog() {
   return adminRun_(function (me, ss) { return readAdminLog_(ss, '로그인'); }, '로그인 기록을 불러오지 못했어요.');
 }
 
+/* ================= 현황 보고 (2026-12-07) — gas/shared/Report.gs =================
+   회차 줄은 api 프로젝트 reportJobs 가 매일 10:00·17:00 에 남긴다. 관리자 화면은 목록·수시 만들기·내려받기 자료만 받고 엑셀은 브라우저가 만든다. */
+function reportItem_(reports, r) {
+  var p = reportPrev_(reports, r);
+  return { at: r.at, kind: r.kind, madeAt: r.madeAt, by: r.by, total: r.total, label: reportLabel_(r),
+    prevAt: p ? p.at : '', diff: p ? r.total - p.total : null };
+}
+
+/** 회차 목록 (최근 순) */
+function adminReportList() {
+  return adminRun_(function (me, ss) {
+    var reps = readReports_(ss);
+    return reps.map(function (r) { return reportItem_(reps, r); }).reverse();
+  }, '현황 보고서 목록을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.');
+}
+
+/** '지금 기준으로 만들기' — 지금 시각의 '수시' 줄. 1분 안에 다시 누르면 방금 만든 것을 돌려준다. */
+function adminReportMake() {
+  return adminRun_(function (me, ss) {
+    return adminLock_(function () {
+      var reps = readReports_(ss), now = Date.now(), last = null;
+      reps.forEach(function (r) { if (r.kind === '수시' && (!last || r.madeAt > last.madeAt)) last = r; });
+      if (!(last && now - Date.parse(last.madeAt) < REPORT_MANUAL_GAP_MS)) {
+        var made = writeReports_(ss, [{ at: kstIso_(now), kind: '수시' }], me.email, readRegs_(ss), readHistory_(ss))[0];
+        reps = readReports_(ss);
+        last = reps.filter(function (r) { return r.kind === '수시' && r.at === made.at; }).pop();
+      }
+      return reportItem_(reps, last);
+    });
+  }, '현황 보고서를 만들지 못했어요. 잠시 후 다시 시도해 주세요.');
+}
+
+/** 내려받기 자료. 이름·소속은 지금 신청 행에서 붙인다. 내보내기 기록(kind 'report')을 남기고, 남기지 못하면 자료를 주지 않는다. */
+function adminReportData(at, kind) {
+  return adminRun_(function (me, ss) {
+    var reps = readReports_(ss), rep = null;
+    reps.forEach(function (r) { if (r.at === String(at || '') && r.kind === String(kind || '')) rep = r; });
+    if (!rep) throw rfwError_('NOT_FOUND', '그 회차 보고서를 찾지 못했어요. 새로고침해 주세요.');
+    var list = readReportList_(ss, rep._row), prev = reportPrev_(reps, rep);
+    var pick = function (r) { return { at: r.at, kind: r.kind, total: r.total, summary: r.summary }; };
+    var trend = reps.filter(function (r) { return r.kind !== '수시' && r.at <= rep.at; }).map(pick);
+    if (rep.kind === '수시') trend.push(pick(rep));
+    var byNo = {};
+    readRegs_(ss).forEach(function (r) { byNo[r.receiptNo] = r; });
+    var people = list.map(function (s) {  // 명단 순서 = 그 시각 신청일시 순
+      var r = byNo[s.receiptNo] || {};
+      return { receiptNo: s.receiptNo, createdAt: r.createdAt || '', name: r.name || '', affiliation: r.affiliation || '', org: r.org || '',
+        day: s.day, programs: s.programs, participantType: s.participantType };
+    });
+    var cfg = readConfig_(ss), programs = [];
+    ['day1', 'day2'].forEach(function (dk) {
+      ((cfg.program[dk] || {}).items || []).forEach(function (it) { programs.push({ id: it.id, day: dk, time: it.time || '', ko: it.ko || '', place: it.place || '' }); });
+    });
+    var entry = adminLog_(ss, me, '내보내기', { kind: 'report', filterText: '현황 보고서 · ' + reportLabel_(rep), count: people.length });
+    return { report: { at: rep.at, kind: rep.kind, madeAt: rep.madeAt, by: rep.by, total: rep.total, summary: rep.summary, label: reportLabel_(rep) },
+      prev: prev ? { at: prev.at, kind: prev.kind, total: prev.total, summary: prev.summary, label: reportLabel_(prev) } : null,
+      trend: trend, people: people, programs: programs,
+      participantTypes: (cfg.participantTypes || []).map(function (t) { return { id: t.id, ko: t.ko }; }),
+      affiliations: (cfg.affiliations || []).map(function (a) { return { id: a.id, ko: a.ko }; }), entry: entry };
+  }, '현황 보고서 자료를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.');
+}
+
 /* ================= 운영 (편집기에서 실행) ================= */
 /** 스크립트 속성을 확인만 한다. 문제가 있으면 한국어로 알려 주고 멈춘다. */
 function setup() {

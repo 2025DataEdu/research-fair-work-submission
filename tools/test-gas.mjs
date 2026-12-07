@@ -226,7 +226,7 @@ function makeProject(name, files, opts) {
       deleteTrigger: (t) => { triggers.splice(triggers.indexOf(t), 1); },
       newTrigger: (fn) => {
         const t = { fn, getHandlerFunction: () => fn };
-        const b = { timeBased: () => b, everyDays: () => b, everyHours: () => b, atHour: () => b, inTimezone: () => b, create: () => { triggers.push(t); return t; } };
+        const b = { timeBased: () => b, everyDays: () => b, everyHours: () => b, everyMinutes: () => b, atHour: () => b, inTimezone: () => b, create: () => { triggers.push(t); return t; } };
         return b;
       }
     }
@@ -1426,7 +1426,7 @@ section('메일: mailJobs 확인 메일 재시도 · 리마인드 · 한도 · �
 section('트리거 · 백업');
 {
   api.ctx.installTriggers(); api.ctx.installTriggers();
-  check('트리거 두 번 설치해도 3개(백업·방문수·메일)', api.triggers.length === 3 && api.triggers.map((t) => t.fn).sort().join() === 'backupSpreadsheet,flushVisits,mailJobs', api.triggers.map((t) => t.fn));
+  check('트리거 두 번 설치해도 4개(백업·방문수·메일·현황 보고)', api.triggers.length === 4 && api.triggers.map((t) => t.fn).sort().join() === 'backupSpreadsheet,flushVisits,mailJobs,reportJobs', api.triggers.map((t) => t.fn));
   const n = shared.books.size;
   api.ctx.backupSpreadsheet();
   check('백업 사본 생성', shared.books.size === n + 1);
@@ -1435,6 +1435,105 @@ section('트리거 · 백업');
     manifest.oauthScopes.includes('https://www.googleapis.com/auth/userinfo.email'));
   const adminManifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'gas/admin/appsscript.json'), 'utf8'));
   check('admin appsscript.json: 메일 권한 없음(접속한 사용자로 실행)', !adminManifest.oauthScopes.some((s) => /send_mail|gmail/.test(s)));
+}
+
+/* =================== 16b. 현황 보고 =================== */
+section('현황 보고: 회차 · 그 시각 상태 · 정기/소급 · 목록 · 수시 · 내려받기 자료');
+{
+  const C = api.ctx;
+  const T = (s) => s + '+09:00';
+  check('회차: 12/1 17:00 부터 매일 10·17시', deepEq(plain(C.reportSlots_(T('2026-12-01T17:00:00'), Date.parse(T('2026-12-03T12:00:00')))),
+    [T('2026-12-01T17:00:00'), T('2026-12-02T10:00:00'), T('2026-12-02T17:00:00'), T('2026-12-03T10:00:00')]));
+  check('회차: 정시 포함', plain(C.reportSlots_(T('2026-12-01T17:00:00'), Date.parse(T('2026-12-02T10:00:00')))).length === 2);
+
+  // 그 시각의 상태: 지금 행에서 그 뒤 이력을 되돌린다
+  const R = (no, at, o = {}) => ({ receiptNo: no, createdAt: T(at), status: 'active', day: 'day1', programs: ['d1-1'], participantType: 'grad', ...o });
+  const regsX = [R('A', '2026-12-02T09:00:00', { status: 'canceled' }), R('B', '2026-12-02T09:30:00', { day: 'both', programs: ['d1-1', 'd2-1'], participantType: 'prof' }),
+    R('C', '2026-12-02T10:00:00'), R('D', '2026-12-02T10:00:01'), R('E', '2026-12-01T08:00:00', { status: 'canceled' }), R('F', '2026-12-01T08:00:00')];
+  const histX = [
+    { at: T('2026-12-01T09:00:00'), receiptNo: 'E', kind: '취소', before: { status: 'active' }, after: { status: 'canceled' } },
+    { at: T('2026-12-01T12:00:00'), receiptNo: 'F', kind: '취소', before: { status: 'active' }, after: { status: 'canceled' } },
+    { at: T('2026-12-02T10:30:00'), receiptNo: 'A', kind: '취소', before: { status: 'active' }, after: { status: 'canceled' } },
+    { at: T('2026-12-02T11:00:00'), receiptNo: 'B', kind: '수정', before: { day: '미정', programs: '', participantType: 'grad' }, after: { day: 'both', programs: 'd1-1,d2-1', participantType: 'prof' } },
+    { at: T('2026-12-02T12:00:00'), receiptNo: 'F', kind: '복원', before: { status: 'canceled' }, after: { status: 'active' } }
+  ];
+  const at10 = plain(C.regsAt_(regsX, histX, T('2026-12-02T10:00:00')));
+  check('그 시각 상태: 그 뒤 취소는 신청으로, 그 전 취소는 빠짐, 정각 신청 포함, 1초 뒤 신청 빠짐, 그 사이 취소→복원은 취소',
+    at10.map((x) => x.receiptNo).join() === 'A,B,C', at10.map((x) => x.receiptNo));
+  const b10 = at10.find((x) => x.receiptNo === 'B');
+  check('그 시각 상태: 그 뒤 수정은 변경 전 값(미정·프로그램 없음·유형)', b10.day === '' && b10.programs.length === 0 && b10.participantType === 'grad', b10);
+  check('그 시각 상태: 원래 배열은 그대로', regsX[1].programs.length === 2 && regsX[1].day === 'both');
+  check('지금 상태(이력 되돌림 없음)', plain(C.regsAt_(regsX, histX, T('2026-12-02T13:00:00'))).map((x) => x.receiptNo).join() === 'F,B,C,D');
+  const sum = plain(C.reportSummary_(at10));
+  check('집계: 전체·참석일·프로그램·선택 안 함·유형', sum.total === 3 && deepEq(sum.days, { day1: 2, day2: 0, both: 0, none: 1 }) &&
+    deepEq(sum.programs, { 'd1-1': 2 }) && sum.noProgram === 1 && deepEq(sum.types, { grad: 3 }), sum);
+  const big = Array.from({ length: 2500 }, (_, i) => ({ receiptNo: 'RF26-1207-' + String(i).padStart(4, '0'), createdAt: T('2026-12-07T10:00:00'), day: 'both', programs: ['d1-1', 'd2-2'], participantType: 'grad' }));
+  const parts = plain(C.reportEncode_(big));
+  check('명단 칸: 45,000자씩 나눠 4칸', parts.length === 4 && parts[0].length === 45000 && parts[1].length > 0 && parts.every((p) => p.length <= 45000));
+  let tooBig = ''; try { C.reportEncode_(Array.from({ length: 5000 }, () => big[0])); } catch (e) { tooBig = e.message; }
+  check('명단 칸: 4칸 넘으면 알림', /너무 커요/.test(tooBig));
+  check('명단 칸: 되읽기 같음(신청일시 빼고)', deepEq(plain(C.reportDecode_(parts)), big.map(({ createdAt, ...x }) => x)));
+
+  // 정기 작업: 처음엔 12/1 부터 소급, 정시 2시간 안이면 정기, 다시 돌려도 중복 없음
+  check('처음엔 현황보고 탭 없음', !tab('현황보고'));
+  const nowMs = Date.now();
+  const slots = plain(C.reportSlots_(C.REPORT_FROM, nowMs));
+  const lastSlot = Date.parse(slots[slots.length - 1]);
+  const r1 = plain(C.runReportJobs_(lastSlot + 3 * 60000));
+  const rt = tab('현황보고');
+  check('정기 작업: 지난 회차 모두 만듦', r1.made === slots.length && rt && rt.getLastRow() === slots.length + 1, r1);
+  check('현황보고 탭 머리행', deepEq(rt.getRange(1, 1, 1, 10).getValues()[0], plain(C.REPORT_HEADERS)));
+  const kinds = rt.getRange(2, 2, slots.length, 1).getValues().map((x) => x[0]);
+  check('정기 작업: 마지막 회차는 정기, 그 전은 소급', kinds[kinds.length - 1] === '정기' && kinds.slice(0, -1).every((k) => k === '소급'), kinds);
+  check('정기 작업: 마지막 회차 기록(REPORT_DONE)', api.props.get('REPORT_DONE') === slots[slots.length - 1]);
+  api.props.set('REPORT_DONE', '');   // 기록이 없어도 탭을 보고 중복을 막는지
+  check('정기 작업: 기록이 없어도 같은 회차는 다시 안 만듦', plain(C.runReportJobs_(lastSlot + 4 * 60000)).made === 0 && rt.getLastRow() === slots.length + 1);
+  check('정기 작업: 다시 돌려도 새로 안 만듦', plain(C.runReportJobs_(nowMs)).made === (Date.parse(C.REPORT_UNTIL) >= nowMs ? plain(C.reportSlots_(C.REPORT_FROM, nowMs)).length - slots.length : 0));
+  check('정기 작업: 기준시각·유효신청 칸은 글자', rt.getRange(2, 1, 1, 5).getValues()[0].every((v) => typeof v === 'string'));
+  const allCells = rt.getRange(2, 1, rt.getLastRow() - 1, 10).getValues().flat().join(' ');
+  check('현황보고 탭에 이름·번호·이메일 없음', !/010-?\d{4}|@example\.com|홍길동|김전북/.test(allCells.replace(/자동/g, '')));
+
+  // 관리자: 목록 · 수시 · 내려받기
+  as(ADMIN);
+  const list = A('adminReportList').data;
+  check('adminReportList: 최근 순, 첫 회차 diff 없음', list.length === rt.getLastRow() - 1 && list[0].at >= list[list.length - 1].at && list[list.length - 1].diff === null && typeof list[0].label === 'string', list.slice(0, 2));
+  const total = A('adminGetSummary').data.total;
+  const m = A('adminReportMake').data;
+  check('adminReportMake: 지금 기준 수시, 유효 신청 = 현황 합계', m.kind === '수시' && m.total === total && ISO_RE.test(m.at) && /수시$/.test(m.label), m);
+  const m2 = A('adminReportMake').data;
+  check('adminReportMake: 1분 안에 다시 누르면 같은 것', m2.at === m.at && A('adminReportList').data.filter((x) => x.kind === '수시').length === 1);
+  check('수시 diff = 직전 정기 회차 대비', m.prevAt === list[0].at && m.diff === m.total - list[0].total, m);
+  const d = A('adminReportData', m.at, '수시').data;
+  const rowsNow = A('adminList', { status: 'active' }).data.rows;
+  check('adminReportData: 명단 = 유효 신청, 이름·소속은 지금 행', d.people.length === total && d.people.every((p) => { const r = rowsNow.find((x) => x.receiptNo === p.receiptNo); return r && r.name === p.name && r.org === p.org && r.affiliation === p.affiliation; }));
+  check('adminReportData: 신청일시 순', d.people.every((p, i, a) => !i || a[i - 1].createdAt <= p.createdAt));
+  check('adminReportData: 연락처 없음', d.people.every((p) => !('phone' in p) && !('email' in p) && !('phoneMasked' in p)));
+  check('adminReportData: 추이 = 정기 회차 + 이번 수시, 직전 = 최근 정기', d.trend.length === list.length + 1 && d.trend[d.trend.length - 1].kind === '수시' && d.prev.at === list[0].at);
+  check('adminReportData: 프로그램·유형 이름표', d.programs.length >= 1 && d.programs.every((p) => p.id && (p.day === 'day1' || p.day === 'day2')) && d.participantTypes.length >= 1);
+  check('adminReportData: 내보내기 기록(report)', d.entry.kind === 'report' && d.entry.count === total && /^현황 보고서 · /.test(d.entry.filterText) && A('adminExportLog').data[0].kind === 'report');
+  const old = A('adminReportData', list[list.length - 1].at, list[list.length - 1].kind).data;
+  check('adminReportData: 첫 회차는 직전 없음, 추이 1줄', old.prev === null && old.trend.length === 1);
+  check('adminReportData: 없는 회차 → NOT_FOUND', A('adminReportData', '2026-01-01T10:00:00+09:00', '정기').code === 'NOT_FOUND');
+  as('stranger@example.com');
+  check('현황 보고: 관리자 아니면 FORBIDDEN', A('adminReportList').code === 'FORBIDDEN' && A('adminReportMake').code === 'FORBIDDEN' && A('adminReportData', m.at, '수시').code === 'FORBIDDEN');
+  as(ADMIN);
+
+  // 모의 구현과 모양 비교
+  const w = { setTimeout, Promise, location: { search: '' } };
+  w.window = w;
+  const mc = vm.createContext(w);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'web/js/config.js'), 'utf8'), mc);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'admin/js/api.js'), 'utf8'), mc);
+  const M = w.AdminAPI;
+  const mList = plain(await M.adminReportList());
+  sameShape('adminReportList', A('adminReportList').data, mList);
+  sameShape('adminReportMake', m, plain(await M.adminReportMake()));
+  // 집계의 programs·types 는 id 를 키로 쓰는 자유 형식이라 키 이름은 비교하지 않는다
+  const noKeys = (x) => { const y = plain(x); [y.report, y.prev, ...(y.trend || [])].forEach((r) => { if (r && r.summary) { r.summary.programs = {}; r.summary.types = {}; } }); return y; };
+  sameShape('adminReportData', noKeys(d), noKeys(await M.adminReportData(mList[0].at, mList[0].kind)));
+  const late = plain(C.runReportJobs_(Date.parse(C.REPORT_UNTIL) + 5 * 86400000));
+  check('마지막 날(12/23 17:00) 뒤에는 회차를 더 만들지 않음', late.slots === plain(C.reportSlots_(C.REPORT_FROM, Date.parse(C.REPORT_UNTIL))).length &&
+    tab('현황보고').getRange(tab('현황보고').getLastRow(), 1).getValues()[0][0] === C.REPORT_UNTIL, late);
 }
 
 /* =================== 17. 개인정보 파기 =================== */

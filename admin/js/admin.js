@@ -17,7 +17,7 @@
   var STATUS_LABEL = { active: '신청', canceled: '취소', all: '전체' };
   var SRC_LABEL = { sms: '문자', qr: '포스터 QR', web: '홈페이지', direct: '직접 접속' };
   var SRC_SUB = {};   // 경로 이름 아래 작은 설명(?src=…, 경로 값 없음)은 뺐다 (2026-12-03 사용자 요청)
-  var KIND_LABEL = { xlsx: '엑셀', csv: 'CSV', badge: '명찰 출력용', stats: '접수 통계 CSV', statsXlsx: '접수 통계 엑셀' };
+  var KIND_LABEL = { xlsx: '엑셀', csv: 'CSV', badge: '명찰 출력용', stats: '접수 통계 CSV', statsXlsx: '접수 통계 엑셀', report: '현황 보고서' };
   var WEEK = ['일', '월', '화', '수', '목', '금', '토'];
   var PAGE_SIZE = 50;
   var DEFAULT_FILTER = { q: '', day: 'all', includeBoth: true, status: 'active', aff: '', ptype: '', program: '', sort: 'createdAt:desc' };
@@ -216,7 +216,7 @@
     document.title = $('#h-' + v).textContent + ' · 2026 JBNU 리서치페어 위크 관리자';
     if (v === 'dashboard') { if (!S.summary) loadSummary(); else { renderSummary(); } }
     if (v === 'list') loadList();
-    if (v === 'export') { renderExport(); loadExportLog(); }
+    if (v === 'export') { renderExport(); loadExportLog(); loadReports(); }
     if (v === 'settings') { if (!S.config) loadConfig(); loadSettingsLogs(); }
     if (focus) { var h = $('#h-' + v); h && h.focus({ preventScroll: true }); window.scrollTo(0, 0); }
   }
@@ -1281,7 +1281,58 @@
     }).catch(function (e) { toast(errMsg(e), true); }).then(function () { busy(btn, false); });
   }
 
+  /* ---------- 사전접수 현황 보고서 (매일 10:00·17:00 자동 회차, 엑셀은 js/report-xlsx.js) ---------- */
+  var REPORT_SHOW = 6;
+  function loadReports() {
+    API.adminReportList().then(function (list) { S.reports = list; renderReports(); }).catch(function (e) {
+      $('#reportList').innerHTML = '<tr><td colspan="5" class="empty">' + esc(errMsg(e)) + '</td></tr>';
+      $('#btnReportMore').hidden = true;
+    });
+  }
+  function renderReports() {
+    var list = S.reports || [], show = S.reportsAll ? list : list.slice(0, REPORT_SHOW);
+    $('#reportList').innerHTML = show.length ? show.map(function (r) {
+      var kind = r.kind === '수시'
+        ? '<span class="tag">수시</span> <span class="timeline__meta">' + esc(r.by) + '</span>'
+        : '정기' + (r.kind === '소급' ? ' <span class="tag tag--muted" title="이 기능을 켜기 전 회차라 변경이력으로 나중에 계산했어요. 숫자는 그 시각 기준이에요.">나중에 계산</span>' : '');
+      var diff = r.diff == null ? '<span class="muted">–</span>' : (r.diff > 0 ? '+' : '') + fmtN(r.diff) + '명';
+      return '<tr><td class="tnum">' + esc(r.label.replace(/ (회차|수시)$/, '')) + '</td><td>' + kind + '</td><td class="num tnum">' + fmtN(r.total) + '명</td>' +
+        '<td class="num tnum">' + diff + '</td><td class="num"><button type="button" class="btn btn--outline btn--sm" data-report-at="' + esc(r.at) + '" data-report-kind="' + esc(r.kind) + '"' +
+        ' aria-label="' + esc(r.label) + ' 보고서 엑셀 내려받기">엑셀<span class="report-dl-more"> 내려받기</span></button></td></tr>';
+    }).join('') : '<tr><td colspan="5" class="empty">아직 만든 보고서가 없어요. 매일 10:00 · 17:00에 자동으로 만들어져요.</td></tr>';
+    var more = $('#btnReportMore');
+    more.hidden = list.length <= REPORT_SHOW;
+    more.textContent = S.reportsAll ? '최근 ' + REPORT_SHOW + '개만 보기' : '이전 회차 모두 보기 (' + fmtN(list.length) + '개)';
+  }
+  // 엑셀 도구를 먼저 불러온 뒤 자료를 받는다 — 자료를 받으면 내보내기 기록이 남으므로, 파일을 못 만드는 상황이면 기록부터 남기지 않게
+  function downloadReport(at, kind, btn) {
+    if (!window.RFWReport) { toast('보고서 도구를 불러오지 못했어요. 새로고침해 주세요.', true); return Promise.resolve(); }
+    busy(btn, true);
+    return RFWReport.load().then(function () { return API.adminReportData(at, kind); }).then(function (data) {
+      return RFWReport.build(data).then(function (out) {
+        downloadBlob(out.blob, out.name);
+        $('#reportNotice').textContent = data.report.label + ' 보고서(유효 신청 ' + fmtN(data.report.total) + '명)를 엑셀로 내려받았어요.';
+        loadExportLog();
+      });
+    }).catch(function (e) { toast(errMsg(e), true); }).then(function () { busy(btn, false); });
+  }
+  function makeReportNow(btn) {
+    busy(btn, true);
+    API.adminReportMake().then(function (item) {
+      S.reports = [item].concat((S.reports || []).filter(function (r) { return !(r.at === item.at && r.kind === item.kind); }));
+      renderReports();
+      busy(btn, false);
+      return downloadReport(item.at, item.kind, btn);
+    }).catch(function (e) { toast(errMsg(e), true); busy(btn, false); });
+  }
+
   function bindExport() {
+    $('#reportList').addEventListener('click', function (ev) {
+      var b = ev.target.closest('[data-report-at]');
+      if (b) downloadReport(b.getAttribute('data-report-at'), b.getAttribute('data-report-kind'), b);
+    });
+    $('#btnReportNow').addEventListener('click', function () { makeReportNow($('#btnReportNow')); });
+    $('#btnReportMore').addEventListener('click', function () { S.reportsAll = !S.reportsAll; renderReports(); });
     $all('[data-export]').forEach(function (b) { b.addEventListener('click', function () { doExport(b.getAttribute('data-export'), b); }); });
     radioGroup($('#exportDays'), 'data-xday', function (v) { setFilter({ day: v, includeBoth: true }); });
     $('#btnResetFilter').addEventListener('click', function () { resetFilter(); toast('내보내기 조건을 초기화했어요. 상태 신청 · 참석일 전체예요.'); });

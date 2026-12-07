@@ -681,3 +681,13 @@ select { color-scheme: light; cursor: pointer; }
 .hbars--stacked .hbar { grid-template-columns: minmax(0, 1fr) auto; row-gap: 6px; }
 .hbars--stacked .hbar__label { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
 .hbars--stacked .hbar__label small { display: inline; }
+
+/* 사전접수 현황 보고서 (내보내기 화면 맨 위) */
+.report-table td .btn { white-space: nowrap; }
+.report-foot { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2); margin-top: 8px; }
+.report-foot .notice { margin: 0; }
+@media (max-width: 600px) {
+  .report-table { min-width: 0; }
+  .report-table th:nth-child(2), .report-table td:nth-child(2), .report-dl-more { display: none; }
+  .report-table th, .report-table td { padding-left: 6px; padding-right: 6px; }
+}

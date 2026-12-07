@@ -420,6 +420,65 @@
     return out;
   }
 
+  /* ---------- 현황 보고 (서버 gas/shared/Report.gs 와 같은 규칙) ----------
+     매일 10:00·17:00 회차마다 그 시각의 유효 신청 상태(이력을 거꾸로 되돌려 계산). 모의는 12/8 전 회차를 '소급', 그 뒤를 '정기'로 둔다. */
+  var REPORT_FROM = '2026-12-01T17:00:00+09:00', REPORT_UNTIL = '2026-12-23T17:00:00+09:00';
+  var reports = null;
+  function isoMs(s) { return Date.parse(s); }
+  function msIso(ms) { return new Date(ms + 9 * 3600000).toISOString().slice(0, 19) + '+09:00'; }
+  function reportSlots(toMs) {
+    var out = [], from = isoMs(REPORT_FROM), d0 = isoMs(REPORT_FROM.slice(0, 10) + 'T00:00:00+09:00');
+    toMs = Math.min(toMs, isoMs(REPORT_UNTIL));
+    for (var d = d0; d <= toMs; d += 86400000) [10, 17].forEach(function (h) { var t = d + h * 3600000; if (t >= from && t <= toMs) out.push(msIso(t)); });
+    return out;
+  }
+  function regsAt(atIso) {
+    var t = isoMs(atIso), by = {};
+    regs.forEach(function (r) { by[r.receiptNo] = { receiptNo: r.receiptNo, createdAt: r.createdAt, status: r.status, day: r.day || '', programs: (r.programs || []).slice(), participantType: r.participantType || '' }; });
+    history.slice().sort(function (a, b) { return a.at < b.at ? -1 : 1; }).reverse().forEach(function (h) {
+      var s = by[h.receiptNo];
+      if (!s || !(isoMs(h.at) > t)) return;
+      if (h.kind === '취소') s.status = 'active';
+      else if (h.kind === '복원') s.status = 'canceled';
+      else if (h.kind === '수정') {
+        var b = h.before || {};
+        if ('day' in b) s.day = b.day === '미정' ? '' : String(b.day || '');
+        if ('programs' in b) s.programs = String(b.programs || '').split(',').filter(String);
+        if ('participantType' in b) s.participantType = String(b.participantType || '');
+      }
+    });
+    return Object.keys(by).map(function (k) { return by[k]; })
+      .filter(function (s) { return s.status === 'active' && isoMs(s.createdAt) <= t; })
+      .sort(function (a, b) { return a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : (a.receiptNo < b.receiptNo ? -1 : 1); });
+  }
+  function reportSummary(list) {
+    var out = { total: list.length, days: { day1: 0, day2: 0, both: 0, none: 0 }, programs: {}, noProgram: 0, types: {} };
+    list.forEach(function (s) {
+      out.days[s.day && out.days[s.day] != null ? s.day : 'none']++;
+      if (!s.programs.length) out.noProgram++;
+      s.programs.forEach(function (p) { out.programs[p] = (out.programs[p] || 0) + 1; });
+      out.types[s.participantType] = (out.types[s.participantType] || 0) + 1;
+    });
+    return out;
+  }
+  function makeReport(at, kind, by) {
+    var list = regsAt(at), madeAt = kind === '수시' ? at : msIso(isoMs(at) + (kind === '정기' ? 60000 : 7 * 86400000));
+    return { at: at, kind: kind, madeAt: madeAt, by: by, total: list.length, summary: reportSummary(list), list: list };
+  }
+  function ensureReports() {
+    if (!reports) reports = reportSlots(isoMs(NOW)).map(function (at) { return makeReport(at, at < '2026-12-08' ? '소급' : '정기', '자동'); });
+    return reports;
+  }
+  function reportPrev(r) { var p = null; ensureReports().forEach(function (x) { if (x.kind !== '수시' && x.at < r.at) p = x; }); return p; }
+  function reportLabel(r) {
+    var wd = ['일', '월', '화', '수', '목', '금', '토'][new Date(isoMs(r.at) + 9 * 3600000).getUTCDay()];
+    return r.at.slice(5, 7) + '.' + r.at.slice(8, 10) + '(' + wd + ') ' + r.at.slice(11, 16) + (r.kind === '수시' ? ' 수시' : ' 회차');
+  }
+  function reportItem(r) {
+    var p = reportPrev(r);
+    return { at: r.at, kind: r.kind, madeAt: r.madeAt, by: r.by, total: r.total, label: reportLabel(r), prevAt: p ? p.at : '', diff: p ? r.total - p.total : null };
+  }
+
   function logOf(action) {
     return adminLog.filter(function (l) { return l.action === action; }).sort(function (a, b) { return a.at < b.at ? 1 : -1; });
   }
@@ -744,6 +803,48 @@
         filterText: (filter && filter.label) || (isStats ? '접수 통계' : '전체'), count: full.length };
       adminLog.push(entry);
       return wait({ entry: entry, rows: full });
+    },
+
+    /* 현황 보고 회차 목록 (최근 순) */
+    adminReportList: function () {
+      if (failing('report')) return fail('SERVER', '현황 보고서 목록을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.');
+      var list = ensureReports().slice().sort(function (a, b) { return a.at < b.at ? -1 : a.at > b.at ? 1 : 0; });
+      return wait(list.map(reportItem).reverse());
+    },
+
+    /* 지금 기준으로 만들기 — '수시'. 1분 안에 다시 누르면 방금 만든 것 */
+    adminReportMake: function () {
+      if (failing('reportMake')) return fail('SERVER', '현황 보고서를 만들지 못했어요. 잠시 후 다시 시도해 주세요.');
+      var list = ensureReports(), last = null;
+      list.forEach(function (r) { if (r.kind === '수시' && (!last || r.madeAt > last.madeAt)) last = r; });
+      if (!(last && isoMs(NOW) - isoMs(last.madeAt) < 60000)) { last = makeReport(tick(), '수시', ME.email); list.push(last); }
+      return wait(reportItem(last));
+    },
+
+    /* 내려받기 자료 — 이름·소속은 지금 행. 내보내기 기록(report)을 남긴다 */
+    adminReportData: function (at, kind) {
+      if (failing('reportData')) return fail('SERVER', '현황 보고서 자료를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.');
+      var list = ensureReports(), rep = null;
+      list.forEach(function (r) { if (r.at === at && r.kind === kind) rep = r; });
+      if (!rep) return fail('NOT_FOUND', '그 회차 보고서를 찾지 못했어요. 새로고침해 주세요.');
+      var prev = reportPrev(rep);
+      var pick = function (r) { return { at: r.at, kind: r.kind, total: r.total, summary: r.summary }; };
+      var trend = list.filter(function (r) { return r.kind !== '수시' && r.at <= rep.at; }).sort(function (a, b) { return a.at < b.at ? -1 : 1; }).map(pick);
+      if (rep.kind === '수시') trend.push(pick(rep));
+      var people = rep.list.map(function (s) {
+        var r = find(s.receiptNo) || {};
+        return { receiptNo: s.receiptNo, createdAt: r.createdAt || '', name: r.name || '', affiliation: r.affiliation || '', org: r.org || '', day: s.day, programs: s.programs.slice(), participantType: s.participantType };
+      });
+      var programs = [];
+      ['day1', 'day2'].forEach(function (dk) { (config.program[dk].items || []).forEach(function (it) { programs.push({ id: it.id, day: dk, time: it.time || '', ko: it.ko || '', place: it.place || '' }); }); });
+      var label = reportLabel(rep);
+      var entry = { at: tick(), email: ME.email, name: ME.name, action: '내보내기', kind: 'report', filterText: '현황 보고서 · ' + label, count: people.length };
+      adminLog.push(entry);
+      return wait({ report: { at: rep.at, kind: rep.kind, madeAt: rep.madeAt, by: rep.by, total: rep.total, summary: rep.summary, label: label },
+        prev: prev ? { at: prev.at, kind: prev.kind, total: prev.total, summary: prev.summary, label: reportLabel(prev) } : null,
+        trend: trend, people: people, programs: programs,
+        participantTypes: config.participantTypes.map(function (t) { return { id: t.id, ko: t.ko }; }),
+        affiliations: config.affiliations.map(function (a) { return { id: a.id, ko: a.ko }; }), entry: entry });
     },
 
     /* 모의 전용 보조: 내보내기 기록 조회 (Apps Script 에서는 관리자로그 시트에서 action=내보내기 만 읽는다) */

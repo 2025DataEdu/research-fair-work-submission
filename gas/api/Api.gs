@@ -566,6 +566,9 @@ function sendConfirmNow_(ss, r, cfg) {
 /** 매시간 트리거 (installTriggers 가 만든다). 편집기에서 직접 실행해도 된다. */
 function mailJobs() { return runMailJobs_(Date.now()); }
 
+/** 사전접수 현황 보고 회차(매일 10:00·17:00) 저장 — 5분마다 트리거. 내용은 gas/shared/Report.gs */
+function reportJobs() { return runReportJobs_(Date.now()); }
+
 /** nowMs 기준으로 메일 작업 실행(테스트가 시각을 넣는다). 결과 요약을 돌려준다.
     1) 확인 메일 재시도: 상태 신청 · 이메일 있음 · 확인메일 칸이 '' 또는 ERR · 신청일시가 3일 이내(방금 10분 안 제외). confirmMail 이 꺼져 있으면 건너뜀
     2) 리마인드: reminderAt ≤ 지금 < 행사 끝(12/23 18:00) 일 때, 상태 신청 · 이메일 있음 · 리마인드메일 칸이 '' 인 건
@@ -698,16 +701,17 @@ function setup() {
   Logger.log('메일은 setup 이 보내지 않아요. 발송 확인은 testMail(), 재시도·리마인드 트리거는 installTriggers() 를 실행해 주세요.');
 }
 
-/** 매일 새벽 3시 백업, 매시간 방문수 반영·메일 작업 트리거를 만든다. 다시 실행하면 기존 것을 지우고 새로 만든다. */
+/** 매일 새벽 3시 백업, 매시간 방문수 반영·메일 작업, 5분마다 현황 보고 회차 트리거를 만든다. 다시 실행하면 기존 것을 지우고 새로 만든다. */
 function installTriggers() {
-  var mine = ['backupSpreadsheet', 'flushVisits', 'mailJobs'];
+  var mine = ['backupSpreadsheet', 'flushVisits', 'mailJobs', 'reportJobs'];
   ScriptApp.getProjectTriggers().forEach(function (t) {
     if (mine.indexOf(t.getHandlerFunction()) >= 0) ScriptApp.deleteTrigger(t);
   });
   ScriptApp.newTrigger('backupSpreadsheet').timeBased().everyDays(1).atHour(3).inTimezone('Asia/Seoul').create();
   ScriptApp.newTrigger('flushVisits').timeBased().everyHours(1).create();
   ScriptApp.newTrigger('mailJobs').timeBased().everyHours(1).create();
-  Logger.log('트리거를 만들었어요: backupSpreadsheet(매일 03시), flushVisits(매시간), mailJobs(매시간)');
+  ScriptApp.newTrigger('reportJobs').timeBased().everyMinutes(5).create();
+  Logger.log('트리거를 만들었어요: backupSpreadsheet(매일 03시), flushVisits(매시간), mailJobs(매시간), reportJobs(5분마다 — 현황 보고 10:00·17:00 회차)');
 }
 
 /** 스프레드시트 사본을 만든다(실행한 계정의 내 드라이브 최상위). Drive 권한 없이 되는 Spreadsheet.copy 를 쓴다.

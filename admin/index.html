@@ -216,6 +216,30 @@
           </div>
         </div>
 
+        <!-- 사전접수 현황 보고서 (2026-12-07): 매일 10:00·17:00 자동, 엑셀은 js/report-xlsx.js -->
+        <section class="panel" aria-labelledby="h-report">
+          <div class="panel__head">
+            <div>
+              <h2 class="panel__title" id="h-report">사전접수 현황 보고서</h2>
+              <p class="panel__hint">매일 10:00 · 17:00 기준으로 자동으로 만들어져요. 회차를 골라 엑셀로 내려받아요. 아래 명단 조건과 상관없이 전체 유효 신청(취소 제외) 기준이에요.</p>
+            </div>
+            <div class="page-actions">
+              <button type="button" class="btn btn--outline btn--sm" id="btnReportNow">지금 기준으로 만들기</button>
+            </div>
+          </div>
+          <div class="table-wrap table-wrap--compact">
+            <table class="data-table data-table--plain report-table">
+              <caption class="sr-only">현황 보고서 회차 목록. 최근 순.</caption>
+              <thead><tr><th scope="col">기준 시각</th><th scope="col">구분</th><th scope="col" class="num">유효 신청</th><th scope="col" class="num">직전 회차 대비</th><th scope="col" class="num"><span class="sr-only">내려받기</span></th></tr></thead>
+              <tbody id="reportList"><tr><td colspan="5" class="empty">불러오는 중…</td></tr></tbody>
+            </table>
+          </div>
+          <div class="report-foot">
+            <button type="button" class="btn btn--ghost btn--sm" id="btnReportMore" hidden>이전 회차 모두 보기</button>
+            <p class="notice" id="reportNotice" role="status"></p>
+          </div>
+        </section>
+
         <section class="panel panel--filter" aria-labelledby="h-curfilter">
           <div class="panel__head">
             <div>
@@ -399,6 +423,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
   <script src="../web/js/config.js"></script>
   <script src="js/api.js"></script>
+  <script src="js/report-xlsx.js"></script>
   <script src="js/admin.js"></script>
 </body>
 </html>

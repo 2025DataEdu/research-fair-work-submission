@@ -71,7 +71,7 @@ Worker가 IP당 횟수 제한을 하고, Apps Script에는 Worker만 아는 비�
 모든 함수는 예외를 던지지 않고 `{ok:true, data}` / `{ok:false, code, message, fields?}` 를 돌려준다. `data` 는 `admin/js/api.js` 모의 구현이 resolve 하는 값과 같은 모양(Date 없음, 시각은 +09:00 문자열). 오류 코드: `FORBIDDEN`(허용 명단 밖), `NOT_FOUND`, `VALIDATION`, `DUPLICATE`, `CANCELED`, `DAY_FULL`, `SERVER`
 허용 명단 = 스크립트 속성 `ADMIN_EMAILS`(쉼표 구분, 대소문자 무시, `a@x.com:운영팀` 처럼 화면 이름을 붙일 수 있음. 없으면 @ 앞부분)
 
-`adminWhoAmI()`, `adminGetSummary()`, `adminList({q, day, status, aff, ptype, program, sort})`, `adminUpdate(receiptNo, patch)`, `adminCancel(receiptNo)`, `adminRestore(receiptNo)`, `adminHistory(receiptNo)`, `adminGetConfig()`, `adminSaveConfig(cfg)`, `adminLogExport(kind, filter)`, `adminExportLog()`, `adminConfigLog()`, `adminAccessLog()`
+`adminWhoAmI()`, `adminGetSummary()`, `adminList({q, day, status, aff, ptype, program, sort})`, `adminUpdate(receiptNo, patch)`, `adminCancel(receiptNo)`, `adminRestore(receiptNo)`, `adminHistory(receiptNo)`, `adminGetConfig()`, `adminSaveConfig(cfg)`, `adminLogExport(kind, filter)`, `adminExportLog()`, `adminConfigLog()`, `adminAccessLog()`, `adminReportList()`, `adminReportMake()`, `adminReportData(at, kind)`
 화면 개발 단계에서는 `admin/js/api.js` 모의 구현 사용.
 
 - `adminGetSummary()` `daily[]` 날짜 범위: 첫 신청·처리일 ~ max(마지막 처리일, min(오늘, 마감일)), 빈 날은 0. `note` 는 설정 탭 `dailyNotes`
@@ -109,6 +109,16 @@ api 웹앱은 배포한 계정으로 실행되므로 그 계정 이름으로 보
 - 편집기용 `testMail()`: 실행한 계정 주소로 확인 메일·리마인드 메일 예시 두 통을 보내고 남은 하루 한도를 로그에 남긴다(`_mailStatus` 의 `quota`·`checkedAt` 도 고침). 신청 탭은 건드리지 않는다. `setup()` 은 메일을 보내지 않는다
 - 제목: 확인 `[2026 JBNU 리서치페어 위크] 참가 신청이 접수됐어요 (RF26-…)` / `[2026 JBNU Research Fair Week] Registration confirmed (RF26-…)`, 리마인드 `[2026 JBNU 리서치페어 위크] 행사 안내 — 12월 22일(화)~23일(수) 전북대학교 진수당` / `[2026 JBNU Research Fair Week] See you on Dec 22–23 at Jinsudang, JBNU`
 - 본문(HTML + 일반 텍스트, 신청 언어): 인사 → 접수번호 → 신청 내용(이름, 소속 · 세부 소속, 참여자 유형, 참석일 — 미정이면 '미정 — 정해지면 아래 링크에서 고를 수 있어요', 참석 프로그램 — 없으면 '선택 안 함') → 일시·장소 → (리마인드이고 `materialsUrl` 이 있으면) 행사 자료 보기 → 신청 내용 확인·수정·취소 링크(`{SITE_URL}/?t={token}`) → 문의(`contact`, 없으면 생략). 사전등록 혜택은 넣지 않는다(접수 페이지에만, 2026-12-04). HTML(2026-12-04 디자인)은 표 배치·인라인 스타일: 진수당 머리 그림(`{접수 페이지}/assets/mail-header.jpg`) → 흰 카드(접수번호 분홍 상자, 신청 내용 표, 빨간 버튼) → 꼬리(전북대 로고·문의). 강조색 `#C62931`, 사용자 값은 모두 HTML 이스케이프
+
+## 현황 보고 (2026-12-07, `gas/shared/Report.gs`)
+- 매일 10:00 · 17:00(KST) 회차마다 **그 시각의 유효 신청**을 '현황보고' 탭에 한 줄로 남긴다. 첫 회차 12/1 17:00, 마지막 12/23 17:00. 탭은 처음 쓸 때 만든다(글자 서식)
+- api 프로젝트 `reportJobs`(5분마다 트리거, `installTriggers` 가 만든다)가 지난 회차 중 없는 것을 모두 만든다. 정시 2시간 안이면 구분 `정기`, 늦으면 `소급`(처음 켰을 때 12/1 부터 소급). 같은 회차는 두 번 만들지 않는다(api 스크립트 잠금 안에서 다시 확인)
+- 그 시각의 상태 = 지금 신청 행에서 그 시각 **뒤**의 변경이력을 최근 것부터 되돌린 것: 취소 → 신청, 복원 → 취소, 수정 → 변경 전 참석일(`미정` → 빈 값)·세부 프로그램·참여자 유형. 그 뒤 신청한 건은 뺀다. 그래서 트리거가 몇 분 늦게 돌아도 정시 기준이다
+- 탭 열: 기준시각 | 구분(정기/소급/수시) | 만든시각 | 만든사람(`자동` 또는 관리자 이메일) | 유효신청 | 집계 JSON `{total, days:{day1,day2,both,none}, programs:{id:n}, noProgram, types:{id:n}}` | 명단1~4 — `[[접수번호, 참석일, '세부1|세부2', 참여자유형], …]` JSON 을 45,000자씩(약 3,900명까지). 이름·연락처는 넣지 않는다(파기 뒤에도 남기는 통계 칸과 같은 범위라 `purgePersonalData` 는 이 탭을 건드리지 않는다)
+- `adminReportList()` = `[{at, kind, madeAt, by, total, label, prevAt, diff}]` 최근 순. `label` 예 `12.08(화) 10:00 회차` / `12.08(화) 14:23 수시`, `diff` = 직전 정기 회차(정기·소급 중 바로 앞) 대비 유효 신청 증감, 첫 회차는 `null`
+- `adminReportMake()` = 지금 시각 `수시` 줄을 만들고 목록 항목 하나를 돌려준다. 1분 안에 다시 부르면 방금 것을 돌려준다(admin 스크립트 잠금)
+- `adminReportData(at, kind)` = `{report, prev, trend:[{at, kind, total, summary}], people:[{receiptNo, createdAt, name, affiliation, org, day, programs, participantType}], programs:[{id, day, time, ko, place}], participantTypes, affiliations, entry}`. `people` 은 신청일시 순, 이름·세부 소속·소속·신청일시는 **내려받는 지금** 신청 행 값(파기 뒤면 빈 값), 연락처 없음. `trend` = 그 회차까지의 정기·소급 회차(+ 수시면 맨 끝에 그 줄). 관리자로그에 `내보내기` kind `report` 를 남기고, 못 남기면 자료를 주지 않는다. 없는 회차 → `NOT_FOUND`
+- 엑셀은 관리자 화면 `admin/js/report-xlsx.js` 가 만든다(ExcelJS 4.4.0 을 내려받기 때 cdnjs 에서 불러옴, 2026-12-07 승인 양식): 요약(A4 1장 — 전체 접수·직전 대비·오늘 신규·날짜별 예정, 참석일, 프로그램별 인원과 직전 대비, 같은 시간 두 프로그램 모두 고른 수, 많이 고른 조합 상위 5개(5·6위 동점이면 그 묶음은 '그 밖의 조합'), 참여자 유형 × 프로그램) · 신청자별 프로그램(●, 연락처 없음) · 회차별 추이. 파일 이름 `RFW2026_현황보고_YYYYMMDD-HHMM[_수시].xlsx`
 
 ## 집계 규칙
 - 날짜별 예상 인원: 22일 = day1 + both, 23일 = day2 + both (취소 제외, 참석일 미정은 어느 날에도 안 셈)
