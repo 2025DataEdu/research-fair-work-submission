@@ -243,7 +243,10 @@
       S.getCell(y, 1).font = f({ color: { argb: SUB } }); y++;
       for (var bi = 1; bi <= 8; bi++) S.getCell(y - 1, bi).border = { bottom: { style: 'medium', color: { argb: ACCENT } } };
 
-      var today = people.filter(function (p) { return p.at.slice(0, 10) === rep.at.slice(0, 10); }).length;
+      // 오늘 신규·직전 회차 대비는 사람 기준(같은 번호로 취소 후 다시 신청한 사람은 새 사람으로 세지 않음, 2026-12-08) — 서버가 계산한 값.
+      // 예전 서버 자료(stats 없음)면 건수 기준으로 계산한다
+      var st = data.stats || null;
+      var today = st ? st.todayNew : people.filter(function (p) { return p.at.slice(0, 10) === rep.at.slice(0, 10); }).length;
       section('전체 접수');
       headRow([[1, 2, '유효 신청'], [3, 3, '직전 회차 대비'], [4, 4, '오늘 신규'], [5, 6, '12.22(화) 참석 예정'], [7, 8, '12.23(수) 참석 예정']]);
       var big = { size: 16, bold: true };
@@ -254,7 +257,7 @@
         [5, 6, Lf('COUNTIF(' + LR('H') + ',"22일(화)")+COUNTIF(' + LR('H') + ',"양일")', dayCnt('22일(화)') + dayCnt('양일')), { numFmt: NUM, font: big }],
         [7, 8, Lf('COUNTIF(' + LR('H') + ',"23일(수)")+COUNTIF(' + LR('H') + ',"양일")', dayCnt('23일(수)') + dayCnt('양일')), { numFmt: NUM, font: big }]
       ], { h: 34 });
-      if (prevRow) S.getCell(kpi, 3).value = { formula: 'A' + kpi + '-' + PREV(3), result: N - prevRow.total };
+      if (prevRow) S.getCell(kpi, 3).value = st && st.diff != null ? st.diff : { formula: 'A' + kpi + '-' + PREV(3), result: N - prevRow.total };
 
       section('참석일');
       headRow([[1, 2, '22일(화)만'], [3, 3, '23일(수)만'], [4, 4, '양일'], [5, 6, '미정'], [7, 8, '합계']]);
@@ -345,7 +348,7 @@
       var entryAt = data.entry && data.entry.at ? dtText(data.entry.at) : '';
       [
         '· 산정 기준: ' + ymd(rep.at) + ' 시점의 유효 신청(취소 제외)이에요. 그 뒤에 들어온 수정·취소는 변경이력으로 되돌려 계산했어요.',
-        '· 직전 회차 대비는 「회차별 추이」 시트의 바로 앞 회차와 비교한 증감이에요. 이름·소속은 내려받은 시각(' + entryAt + ')의 값이에요.',
+        '· 프로그램별 직전 회차 대비는 「회차별 추이」 시트의 바로 앞 회차와 비교한 증감이에요. 이름·소속은 내려받은 시각(' + entryAt + ')의 값이에요.',
         '· 프로그램은 복수 선택이라 프로그램별 인원의 합은 유효 신청 수보다 클 수 있어요. 신청자별 내역은 「신청자별 프로그램」 시트에 있어요.'
       ].forEach(function (t) {
         merge(y, 1, 8); var c = S.getCell(y, 1); c.value = t; c.font = f({ size: 8.5, color: { argb: SUB } }); c.alignment = { wrapText: true, vertical: 'top' }; S.getRow(y).height = 24; y++;

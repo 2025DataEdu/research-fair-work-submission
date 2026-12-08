@@ -474,9 +474,27 @@
     var wd = ['일', '월', '화', '수', '목', '금', '토'][new Date(isoMs(r.at) + 9 * 3600000).getUTCDay()];
     return r.at.slice(5, 7) + '.' + r.at.slice(8, 10) + '(' + wd + ') ' + r.at.slice(11, 16) + (r.kind === '수시' ? ' 수시' : ' 회차');
   }
+  // 사람 기준 신규·증감 (서버 reportPeopleStats_ 와 같음): 같은 번호의 재신청은 새 사람으로 세지 않는다
+  function peopleIndex() {
+    var phoneOf = {}, first = {}, byPhone = {};
+    regs.forEach(function (r) { phoneOf[r.receiptNo] = r.phone || ''; if (r.phone) (byPhone[r.phone] = byPhone[r.phone] || []).push(r); });
+    regs.forEach(function (r) {
+      first[r.receiptNo] = !r.phone || byPhone[r.phone].every(function (x) { return x === r || x.createdAt > r.createdAt || (x.createdAt === r.createdAt && x.receiptNo > r.receiptNo); });
+    });
+    return { phoneOf: phoneOf, first: first };
+  }
+  function peopleStats(atIso, prevIso) {
+    var idx = peopleIndex(), now = regsAt(atIso), day = atIso.slice(0, 10), nowNos = {}, nowPhones = {};
+    now.forEach(function (s) { nowNos[s.receiptNo] = true; var ph = idx.phoneOf[s.receiptNo]; if (ph) nowPhones[ph] = true; });
+    var todayNew = now.filter(function (s) { return idx.first[s.receiptNo] && s.createdAt.slice(0, 10) === day; }).length;
+    if (!prevIso) return { todayNew: todayNew, diff: null };
+    var gained = now.filter(function (s) { return idx.first[s.receiptNo] && isoMs(s.createdAt) > isoMs(prevIso); }).length;
+    var lost = regsAt(prevIso).filter(function (s) { var ph = idx.phoneOf[s.receiptNo]; return !nowNos[s.receiptNo] && !(ph && nowPhones[ph]); }).length;
+    return { todayNew: todayNew, diff: gained - lost };
+  }
   function reportItem(r) {
-    var p = reportPrev(r);
-    return { at: r.at, kind: r.kind, madeAt: r.madeAt, by: r.by, total: r.total, label: reportLabel(r), prevAt: p ? p.at : '', diff: p ? r.total - p.total : null };
+    var p = reportPrev(r), st = peopleStats(r.at, p ? p.at : '');
+    return { at: r.at, kind: r.kind, madeAt: r.madeAt, by: r.by, total: r.total, label: reportLabel(r), prevAt: p ? p.at : '', diff: st.diff, todayNew: st.todayNew };
   }
 
   function logOf(action) {
@@ -842,7 +860,7 @@
       adminLog.push(entry);
       return wait({ report: { at: rep.at, kind: rep.kind, madeAt: rep.madeAt, by: rep.by, total: rep.total, summary: rep.summary, label: label },
         prev: prev ? { at: prev.at, kind: prev.kind, total: prev.total, summary: prev.summary, label: reportLabel(prev) } : null,
-        trend: trend, people: people, programs: programs,
+        stats: peopleStats(rep.at, prev ? prev.at : ''), trend: trend, people: people, programs: programs,
         participantTypes: config.participantTypes.map(function (t) { return { id: t.id, ko: t.ko }; }),
         affiliations: config.affiliations.map(function (a) { return { id: a.id, ko: a.ko }; }), entry: entry });
     },

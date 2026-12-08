@@ -556,17 +556,19 @@ function adminAccessLog() {
 
 /* ================= 현황 보고 (2026-12-07) — gas/shared/Report.gs =================
    회차 줄은 api 프로젝트 reportJobs 가 매일 10:00·17:00 에 남긴다. 관리자 화면은 목록·수시 만들기·내려받기 자료만 받고 엑셀은 브라우저가 만든다. */
-function reportItem_(reports, r) {
-  var p = reportPrev_(reports, r);
+/** 목록 항목. ctx = {idx, regs, hist} — diff·todayNew 는 사람 기준(재신청은 새 사람으로 세지 않음, Report.gs) */
+function reportItem_(reports, r, ctx) {
+  var p = reportPrev_(reports, r), st = reportPeopleStats_(ctx.idx, ctx.regs, ctx.hist, r.at, p ? p.at : '');
   return { at: r.at, kind: r.kind, madeAt: r.madeAt, by: r.by, total: r.total, label: reportLabel_(r),
-    prevAt: p ? p.at : '', diff: p ? r.total - p.total : null };
+    prevAt: p ? p.at : '', diff: st.diff, todayNew: st.todayNew };
 }
+function reportCtx_(ss) { var regs = readRegs_(ss); return { regs: regs, hist: readHistory_(ss), idx: reportPeopleIndex_(regs) }; }
 
 /** 회차 목록 (최근 순) */
 function adminReportList() {
   return adminRun_(function (me, ss) {
-    var reps = readReports_(ss);
-    return reps.map(function (r) { return reportItem_(reps, r); }).reverse();
+    var reps = readReports_(ss), ctx = reportCtx_(ss);
+    return reps.map(function (r) { return reportItem_(reps, r, ctx); }).reverse();
   }, '현황 보고서 목록을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.');
 }
 
@@ -581,7 +583,7 @@ function adminReportMake() {
         reps = readReports_(ss);
         last = reps.filter(function (r) { return r.kind === '수시' && r.at === made.at; }).pop();
       }
-      return reportItem_(reps, last);
+      return reportItem_(reps, last, reportCtx_(ss));
     });
   }, '현황 보고서를 만들지 못했어요. 잠시 후 다시 시도해 주세요.');
 }
@@ -596,8 +598,9 @@ function adminReportData(at, kind) {
     var pick = function (r) { return { at: r.at, kind: r.kind, total: r.total, summary: r.summary }; };
     var trend = reps.filter(function (r) { return r.kind !== '수시' && r.at <= rep.at; }).map(pick);
     if (rep.kind === '수시') trend.push(pick(rep));
-    var byNo = {};
-    readRegs_(ss).forEach(function (r) { byNo[r.receiptNo] = r; });
+    var ctx = reportCtx_(ss), byNo = {};
+    ctx.regs.forEach(function (r) { byNo[r.receiptNo] = r; });
+    var stats = reportPeopleStats_(ctx.idx, ctx.regs, ctx.hist, rep.at, prev ? prev.at : '');
     var people = list.map(function (s) {  // 명단 순서 = 그 시각 신청일시 순
       var r = byNo[s.receiptNo] || {};
       return { receiptNo: s.receiptNo, createdAt: r.createdAt || '', name: r.name || '', affiliation: r.affiliation || '', org: r.org || '',
@@ -610,7 +613,7 @@ function adminReportData(at, kind) {
     var entry = adminLog_(ss, me, '내보내기', { kind: 'report', filterText: '현황 보고서 · ' + reportLabel_(rep), count: people.length });
     return { report: { at: rep.at, kind: rep.kind, madeAt: rep.madeAt, by: rep.by, total: rep.total, summary: rep.summary, label: reportLabel_(rep) },
       prev: prev ? { at: prev.at, kind: prev.kind, total: prev.total, summary: prev.summary, label: reportLabel_(prev) } : null,
-      trend: trend, people: people, programs: programs,
+      stats: stats, trend: trend, people: people, programs: programs,
       participantTypes: (cfg.participantTypes || []).map(function (t) { return { id: t.id, ko: t.ko }; }),
       affiliations: (cfg.affiliations || []).map(function (a) { return { id: a.id, ko: a.ko }; }), entry: entry };
   }, '현황 보고서 자료를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.');

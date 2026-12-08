@@ -164,3 +164,36 @@ function reportLabel_(rep) {
   var d = new Date(Date.parse(rep.at) + RFW_KST_MS), wd = ['일', '월', '화', '수', '목', '금', '토'][d.getUTCDay()];
   return rep.at.slice(5, 7) + '.' + rep.at.slice(8, 10) + '(' + wd + ') ' + rep.at.slice(11, 16) + (rep.kind === '수시' ? ' 수시' : ' 회차');
 }
+
+/* ---------- 사람 기준 신규·증감 (2026-12-08 고객 피드백) ----------
+   같은 휴대전화번호로 예전에 신청한 적이 있는 사람이 취소 후 다시 신청하면 '재신청' — 오늘 신규·직전 회차 대비에서 새 사람으로 세지 않는다.
+   유효 신청(건수)은 그대로. 번호 비교는 서버 안에서만 하고 밖으로 내보내지 않는다(파기로 번호가 빈 건은 각자 처음 신청으로 본다). */
+/** {phoneOf: {접수번호: 번호}, first: {접수번호: 그 번호의 첫 신청인지}} */
+function reportPeopleIndex_(regs) {
+  var phoneOf = {}, first = {}, byPhone = {};
+  regs.forEach(function (r) {
+    phoneOf[r.receiptNo] = r.phone || '';
+    if (r.phone) (byPhone[r.phone] = byPhone[r.phone] || []).push(r);
+  });
+  regs.forEach(function (r) {
+    first[r.receiptNo] = !r.phone || byPhone[r.phone].every(function (x) {
+      return x === r || x.createdAt > r.createdAt || (x.createdAt === r.createdAt && x.receiptNo > r.receiptNo);
+    });
+  });
+  return { phoneOf: phoneOf, first: first };
+}
+/** 회차 at 의 {todayNew, diff}. prevIso 가 없으면 diff = null.
+    todayNew = 그 시각 유효 신청 중 그날 접수됐고 그 번호의 첫 신청인 건
+    diff = (직전 회차 뒤 처음 신청해 지금 유효한 사람) − (직전 회차에 유효했는데 지금은 그 번호로 유효 신청이 하나도 없는 사람) */
+function reportPeopleStats_(idx, regs, hist, atIso, prevIso) {
+  var now = regsAt_(regs, hist, atIso), day = atIso.slice(0, 10), nowNos = {}, nowPhones = {};
+  now.forEach(function (s) { nowNos[s.receiptNo] = true; var ph = idx.phoneOf[s.receiptNo]; if (ph) nowPhones[ph] = true; });
+  var todayNew = now.filter(function (s) { return idx.first[s.receiptNo] && s.createdAt.slice(0, 10) === day; }).length;
+  if (!prevIso) return { todayNew: todayNew, diff: null };
+  var gained = now.filter(function (s) { return idx.first[s.receiptNo] && Date.parse(s.createdAt) > Date.parse(prevIso); }).length;
+  var lost = regsAt_(regs, hist, prevIso).filter(function (s) {
+    var ph = idx.phoneOf[s.receiptNo];
+    return !nowNos[s.receiptNo] && !(ph && nowPhones[ph]);
+  }).length;
+  return { todayNew: todayNew, diff: gained - lost };
+}

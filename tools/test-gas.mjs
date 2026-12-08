@@ -1488,6 +1488,32 @@ section('현황 보고: 회차 · 그 시각 상태 · 정기/소급 · 목록 �
   check('명단 칸: 4칸 넘으면 알림', /너무 커요/.test(tooBig));
   check('명단 칸: 되읽기 같음(신청일시 빼고)', deepEq(plain(C.reportDecode_(parts)), big.map(({ createdAt, ...x }) => x)));
 
+  // 사람 기준 신규·증감 (2026-12-08): 같은 번호로 취소 후 다시 신청 = 재신청 → 새 사람 아님
+  {
+    const P = (no, at, phone, o = {}) => ({ receiptNo: no, createdAt: T(at), status: 'active', day: 'day1', programs: ['d1-1'], participantType: 'grad', phone, ...o });
+    const cancelAt = (no, at) => ({ at: T(at), receiptNo: no, kind: '취소', before: { status: 'active' }, after: { status: 'canceled' } });
+    const prev = T('2026-12-08T10:00:00'), now = T('2026-12-08T17:00:00');
+    const base = [P('X1', '2026-12-04T09:00:00', '01011110001'), P('X2', '2026-12-04T09:10:00', '01011110002')];
+    const stats = (regs, hist) => plain(C.reportPeopleStats_(C.reportPeopleIndex_(regs), regs, hist, now, prev));
+    // 가: 예전 신청을 10시 전에 취소하고 10시 뒤 다시 신청 + 오늘 처음 신청 2명 → 건수로는 +3, 사람으로는 +2
+    const ra = base.concat([P('H1', '2026-12-04T14:38:00', '01099990000', { status: 'canceled', day: '', programs: [] }),
+      P('H2', '2026-12-08T11:00:00', '01099990000'), P('N1', '2026-12-08T12:00:00', '01022220001'), P('N2', '2026-12-08T13:00:00', '01022220002')]);
+    const sa = stats(ra, [cancelAt('H1', '2026-12-08T09:30:00')]);
+    check('재신청(직전 회차 전 취소): 직전 대비 +2·오늘 신규 2 (건수로는 +3)', sa.diff === 2 && sa.todayNew === 2 &&
+      plain(C.regsAt_(ra, [cancelAt('H1', '2026-12-08T09:30:00')], now)).length - plain(C.regsAt_(ra, [cancelAt('H1', '2026-12-08T09:30:00')], prev)).length === 3, sa);
+    // 나: 10시 뒤 취소하고 다시 신청 → +2
+    const sb = stats(ra, [cancelAt('H1', '2026-12-08T10:30:00')]);
+    check('재신청(직전 회차 뒤 취소): 직전 대비 +2·오늘 신규 2', sb.diff === 2 && sb.todayNew === 2, sb);
+    // 다: 그냥 취소(다시 신청 안 함)는 -1, 처음 신청 1명 +1 → 0
+    const rc = base.concat([P('C1', '2026-12-05T09:00:00', '01033330000', { status: 'canceled' }), P('N3', '2026-12-08T15:00:00', '01044440000')]);
+    const sc = stats(rc, [cancelAt('C1', '2026-12-08T14:00:00')]);
+    check('그냥 취소 -1 + 처음 신청 +1 = 0, 오늘 신규 1', sc.diff === 0 && sc.todayNew === 1, sc);
+    // 라: 직전 회차 없으면 diff null, 파기로 번호가 빈 건은 각자 처음 신청
+    check('직전 회차 없으면 diff null', plain(C.reportPeopleStats_(C.reportPeopleIndex_(ra), ra, [], now, '')).diff === null);
+    const rd = [P('E1', '2026-12-08T11:00:00', ''), P('E2', '2026-12-08T12:00:00', '')];
+    check('번호 없는 건(파기 뒤)은 각자 처음 신청', stats(rd, []).todayNew === 2);
+  }
+
   // 정기 작업: 처음엔 12/1 부터 소급, 정시 2시간 안이면 정기, 다시 돌려도 중복 없음
   check('처음엔 현황보고 탭 없음', !tab('현황보고'));
   const nowMs = Date.now();
@@ -1516,13 +1542,16 @@ section('현황 보고: 회차 · 그 시각 상태 · 정기/소급 · 목록 �
   check('adminReportMake: 지금 기준 수시, 유효 신청 = 현황 합계', m.kind === '수시' && m.total === total && ISO_RE.test(m.at) && /수시$/.test(m.label), m);
   const m2 = A('adminReportMake').data;
   check('adminReportMake: 1분 안에 다시 누르면 같은 것', m2.at === m.at && A('adminReportList').data.filter((x) => x.kind === '수시').length === 1);
-  check('수시 diff = 직전 정기 회차 대비', m.prevAt === list[0].at && m.diff === m.total - list[0].total, m);
+  const ssx = C.rfwSpreadsheet_(), rgx = C.readRegs_(ssx), hsx = C.readHistory_(ssx);
+  const want = plain(C.reportPeopleStats_(C.reportPeopleIndex_(rgx), rgx, hsx, m.at, list[0].at));
+  check('수시 diff = 직전 정기 회차 대비(사람 기준)', m.prevAt === list[0].at && m.diff === want.diff && m.todayNew === want.todayNew, { m, want });
   const d = A('adminReportData', m.at, '수시').data;
   const rowsNow = A('adminList', { status: 'active' }).data.rows;
   check('adminReportData: 명단 = 유효 신청, 이름·소속은 지금 행', d.people.length === total && d.people.every((p) => { const r = rowsNow.find((x) => x.receiptNo === p.receiptNo); return r && r.name === p.name && r.org === p.org && r.affiliation === p.affiliation; }));
   check('adminReportData: 신청일시 순', d.people.every((p, i, a) => !i || a[i - 1].createdAt <= p.createdAt));
   check('adminReportData: 연락처 없음', d.people.every((p) => !('phone' in p) && !('email' in p) && !('phoneMasked' in p)));
   check('adminReportData: 추이 = 정기 회차 + 이번 수시, 직전 = 최근 정기', d.trend.length === list.length + 1 && d.trend[d.trend.length - 1].kind === '수시' && d.prev.at === list[0].at);
+  check('adminReportData: stats(사람 기준 오늘 신규·직전 대비), 목록 diff 와 같음', typeof d.stats.todayNew === 'number' && d.stats.diff === m.diff && typeof m.todayNew === 'number', { stats: d.stats, m });
   check('adminReportData: 프로그램·유형 이름표', d.programs.length >= 1 && d.programs.every((p) => p.id && (p.day === 'day1' || p.day === 'day2')) && d.participantTypes.length >= 1);
   check('adminReportData: 내보내기 기록(report)', d.entry.kind === 'report' && d.entry.count === total && /^현황 보고서 · /.test(d.entry.filterText) && A('adminExportLog').data[0].kind === 'report');
   const old = A('adminReportData', list[list.length - 1].at, list[list.length - 1].kind).data;
