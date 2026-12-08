@@ -74,23 +74,18 @@
 
       var S = wb.addWorksheet('요약', { views: [{ showGridLines: false }] });   // 맨 앞 시트 — 내용은 아래에서
 
-      // 같은 날 같은 시간 프로그램 쌍 (예: 23일 13:00~17:00 두 개) — 요약 안내문과 조합 시트 비고에 쓴다
-      var pairs = [];
-      PROGS.forEach(function (a, i) {
-        PROGS.forEach(function (b, j) { if (j > i && a.day === b.day && a.time && a.time === b.time) pairs.push([i, j]); });
-      });
-
       /* ---- 시트 2: 프로그램 조합 (2026-12-08 고객 피드백 — 전체 조합 · 선택 수 · 인원) ---- */
       var C = wb.addWorksheet('프로그램 조합', { views: [{ state: 'frozen', ySplit: 3 }] });
       var pickedN = people.filter(function (p) { return p.progs.some(Boolean); }).length;   // 프로그램을 하나 이상 고른 사람
-      var CCOLS = [['순위', 7]].concat(PROGS.map(function (p) { return [p.col, 14]; })).concat([['선택 수', 9], ['인원', 10], ['비고', 34]]);
-      var CP0 = 2, CSEL = 2 + PROGS.length, CCNT = CSEL + 1, CNOTE = CSEL + 2;
+      var CCOLS = [['순위', 7]].concat(PROGS.map(function (p) { return [p.col, 14]; })).concat([['선택 수', 9], ['인원', 10]]);   // 비고 칸은 없앴다(2026-12-08 고객 피드백)
+      var CP0 = 2, CSEL = 2 + PROGS.length, CCNT = CSEL + 1;
       CCOLS.forEach(function (c, i) { C.getColumn(i + 1).width = c[1]; });
       C.mergeCells(1, 1, 1, CCOLS.length);
       C.getCell(1, 1).value = '프로그램 조합 전체'; C.getCell(1, 1).font = f({ size: 14, bold: true, color: { argb: ACCENT } });
       C.mergeCells(2, 1, 2, CCOLS.length);
       C.getCell(2, 1).value = '기준 ' + basisText + ' · 유효 신청(취소 제외) ' + N + '명' + (pickedN < N ? ' 중 프로그램을 고른 ' + pickedN + '명' : '') + ' · ● = 고른 프로그램 · 인원 많은 순(같으면 선택 수 많은 순)';
       C.getCell(2, 1).font = f({ color: { argb: SUB } });
+      C.getCell(2, 1).alignment = { wrapText: true, vertical: 'top' }; C.getRow(2).height = 30;   // 시트 폭이 좁아 두 줄로
       var ch = C.getRow(3); ch.height = 50;
       CCOLS.forEach(function (c, i) {
         var cell = ch.getCell(i + 1), isP = i + 1 >= CP0 && i + 1 < CSEL;
@@ -114,14 +109,12 @@
       keys.forEach(function (k, idx) {
         var n = comboCnt[k] || 0, row = C.getRow(4 + idx), zero = !n;
         if (n !== prevN) { rank = idx + 1; prevN = n; }
-        var notes = [];
-        pairs.forEach(function (pr) { if (k[pr[0]] === '1' && k[pr[1]] === '1') notes.push('같은 시간 겹침 (' + PROGS[pr[0]].day.slice(0, 5) + ' ' + PROGS[pr[0]].time + ')'); });
-        var vals = [zero ? '–' : rank].concat(k.split('').map(function (x) { return x === '1' ? '●' : ''; })).concat([ones(k) + '개', n, notes.join(', ')]);
+        var vals = [zero ? '–' : rank].concat(k.split('').map(function (x) { return x === '1' ? '●' : ''; })).concat([ones(k) + '개', n]);
         vals.forEach(function (v, i) {
           var c = row.getCell(i + 1), isP = i + 1 >= CP0 && i + 1 < CSEL;
           c.value = v; c.border = border;
-          c.alignment = { horizontal: i + 1 === CNOTE ? 'left' : 'center', vertical: 'middle' };
-          c.font = f(zero ? { color: { argb: 'FFB0B0B0' } } : isP ? { color: { argb: ACCENT }, bold: true } : i + 1 === CCNT ? { bold: true } : i + 1 === CNOTE && notes.length && pairs.length && notes[0].indexOf('겹침') >= 0 ? { color: { argb: ACCENT } } : {});
+          c.alignment = { horizontal: 'center', vertical: 'middle' };
+          c.font = f(zero ? { color: { argb: 'FFB0B0B0' } } : isP ? { color: { argb: ACCENT }, bold: true } : i + 1 === CCNT ? { bold: true } : {});
           if (i + 1 === CCNT) c.numFmt = '0"명"';
           if (idx % 2 && !zero) c.fill = fill('FFFAFAFA');
         });
@@ -281,23 +274,7 @@
         if (prevRow) S.getCell(r, 7).value = { formula: 'E' + r + '-' + PREV(4 + i), result: cnt - ((prevRow.summary.programs || {})[p.id] || 0) };
       });
       if (PROGS.length) S.addConditionalFormatting({ ref: 'E' + p0 + ':E' + (p0 + PROGS.length - 1), rules: [{ type: 'dataBar', cfvo: [{ type: 'num', value: 0 }, { type: 'max' }], color: { argb: BAR }, gradient: false }] });
-      // 같은 날 같은 시간 프로그램을 둘 다 고른 신청 (예: 23일 13:00~17:00 두 개)
-      var clashes = [];
-      PROGS.forEach(function (a, i) {
-        PROGS.forEach(function (b, j) {
-          if (j <= i || a.day !== b.day || !a.time || a.time !== b.time) return;
-          clashes.push({ day: a.day, time: a.time, text: a.day + ' ' + a.short + '·' + b.short + '(' + a.time + ')', n: people.filter(function (p) { return p.progs[i] && p.progs[j]; }).length });
-        });
-      });
-      if (clashes.length) {
-        merge(y, 1, 8);
-        // 승인 양식 문구 (같은 시간 쌍이 하나일 때 — 지금 12.23 두 프로그램)
-        var one = clashes.length === 1 && PROGS.filter(function (p) { return p.day === clashes[0].day; }).length === 2;
-        S.getCell(y, 1).value = one
-          ? '※ ' + clashes[0].day + ' 두 프로그램은 같은 시간(' + clashes[0].time + ')이에요. 두 개 모두 고른 신청: ' + clashes[0].n + '명'
-          : '※ 같은 시간 프로그램을 둘 다 고른 신청: ' + clashes.map(function (c) { return c.text + ' ' + c.n + '명'; }).join(', ');
-        S.getCell(y, 1).font = f({ size: 9, color: { argb: clashes.some(function (c) { return c.n; }) ? ACCENT : SUB } }); y++;
-      }
+      // 같은 시간 두 프로그램 안내 줄은 없앴다(2026-12-08 고객 피드백)
 
       section('많이 고른 프로그램 조합 (상위 5개)');
       headRow([[1, 4, '고른 프로그램'], [5, 6, '선택 수'], [7, 8, '인원']]);
