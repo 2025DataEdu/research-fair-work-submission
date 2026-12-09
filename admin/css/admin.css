@@ -691,3 +691,16 @@ select { color-scheme: light; cursor: pointer; }
   .report-table th:nth-child(2), .report-table td:nth-child(2), .report-dl-more { display: none; }
   .report-table th, .report-table td { padding-left: 6px; padding-right: 6px; }
 }
+
+/* 문자 · 만족도 조사 (2026-12-09) */
+.survey-day { margin-top: var(--s3); }
+.survey-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 4px 0 16px; }
+.survey-kpis > div { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; }
+.survey-kpis span { font-size: 13px; color: var(--text-muted); }
+.survey-kpis b { font-size: 22px; }
+.survey-kpis small { font-size: 12px; color: var(--danger, #b42318); }
+.survey-resend { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 12px; }
+.survey-resend .confirm { flex-basis: 100%; }
+.survey-sub { font-size: 14px; margin: 16px 0 6px; }
+.sms-samples dd { white-space: normal; font-size: 13px; color: var(--text-sub); }
+@media (max-width: 600px) { .survey-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

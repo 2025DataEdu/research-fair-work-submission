@@ -1,0 +1,61 @@
+/* 만족도 조사 화면 (2026-12-09) — 색·글꼴은 tokens.css(신청 페이지와 같음) */
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--surface-2); color: var(--text); font-family: var(--font); font-size: 16px; line-height: 1.55; }
+::selection { background: var(--accent-select); }
+.sv-top { display: flex; justify-content: center; padding: 18px 16px 6px; }
+.sv-logo { display: block; height: 28px; width: auto; }
+.sv-main { max-width: 640px; margin: 0 auto; padding: 8px 14px 48px; outline: none; }
+.sv-card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow-card); padding: 26px 20px 28px; }
+@media (min-width: 600px) { .sv-card { padding: 34px 36px 36px; } }
+
+.sv-eyebrow { margin: 0 0 4px; font-size: 13px; font-weight: 700; color: var(--accent); letter-spacing: .02em; }
+.sv-title { margin: 0 0 8px; font-size: 21px; line-height: 1.4; font-weight: 800; }
+.sv-lead { margin: 0 0 22px; color: var(--text-sub); font-size: 15px; }
+.sv-loading, .sv-state p { color: var(--text-sub); }
+.sv-state { text-align: center; padding: 14px 0 4px; }
+.sv-state h1 { font-size: 20px; margin: 10px 0 8px; }
+.sv-state__icon { width: 52px; height: 52px; border-radius: 50%; margin: 0 auto; display: grid; place-items: center; background: var(--accent-tint); color: var(--accent); font-size: 26px; font-weight: 800; }
+
+.sv-q { border: 0; margin: 0 0 26px; padding: 0; min-width: 0; }
+.sv-q legend { padding: 0; margin-bottom: 10px; font-weight: 700; font-size: 16.5px; line-height: 1.45; display: flex; gap: 8px; }
+.sv-q__no { flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-size: 13px; display: grid; place-items: center; margin-top: 1px; }
+.sv-req { color: var(--accent); font-size: 13px; font-weight: 600; margin-left: 2px; white-space: nowrap; }
+.sv-opt { color: var(--text-muted); font-size: 13px; font-weight: 500; white-space: nowrap; }
+
+/* 5점 척도: 버튼 다섯 개 + 양끝 설명 */
+.sv-scale { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.sv-scale--na { grid-template-columns: repeat(5, 1fr) 2fr; }
+.sv-pick { position: relative; }
+.sv-pick input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.sv-pick span { display: flex; align-items: center; justify-content: center; min-height: 46px; border: 1.5px solid var(--line-neutral); border-radius: var(--radius-sm); background: var(--surface-input);
+  font-weight: 700; font-size: 16px; color: var(--text); text-align: center; line-height: 1.2; padding: 4px; transition: background .12s, border-color .12s; }
+.sv-pick--na span { font-size: 13px; font-weight: 600; white-space: nowrap; }
+.sv-pick input:hover + span { border-color: var(--line-neutral-hover); background: var(--surface-2); }
+.sv-pick input:checked + span { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.sv-pick input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 2px; }
+.sv-ends { display: flex; justify-content: space-between; margin-top: 6px; font-size: 12.5px; color: var(--text-muted); }
+.sv-ends--na { display: grid; grid-template-columns: repeat(5, 1fr) 2fr; gap: 0 6px; }
+.sv-ends--na span { white-space: nowrap; }
+.sv-ends--na span:first-child { grid-column: 1 / 3; }
+.sv-ends--na span:last-child { grid-column: 3 / 6; justify-self: end; }
+
+/* 프로그램별 */
+.sv-prog { border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 14px 12px; margin-bottom: 10px; }
+.sv-prog__name { margin: 0 0 10px; font-weight: 700; font-size: 15px; }
+
+.sv-text { width: 100%; min-height: 108px; resize: vertical; border: 1.5px solid var(--line-neutral); border-radius: var(--radius-sm); padding: 12px 14px; font: inherit; color: var(--text); background: var(--surface-input); }
+.sv-text:focus { outline: 3px solid var(--accent-select); border-color: var(--accent); }
+.sv-count { text-align: right; font-size: 12.5px; color: var(--text-muted); margin-top: 4px; }
+
+.sv-err { color: var(--error); font-size: 14px; font-weight: 600; margin: 8px 0 0; display: flex; gap: 6px; align-items: flex-start; }
+.sv-err[hidden] { display: none; }
+.sv-q.is-invalid .sv-pick span { border-color: var(--error-line); }
+
+.sv-submit { width: 100%; min-height: 54px; border: 0; border-radius: var(--radius); background: var(--btn-gradient); color: var(--on-accent); font: inherit; font-size: 18px; font-weight: 800; cursor: pointer; margin-top: 6px; }
+.sv-submit:disabled { opacity: .6; cursor: progress; }
+.sv-submit:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.sv-note { margin: 14px 0 0; font-size: 13px; color: var(--text-muted); text-align: center; }
+.sv-alert { background: var(--error-soft); border: 1px solid var(--error-line); color: var(--error); border-radius: var(--radius-sm); padding: 10px 12px; font-size: 14px; font-weight: 600; margin: 0 0 16px; }
+.sv-foot { text-align: center; font-size: 13px; color: var(--text-muted); margin-top: 18px; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

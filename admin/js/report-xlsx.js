@@ -342,5 +342,86 @@
     });
   }
 
-  global.RFWReport = { load: load, build: build };
+  /* ---------- 만족도 조사 결과 (2026-12-09) — adminSurveyResults 자료 → 요약 · 응답 목록(익명) ---------- */
+  function buildSurvey(data) {
+    return load().then(function (ExcelJS) {
+      var wb = new ExcelJS.Workbook();
+      wb.creator = '2026 JBNU 리서치페어 위크 운영사무국';
+      var border = { top: { style: 'thin', color: { argb: LINE } }, bottom: { style: 'thin', color: { argb: LINE } }, left: { style: 'thin', color: { argb: LINE } }, right: { style: 'thin', color: { argb: LINE } } };
+      var fill = function (argb) { return { type: 'pattern', pattern: 'solid', fgColor: { argb: argb } }; };
+      var f = function (o) { var x = { name: FONT, size: 10 }; Object.keys(o || {}).forEach(function (k) { x[k] = o[k]; }); return x; };
+      var A = data.answers || [], N = A.length, P = data.programs || [], sc = data.scale || {};
+      var now = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 16).replace('T', ' ').replace(/-/g, '.');
+      var avg = function (xs) { return xs.length ? Math.round(xs.reduce(function (a, b) { return a + b; }, 0) / xs.length * 100) / 100 : null; };
+
+      /* 요약 */
+      var S = wb.addWorksheet('요약', { views: [{ showGridLines: false }] });
+      [26, 11, 11, 11, 11, 11, 11, 11].forEach(function (w, i) { S.getColumn(i + 1).width = w; });
+      var y = 1;
+      var cellRow = function (vals, o) {
+        o = o || {};
+        var r = S.getRow(y); r.height = o.h || 22;
+        vals.forEach(function (v, i) {
+          var c = r.getCell(i + 1); c.value = v; c.border = border;
+          c.alignment = { horizontal: i === 0 ? 'left' : 'center', vertical: 'middle', wrapText: true };
+          c.font = f(o.head ? { bold: true } : o.bold && i === 0 ? { bold: true } : {});
+          if (o.head) c.fill = fill(GRAY);
+          if (typeof v === 'number' && o.pct && i > 0) c.numFmt = '0.0%';
+        });
+        y++;
+      };
+      S.mergeCells(y, 1, y, 8); S.getCell(y, 1).value = data.title + ' 결과'; S.getCell(y, 1).font = f({ size: 15, bold: true, color: { argb: ACCENT } }); S.getRow(y).height = 28; y++;
+      S.mergeCells(y, 1, y, 8); S.getCell(y, 1).value = '내려받은 시각 ' + now + ' · 응답은 익명입니다(응답자와 답변은 따로 저장).'; S.getCell(y, 1).font = f({ color: { argb: SUB } }); y += 2;
+
+      S.getCell(y, 1).value = '■ 응답 현황'; S.getCell(y, 1).font = f({ size: 11, bold: true }); y++;
+      cellRow(['', '대상', '발송', '응답', '응답률'], { head: true });
+      cellRow(['인원', data.targets, data.sent, N, data.sent ? N / data.sent : 0], {});
+      S.getCell(y - 1, 5).numFmt = '0.0%';
+      y++;
+
+      var dist = function (label, xs, labels) {
+        var counts = [1, 2, 3, 4, 5].map(function (k) { return xs.filter(function (v) { return v === k; }).length; });
+        cellRow([label, '평균'].concat(labels.map(function (l, i) { return (i + 1) + '점\n' + l; })).concat(['응답 수']), { head: true, h: 34 });
+        cellRow(['인원', avg(xs) == null ? '–' : avg(xs)].concat(counts).concat([xs.length]), { bold: true });
+        cellRow(['비율', ''].concat(counts.map(function (c) { return xs.length ? c / xs.length : 0; })).concat(['']), { pct: true });
+        y++;
+      };
+      S.getCell(y, 1).value = '■ 1. ' + data.questions.q1; S.getCell(y, 1).font = f({ size: 11, bold: true }); y++;
+      dist('전반 만족도', A.map(function (a) { return a.q1; }).filter(Boolean), sc.sat || []);
+
+      S.getCell(y, 1).value = '■ 2. ' + data.questions.q2; S.getCell(y, 1).font = f({ size: 11, bold: true }); y++;
+      cellRow(['프로그램', '평균', '1점', '2점', '3점', '4점', '5점', (sc.na || '참석 안 함')], { head: true });
+      P.forEach(function (p) {
+        var xs = A.map(function (a) { return (a.q2 || {})[p.id]; }), scored = xs.filter(function (v) { return v >= 1 && v <= 5; });
+        cellRow([p.label, avg(scored) == null ? '–' : avg(scored)].concat([1, 2, 3, 4, 5].map(function (k) { return scored.filter(function (v) { return v === k; }).length; }))
+          .concat([xs.filter(function (v) { return v === 0; }).length]), { bold: true });
+      });
+      y++;
+      S.getCell(y, 1).value = '■ 3. ' + data.questions.q3; S.getCell(y, 1).font = f({ size: 11, bold: true }); y++;
+      dist('재참여 의향', A.map(function (a) { return a.q3; }).filter(Boolean), sc.again || []);
+      S.getCell(y, 1).value = '■ 4. ' + data.questions.q4 + ' — 「응답 목록」 시트의 의견 칸 (' + A.filter(function (a) { return a.q4; }).length + '건)'; S.getCell(y, 1).font = f({ size: 11, bold: true });
+      S.pageSetup = { paperSize: 9, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0, margins: { left: 0.45, right: 0.45, top: 0.5, bottom: 0.45, header: 0.2, footer: 0.2 } };
+
+      /* 응답 목록 (익명) */
+      var L = wb.addWorksheet('응답 목록', { views: [{ state: 'frozen', ySplit: 1 }] });
+      var cols = [['번호', 6], ['언어', 6], ['전반 만족도', 10]].concat(P.map(function (p) { return [p.label, 14]; })).concat([['재참여 의향', 10], ['의견', 60]]);
+      cols.forEach(function (c, i) { L.getColumn(i + 1).width = c[1]; });
+      var hr = L.getRow(1); hr.height = 40;
+      cols.forEach(function (c, i) { var x = hr.getCell(i + 1); x.value = c[0]; x.font = f({ bold: true }); x.fill = fill(GRAY); x.border = border; x.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }; });
+      A.forEach(function (a, k) {
+        var vals = [k + 1, a.lang === 'en' ? '영문' : '국문', a.q1].concat(P.map(function (p) { var v = (a.q2 || {})[p.id]; return v === 0 ? (sc.na || '참석 안 함') : v; })).concat([a.q3, a.q4 || '']);
+        var r = L.getRow(2 + k);
+        vals.forEach(function (v, i) { var c = r.getCell(i + 1); c.value = v; c.border = border; c.font = f(); c.alignment = { horizontal: i === vals.length - 1 ? 'left' : 'center', vertical: 'top', wrapText: i === vals.length - 1 }; });
+      });
+      if (N) L.autoFilter = { from: { row: 1, column: 1 }, to: { row: N + 1, column: cols.length } };
+      L.pageSetup = { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '1:1' };
+
+      var name = 'RFW2026_만족도조사_' + (data.day === 'day1' ? '1일차' : '2일차') + '_' + now.slice(0, 10).replace(/\./g, '') + '.xlsx';
+      return wb.xlsx.writeBuffer().then(function (buf) {
+        return { blob: new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), name: name };
+      });
+    });
+  }
+
+  global.RFWReport = { load: load, build: build, buildSurvey: buildSurvey };
 })(window);

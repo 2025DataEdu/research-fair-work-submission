@@ -98,6 +98,13 @@ node tools/build-gas.mjs && cd gas/dist/admin && npx @google/clasp@3.4.1 --user 
 Worker 비밀값에 `GAS_KEY`(api 실행 로그의 값)와 api 웹앱 주소를 넣는다. Worker 는 참가자 요청 본문에 `k` 를 붙여 api 주소로 POST 하고, 302 리다이렉트를 따라가 받은 JSON 을 그대로 돌려준다(docs/api.md).
 - `GAS_KEY` 를 바꾸려면 api 스크립트 속성에서 지우고 `setup` 을 다시 실행한 뒤 Worker 비밀값도 바꾼다.
 
+## 6-1. 문자 연동 (솔라피, 2026-12-09)
+1. 솔라피에서 발신번호 등록(통신서비스 이용증명원 · ARS 인증)이 끝나면 API 키와 시크릿을 발급받는다.
+2. **api** 프로젝트 → 프로젝트 설정 → 스크립트 속성에 넣는다: `SMS_PROVIDER` = `solapi`, `SOLAPI_API_KEY`, `SOLAPI_API_SECRET`, `SMS_SENDER`(등록한 발신번호), 시험용 `TEST_SMS_TO`(받을 휴대전화번호).
+3. api 편집기에서 `installTriggers` 실행 — 처음에는 '외부 서비스에 연결' 권한 승인 창이 뜬다(솔라피 호출). 트리거에 `smsJobs`(5분마다)가 생긴다.
+4. `testSms` 실행 → TEST_SMS_TO 로 시험 문자 한 통, 실행 로그에 잔액. 넷 중 하나라도 비어 있으면 문자는 나가지 않는다(신청 확인 문자는 로그만).
+5. 발송 시각·응답 마감·확인 문자 켜기는 관리자 화면 설정 '문자', 현황·재발송·결과 엑셀은 '문자·만족도' 메뉴.
+
 ## 7. 관리자 추가
 
 관리자 한 명마다:

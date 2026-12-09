@@ -17,7 +17,8 @@ var API_MESSAGES = {
   DAY_FULL: '선택한 참석일의 자리가 모두 찼어요.',
   CLOSED: '사전 접수가 마감됐어요.',
   RATE_LIMITED: '요청이 너무 많아요. 잠시 후 다시 시도해 주세요.',
-  INVALID_TOKEN: '신청 정보를 찾지 못했어요. 문자로 받은 링크를 다시 확인해 주세요.'
+  INVALID_TOKEN: '신청 정보를 찾지 못했어요. 문자로 받은 링크를 다시 확인해 주세요.',
+  DONE: '이미 응답했어요. 참여해 주셔서 감사해요.'   // 만족도 조사: 한 링크에 한 번
 };
 
 /* ================= 진입점 ================= */
@@ -52,6 +53,8 @@ function apiRoute_(action, p) {
     case 'update': return apiUpdate_(p);
     case 'cancel': return apiCancel_(p);
     case 'resend': return apiResend_(p);
+    case 'survey': return apiSurvey_(p);
+    case 'surveySubmit': return apiSurveySubmit_(p);
     default: throw rfwError_('BAD_REQUEST', API_MESSAGES.BAD_REQUEST);
   }
 }
@@ -173,7 +176,7 @@ function apiSubmit_(p) {
     return r;
   });
   dropConfigCache_();
-  sendSms_(reg.phone, confirmText_(reg));           // 잠금 밖에서. 실패해도 신청은 유지
+  if (cfg.sms.confirm) sendSms_(reg.phone, confirmText_(reg), 'confirm', reg.receiptNo);   // 잠금 밖에서. 실패해도 신청은 유지 (관리자 설정에서 끌 수 있음)
   sendConfirmNow_(ss, reg, cfg);                    // 확인 메일도 잠금 밖에서 보내고 결과만 잠깐 잠가 기록. 실패해도 신청은 유지
   return { receiptNo: reg.receiptNo, name: reg.name, affiliation: reg.affiliation, participantType: reg.participantType,
     org: reg.org, email: reg.email, day: reg.day, programs: reg.programs, token: reg.token };
@@ -250,7 +253,7 @@ function apiResend_(p) {
   try { phoneThrottle_(phone); } catch (e) { return { sent: true }; }
   cache.put(gapKey, '1', API_RESEND_GAP_SEC);
   var r = activeRegs_(readRegs_(rfwSpreadsheet_())).filter(function (x) { return x.phone === phone; })[0];
-  if (r) sendSms_(r.phone, linkText_(r));
+  if (r) sendSms_(r.phone, linkText_(r), 'link', r.receiptNo);
   return { sent: true };
 }
 
@@ -282,27 +285,7 @@ function linkText_(r) {
   return '[2026 JBNU 리서치페어 위크] 신청 확인·수정·취소 링크예요(' + r.receiptNo + '). ' + editLink_(r);
 }
 
-/** 문자 발송. SMS_PROVIDER 가 비어 있으면 로그만 남기는 스텁(성공으로 본다). 실패해도 예외를 던지지 않는다. */
-function sendSms_(phone, text) {
-  var provider = prop_('SMS_PROVIDER');
-  if (!provider) {
-    Logger.log('[문자 스텁] ' + maskPhone_(phone) + ' ← ' + text);
-    return true;
-  }
-  try {
-    return smsProviderSend_(provider, phone, text) === true;
-  } catch (err) {
-    console.error('문자 발송 실패(' + provider + ', ' + maskPhone_(phone) + '): ' + err);
-    return false;
-  }
-}
-/* TODO(문자 연동): 발송 업체가 정해지면 여기만 채운다.
-   - UrlFetchApp.fetch 로 업체 API 호출 (발신번호·API 키는 스크립트 속성 SMS_SENDER, SMS_API_KEY 등으로)
-   - gas/api/appsscript.json oauthScopes 에 "https://www.googleapis.com/auth/script.external_request" 추가
-   - 성공 시 true 를 돌려준다 */
-function smsProviderSend_(provider, phone, text) {
-  throw new Error('문자 발송 업체 "' + provider + '" 연동이 아직 구현되지 않았어요.');
-}
+/* 문자 발송(sendSms_)·자동 발송 작업·만족도 조사 API 는 gas/api/Sms.gs (2026-12-09 솔라피 연동) */
 
 /* ================= 메일 =================
    api 프로젝트는 '나로 실행'이라 배포한 계정(2024databus@gmail.com) 이름으로 보낸다. 관리자 웹앱은 접속한 사용자로 실행되므로 메일을 보내지 않는다.
@@ -703,7 +686,7 @@ function setup() {
 
 /** 매일 새벽 3시 백업, 매시간 방문수 반영·메일 작업, 5분마다 현황 보고 회차 트리거를 만든다. 다시 실행하면 기존 것을 지우고 새로 만든다. */
 function installTriggers() {
-  var mine = ['backupSpreadsheet', 'flushVisits', 'mailJobs', 'reportJobs'];
+  var mine = ['backupSpreadsheet', 'flushVisits', 'mailJobs', 'reportJobs', 'smsJobs'];
   ScriptApp.getProjectTriggers().forEach(function (t) {
     if (mine.indexOf(t.getHandlerFunction()) >= 0) ScriptApp.deleteTrigger(t);
   });
@@ -711,7 +694,8 @@ function installTriggers() {
   ScriptApp.newTrigger('flushVisits').timeBased().everyHours(1).create();
   ScriptApp.newTrigger('mailJobs').timeBased().everyHours(1).create();
   ScriptApp.newTrigger('reportJobs').timeBased().everyMinutes(5).create();
-  Logger.log('트리거를 만들었어요: backupSpreadsheet(매일 03시), flushVisits(매시간), mailJobs(매시간), reportJobs(5분마다 — 현황 보고 10:00·17:00 회차)');
+  ScriptApp.newTrigger('smsJobs').timeBased().everyMinutes(5).create();
+  Logger.log('트리거를 만들었어요: backupSpreadsheet(매일 03시), flushVisits(매시간), mailJobs(매시간), reportJobs(5분마다 — 현황 보고 10:00·17:00 시점), smsJobs(5분마다 — 행사 안내 문자·만족도 조사 문자)');
 }
 
 /** 스프레드시트 사본을 만든다(실행한 계정의 내 드라이브 최상위). Drive 권한 없이 되는 Spreadsheet.copy 를 쓴다.

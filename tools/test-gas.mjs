@@ -130,6 +130,7 @@ function makeProject(name, files, opts) {
   // 가짜 Gmail API: raw(MIME)를 풀어 MailApp 과 같은 모양 {to, subject, body, htmlBody, name, replyTo, from} 에 via:'gmail' 을 붙여 같은 sent 에 모은다.
   // gmailDown 이 참이면 Gmail API 는 모두 예외, fail(opt) 가 참이면 그 메일도 예외.
   const mail = { quota: 1000, sent: [], fail: null, gmailDown: false, raws: [] };
+  const sms = { requests: [], sent: [], failTo: null, down: false, balance: 100000 };
   const ctx = {
     console: {
       log: (...a) => logs.push(a.join(' ')), info: (...a) => logs.push(a.join(' ')),
@@ -191,7 +192,29 @@ function makeProject(name, files, opts) {
       },
       base64Encode: (d) => (typeof d === 'string' ? Buffer.from(d, 'utf8') : Buffer.from(d.map((b) => b & 255))).toString('base64'),
       base64EncodeWebSafe: (d) => (typeof d === 'string' ? Buffer.from(d, 'utf8') : Buffer.from(d.map((b) => b & 255))).toString('base64').replace(/\+/g, '-').replace(/\//g, '_'),
-      sleep: () => {}
+      sleep: () => {},
+      computeHmacSha256Signature: (value, key) => Array.from(crypto.createHmac('sha256', String(key)).update(String(value), 'utf8').digest()).map((b) => (b > 127 ? b - 256 : b))
+    },
+    // 가짜 솔라피: sms.requests 에 모으고, sms.failTo(번호) 가 참이면 그 번호는 failedMessageList, sms.down 이면 HTTP 500
+    UrlFetchApp: {
+      fetch: (url, opt) => {
+        const auth = (opt.headers || {}).Authorization || '';
+        if (!/^HMAC-SHA256 apiKey=[^,]+, date=[^,]+, salt=[0-9a-f]+, signature=[0-9a-f]{64}$/.test(auth)) throw new Error('솔라피 인증 머리글 형식 오류: ' + auth);
+        const reply = (code, body) => ({ getResponseCode: () => code, getContentText: () => JSON.stringify(body) });
+        if (sms.down) return reply(500, { errorCode: 'InternalError', errorMessage: '솔라피 장애' });
+        if (/\/cash\/v1\/balance$/.test(url)) return reply(200, { balance: sms.balance, point: 0 });
+        if (!/\/messages\/v4\/send-many\/detail$/.test(url) || opt.method !== 'post') throw new Error('모르는 솔라피 호출 ' + url);
+        const body = JSON.parse(opt.payload);
+        body.messages.forEach((m) => {
+          if (!/^01\d{8,9}$/.test(m.to) || !m.from || !m.text || !/^(SMS|LMS)$/.test(m.type)) throw new Error('솔라피 메시지 형식 오류 ' + JSON.stringify(m));
+          if (m.type === 'SMS' && Buffer.byteLength(m.text.replace(/[^\x00-\x7f]/g, 'xx')) > 90) throw new Error('단문 90바이트 초과');
+        });
+        sms.requests.push(body.messages);
+        const failed = body.messages.filter((m) => sms.failTo && sms.failTo(m.to)).map((m) => ({ to: m.to, statusCode: '1062', statusMessage: '수신번호 형식 오류' }));
+        sms.sent.push(...body.messages.filter((m) => !(sms.failTo && sms.failTo(m.to))));
+        sms.balance -= body.messages.length * 20;
+        return reply(200, { groupInfo: { count: { total: body.messages.length } }, failedMessageList: failed });
+      }
     },
     Gmail: {
       Users: {
@@ -236,7 +259,7 @@ function makeProject(name, files, opts) {
   }
   vm.createContext(ctx);
   for (const f of files) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
-  return { name, ctx, props, cache, logs, state, triggers, mail };
+  return { name, ctx, props, cache, logs, state, triggers, mail, sms };
 }
 
 /* =================== 테스트 도구 =================== */
@@ -273,7 +296,8 @@ function sameShape(label, ours, mock) {
 const SHEET_ID = 'sheet-test-1';
 new FakeBook(SHEET_ID, '2026 RFW 접수 DB');
 const SHARED = fs.readdirSync(path.join(ROOT, 'gas/shared')).filter((f) => f.endsWith('.gs')).sort().map((f) => 'gas/shared/' + f);
-const api = makeProject('api', [...SHARED, 'gas/api/Api.gs'], { boundTo: SHEET_ID, props: { SITE_URL: 'https://rfw.example/' } });
+const API_FILES = fs.readdirSync(path.join(ROOT, 'gas/api')).filter((f) => f.endsWith('.gs')).sort().map((f) => 'gas/api/' + f);
+const api = makeProject('api', [...SHARED, ...API_FILES], { boundTo: SHEET_ID, props: { SITE_URL: 'https://rfw.example/' } });
 const ADMIN = 'ops@example.com';
 const admin = makeProject('admin', [...SHARED, 'gas/admin/AdminApi.gs'], {
   props: { SHEET_ID, ADMIN_EMAILS: ` ${ADMIN.toUpperCase()}:운영팀 , bk21@example.com` }
@@ -427,7 +451,7 @@ check('토큰 32자 이상', s1.data.token.length >= 32);
   check('시트: 상태 신청, 시각 +09:00', row[3] === '신청' && /\+09:00$/.test(row[1]), row);
   const v = tab('방문집계').getRange(2, 1, tab('방문집계').getLastRow() - 1, 4).getValues().find((r) => r[1] === 'sms');
   check('방문집계 신청수 +1', v[3] === 1, v);
-  check('확인 문자(스텁) 로그에 수정 링크', api.logs.some((l) => l.includes('[문자 스텁] 010-****-5678') && l.includes('https://rfw.example/?t=' + s1.data.token)));
+  check('확인 문자(스텁) 로그에 수정 링크', api.logs.some((l) => l.includes('[문자 미연동] 010-****-5678') && l.includes('https://rfw.example/?t=' + s1.data.token)));
 }
 const s2 = post({ action: 'submit', ...person({ phone: '+82 10-1234-5678' }) });
 check('같은 번호(+82 표기) → DUPLICATE', s2.code === 'DUPLICATE', s2);
@@ -879,7 +903,7 @@ section('옛 시트 이전(setup): 신청 12열·15열 머리행 · 설정 새 �
   check('setup: 빈 ID 칸 채움(그날 안 순서)', deepEq(prog.getRange(2, 9, 4, 1).getValues().map((r) => r[0]), ['d1-1', 'd1-keep', 'd2-1', 'd1-3']));
   check('setup: 새 열도 글자 서식', reg.fmt(2, 18) === '@' && prog.fmt(2, 9) === '@');
   const confKeys = (sh) => sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues().map((r) => r[0]);
-  check('setup: 설정에 새 항목 행 추가', deepEq(confKeys(conf), ['open', 'affiliations', 'participantTypes', 'benefits', 'confirmMail', 'reminderAt', 'materialsUrl']), confKeys(conf));
+  check('setup: 설정에 새 항목 행 추가', deepEq(confKeys(conf), ['open', 'affiliations', 'participantTypes', 'benefits', 'confirmMail', 'reminderAt', 'materialsUrl', 'sms']), confKeys(conf));
   check('setup: 새 항목 기본값·설명', deepEq(JSON.parse(conf.get(3, 2)), D.affiliations) && deepEq(JSON.parse(conf.get(4, 2)), D.participantTypes) &&
     deepEq(JSON.parse(conf.get(5, 2)), D.benefits) && conf.get(6, 2) === 'true' && conf.get(7, 2) === '' && conf.get(8, 2) === '' &&
     conf.get(4, 3) === '참여자 유형 목록 (JSON). id 는 바꾸지 마세요' && conf.get(5, 3) === '사전등록 혜택 문구 (JSON)' &&
@@ -931,7 +955,7 @@ section('옛 시트 이전(setup): 신청 12열·15열 머리행 · 설정 새 �
   check('setup: 피드백 2 신청 15열 머리행 → 새 18열', deepEq(f2.rg.getRange(1, 1, 1, 18).getValues()[0], REG_HEADER_18) && made3.includes('신청 탭 머리행을 새 구조로 바꿈'), made3);
   check('setup: 15열 데이터 행 그대로(12열 값은 새 소속 칸으로 읽힘)', f2.rg.get(2, 13) === 'grad' && f2.rg.get(2, 6) === '화학과' && plain(c.readRegs_(f2.b))[0].affiliation === 'grad');
   check('setup: 피드백 2 기본 소속 → 새 기본값(설명도)', deepEq(JSON.parse(f2.cf.get(3, 2)), D.affiliations) && f2.cf.get(3, 3) === '소속 목록 (JSON). id 는 바꾸지 마세요', [f2.cf.get(3, 2), f2.cf.get(3, 3)]);
-  check('setup: 없는 항목만 추가(affiliations 행은 그대로 한 줄)', deepEq(confKeys(f2.cf), ['open', 'affiliations', 'dailyNotes', 'participantTypes', 'benefits', 'confirmMail', 'reminderAt', 'materialsUrl']), confKeys(f2.cf));
+  check('setup: 없는 항목만 추가(affiliations 행은 그대로 한 줄)', deepEq(confKeys(f2.cf), ['open', 'affiliations', 'dailyNotes', 'participantTypes', 'benefits', 'confirmMail', 'reminderAt', 'materialsUrl', 'sms']), confKeys(f2.cf));
   const snap2 = JSON.stringify([[...f2.rg.cells], [...f2.cf.cells]]);
   check('setup 다시 실행(15열 → 18열 뒤): 바뀌는 것 없음', plain(c.setupSheets_(f2.b)).length === 0 && JSON.stringify([[...f2.rg.cells], [...f2.cf.cells]]) === snap2);
   // (3) 손으로 고친 소속 목록은 그대로
@@ -1440,7 +1464,7 @@ section('메일: mailJobs 확인 메일 재시도 · 리마인드 · 한도 · �
 section('트리거 · 백업');
 {
   api.ctx.installTriggers(); api.ctx.installTriggers();
-  check('트리거 두 번 설치해도 4개(백업·방문수·메일·현황 보고)', api.triggers.length === 4 && api.triggers.map((t) => t.fn).sort().join() === 'backupSpreadsheet,flushVisits,mailJobs,reportJobs', api.triggers.map((t) => t.fn));
+  check('트리거 두 번 설치해도 5개(백업·방문수·메일·현황 보고·문자)', api.triggers.length === 5 && api.triggers.map((t) => t.fn).sort().join() === 'backupSpreadsheet,flushVisits,mailJobs,reportJobs,smsJobs', api.triggers.map((t) => t.fn));
   const n = shared.books.size;
   api.ctx.backupSpreadsheet();
   check('백업 사본 생성', shared.books.size === n + 1);
@@ -1577,6 +1601,173 @@ section('현황 보고: 회차 · 그 시각 상태 · 정기/소급 · 목록 �
   const late = plain(C.runReportJobs_(Date.parse(C.REPORT_UNTIL) + 5 * 86400000));
   check('마지막 날(12/23 17:00) 뒤에는 회차를 더 만들지 않음', late.slots === plain(C.reportSlots_(C.REPORT_FROM, Date.parse(C.REPORT_UNTIL))).length &&
     tab('현황보고').getRange(tab('현황보고').getLastRow(), 1).getValues()[0][0] === C.REPORT_UNTIL, late);
+}
+
+/* =================== 16c. 문자 · 만족도 조사 =================== */
+section('문자(솔라피) · 행사 안내 문자 · 만족도 조사 · 재발송 요청');
+{
+  const C = api.ctx, S = api.sms;
+  as(ADMIN);
+  const iso = (ms) => C.kstIso_(ms);
+  const H = 3600000;
+  const saveSms = (o) => { const c = getCfg(); c.sms = Object.assign({}, c.sms, o); const r = A('adminSaveConfig', c); check('문자 설정 저장', r.ok, r); return r; };
+
+  // 미연동: 작업은 아무것도 하지 않고, 확인 문자는 로그만
+  check('미연동이면 문자 작업 안 함', plain(C.runSmsJobs_(Date.now())).ready === false && S.requests.length === 0);
+  check('설정 기본값: 확인 문자 켬·안내 12/19 18:00·만족도 17:00·마감 12/26', (() => { const s = getCfg().sms;
+    return s.confirm === true && s.noticeAt === '2026-12-19T18:00:00+09:00' && s.surveyAt.day1 === '2026-12-22T17:00:00+09:00' && s.surveyAt.day2 === '2026-12-23T17:00:00+09:00' && s.surveyCloseAt === '2026-12-26T23:59:00+09:00'; })());
+  check('공개 config 에 문자 설정 없음', !('sms' in post({ action: 'config' }).data) && !('_smsStatus' in post({ action: 'config' }).data));
+
+  // 연동
+  api.props.set('SMS_PROVIDER', 'solapi'); api.props.set('SOLAPI_API_KEY', 'key-123'); api.props.set('SOLAPI_API_SECRET', 'secret-456'); api.props.set('SMS_SENDER', '02-516-2130');
+  // 안내·만족도는 아직 시각 전으로
+  saveSms({ noticeAt: iso(Date.now() + 48 * H), surveyAt: { day1: iso(Date.now() + 48 * H), day2: iso(Date.now() + 49 * H) }, surveyCloseAt: iso(Date.now() + 96 * H) });
+
+  // 신청 확인 문자
+  const n0 = S.sent.length;
+  const c1 = post({ action: 'submit', ...person({ day: 'day1', programs: ['d1-1'], email: 'smsc1@example.com' }) });
+  const m1 = S.sent[S.sent.length - 1];
+  check('신청 직후 확인 문자(솔라피): 접수번호·수정 링크, 장문, 발신번호 숫자만', c1.ok && S.sent.length === n0 + 1 && m1.text.includes(c1.data.receiptNo) &&
+    m1.text.includes('https://rfw.example/?t=' + c1.data.token) && m1.type === 'LMS' && m1.from === '025162130', m1);
+  const log1 = tab('문자발송').getRange(tab('문자발송').getLastRow(), 1, 1, 5).getValues()[0];
+  check('문자발송 탭: 종류·접수번호·OK·형식, 번호 없음', log1[1] === 'confirm' && log1[2] === c1.data.receiptNo && log1[3] === 'OK' && log1[4] === 'LMS' && !/010/.test(log1.join(' ')), log1);
+  saveSms({ confirm: false });
+  const n1 = S.sent.length;
+  check('확인 문자 끄면 안 보냄', post({ action: 'submit', ...person({ day: 'day2', programs: ['d2-1'], email: 'smsc2@example.com' }) }).ok && S.sent.length === n1);
+  saveSms({ confirm: true });
+  S.down = true;
+  check('솔라피 장애여도 신청은 성공', post({ action: 'submit', ...person({ day: 'day1', programs: ['d1-1'], email: 'smsc3@example.com' }) }).ok);
+  S.down = false;
+
+  // 행사 안내 문자
+  check('예약 시각 전에는 안내 안 보냄', (() => { const k = S.sent.length; C.runSmsJobs_(Date.now()); return S.sent.length === k; })());
+  saveSms({ noticeAt: iso(Date.now() - 60000) });
+  const active = A('adminList', { status: 'active' }).data.rows.filter((r) => r.day);
+  const badPhone = post({ action: 'lookup', token: c1.data.token }).data.phone;
+  S.failTo = (to) => to === badPhone.replace(/\D/g, '');
+  const k1 = S.sent.length;
+  const j1 = plain(C.runSmsJobs_(Date.now()));
+  check('행사 안내 문자: 참석일 있는 유효 신청 전원(실패 1건 포함)', j1.notice.sent + j1.notice.failed === active.length && j1.notice.failed === 1 && S.sent.length - k1 === active.length - 1, j1.notice);
+  const nm = S.sent[S.sent.length - 1];
+  check('안내 문자: 장문, 일시·장소·참석일·수정 링크', nm.type === 'LMS' && /행사가 곧 열려요/.test(nm.text) && /진수당/.test(nm.text) && /\?t=/.test(nm.text), nm.text);
+  check('안내 문자: 다시 돌려도 중복 없음(번호 실패 건도 다시 안 보냄)', (() => { const k = S.sent.length; const r = plain(C.runSmsJobs_(Date.now())); return S.sent.length === k && r.notice.sent === 0 && r.notice.failed === 0; })());
+  S.failTo = null;
+
+  // 만족도 조사 첫 발송 (1일차)
+  saveSms({ surveyAt: { day1: iso(Date.now() - 60000), day2: iso(Date.now() + 49 * H) } });
+  const day1People = active.filter((r) => r.day === 'day1' || r.day === 'both');
+  const k2 = S.sent.length;
+  const j2 = plain(C.runSmsJobs_(Date.now()));
+  const targets = plain(C.readSurveyTargets_(C.rfwSpreadsheet_()));
+  check('1일차 대상 = 22일·양일 유효 신청, 2일차는 아직', j2.survey.day1.made === day1People.length && targets.every((t) => t.day === 'day1') && !j2.survey.day2, j2.survey);
+  const sv = S.sent.slice(k2);
+  check('만족도 문자: 단문(90바이트 이하), 개인 링크', sv.length === day1People.length && sv.every((m) => m.type === 'SMS' && /https:\/\/rfw\.example\/s\/[A-Za-z0-9]{6}$/.test(m.text)), sv[0]);
+  check('만족도 링크 코드는 모두 다름', new Set(targets.map((t) => t.code)).size === targets.length && targets.every((t) => C.ISO_RE ? true : t.sentAt));
+  check('만족도: 다시 돌려도 대상·문자 중복 없음', (() => { const k = S.sent.length; const r = plain(C.runSmsJobs_(Date.now())); return S.sent.length === k && r.survey.day1.made === 0; })());
+  check('영문 신청자 만족도 문자는 영어', plain(C.surveySmsText_('ABCDEF', 'en')).startsWith('[JBNU Research Fair Week]') && C.smsType_(C.surveySmsText_('ABCDEF', 'en')) === 'SMS' && C.smsType_(C.surveySmsText_('ABCDEF', 'ko')) === 'SMS');
+
+  // 설문 화면 API
+  const t1 = targets[0], t2 = targets[1];
+  const g = post({ action: 'survey', c: t1.code });
+  check('survey: 1일차 문항·프로그램 2개·척도', g.ok && g.data.day === 'day1' && g.data.programs.length === 2 && g.data.questions.q1 && g.data.scale.sat.length === 5 && g.data.done === false && g.data.closed === false, g);
+  check('survey: 없는 코드 → INVALID_TOKEN', post({ action: 'survey', c: 'ZZZZZZ' }).code === 'INVALID_TOKEN' && post({ action: 'survey', c: '<x>' }).code === 'INVALID_TOKEN');
+  const bad = post({ action: 'surveySubmit', c: t1.code, a: { q1: 6, q2: { 'd1-1': 5 }, q3: 0, q4: 'x'.repeat(501) } });
+  check('surveySubmit: 검증(척도·프로그램 빠짐·의견 500자)', bad.code === 'VALIDATION' && deepEq(bad.fields, { q1: true, q2: true, q3: true, q4: true }), bad);
+  check('surveySubmit: 모르는 프로그램 → q2', post({ action: 'surveySubmit', c: t1.code, a: { q1: 5, q2: { 'd1-1': 5, 'd1-2': 0, nope: 3 }, q3: 4 } }).fields.q2 === true);
+  const okA = post({ action: 'surveySubmit', c: t1.code, a: { q1: 5, q2: { 'd1-1': 4, 'd1-2': 0 }, q3: 5, q4: ' 좋았어요 ' } });
+  check('surveySubmit: 저장', okA.ok && okA.data.done === true, okA);
+  check('surveySubmit: 같은 링크 두 번 → DONE', post({ action: 'surveySubmit', c: t1.code, a: { q1: 3, q2: { 'd1-1': 3, 'd1-2': 3 }, q3: 3 } }).code === 'DONE');
+  check('survey: 응답 뒤 done=true', post({ action: 'survey', c: t1.code }).data.done === true);
+  const ansRow = tab('만족도응답').getRange(2, 1, 1, 6).getValues()[0];
+  check('만족도응답 탭: 날짜·언어·답만, 코드·접수번호·시각 없음', ansRow[0] === 'day1' && ansRow[2] === '5' && JSON.parse(ansRow[3])['d1-2'] === 0 && ansRow[5] === '좋았어요' &&
+    !ansRow.join(' ').includes(t1.code) && !ansRow.join(' ').includes(t1.receiptNo) && !/\d{4}-\d\d-\d\dT/.test(ansRow.join(' ')), ansRow);
+  check('만족도대상 탭: 응답 Y', plain(C.readSurveyTargets_(C.rfwSpreadsheet_())).find((t) => t.code === t1.code).done === true);
+
+  // 관리자 현황
+  const st = A('adminSurveyStatus').data;
+  const d1 = st.days[0];
+  check('adminSurveyStatus: 1일차 대상·발송·응답·미응답자', d1.day === 'day1' && d1.made === day1People.length && d1.sent === day1People.length && d1.responded === 1 &&
+    d1.nonResponders.length === day1People.length - 1 && !d1.nonResponders.some((x) => x.receiptNo === t1.receiptNo) && d1.nonResponders.every((x) => !('phone' in x)), d1);
+  check('adminSurveyStatus: 방금 보냈으면 재발송 불가(3시간 또는 시간대)', d1.resend.ok === false && /3시간|08:00/.test(d1.resend.reason), d1.resend);
+  check('adminSurveyStatus: 문자 현황(확인·안내)·연동 상태', st.sms.confirm.on === true && st.sms.confirm.sent >= 1 && st.sms.notice.sent === active.length - 1 && st.sms.notice.failed === 1 &&
+    st.sms.status && st.sms.status.ready === true && typeof st.sms.status.balance === 'number', st.sms);
+  check('2일차: 발송 전 예상 대상 수', st.days[1].made === 0 && st.days[1].targets === active.filter((r) => r.day === 'day2' || r.day === 'both').length && st.days[1].resend.ok === false);
+
+  // 재발송 조건 (시각을 정해 확인)
+  const kst = (s) => Date.parse(s + '+09:00');
+  const sCfg = { surveyAt: { day1: '2026-12-22T17:00:00+09:00' }, surveyCloseAt: '2026-12-26T23:59:00+09:00' };
+  const chk = (now, last, pend) => plain(C.surveyResendCheck_(sCfg, 'day1', kst(now), last, pend));
+  check('재발송 조건: 3시간 안 → 불가', chk('2026-12-22T19:00:00', '2026-12-22T17:00:00+09:00', false).ok === false);
+  check('재발송 조건: 3시간 뒤 낮 → 가능', chk('2026-12-22T20:30:00', '2026-12-22T17:00:00+09:00', false).ok === true);
+  check('재발송 조건: 21시 넘으면 불가, 08시부터 가능', chk('2026-12-22T21:10:00', '2026-12-22T17:00:00+09:00', false).ok === false && chk('2026-12-23T08:00:00', '2026-12-22T17:00:00+09:00', false).ok === true);
+  check('재발송 조건: 대기 요청 있거나 마감 뒤·첫 발송 전 → 불가', chk('2026-12-23T10:00:00', '2026-12-22T17:00:00+09:00', true).ok === false &&
+    chk('2026-12-27T10:00:00', '2026-12-22T17:00:00+09:00', false).ok === false && chk('2026-12-22T10:00:00', '', false).ok === false);
+
+  // 재발송: 첫 발송 시각을 4시간 전으로 돌려 놓고 요청 → api 작업이 미응답자에게만
+  plain(C.readSurveyTargets_(C.rfwSpreadsheet_())).forEach((t) => C.setSurveyTargetCell_(C.rfwSpreadsheet_(), t._row, 5, iso(Date.now() - 4 * H)));
+  const hourNow = new Date(Date.now() + 9 * H).getUTCHours();
+  const rq = A('adminSurveyResend', 'day1');
+  if (hourNow >= 8 && hourNow < 21) {
+    check('adminSurveyResend: 요청 대기, 예상 비용', rq.ok && rq.data.count === day1People.length - 1 && rq.data.estCost === rq.data.count * 18, rq);
+    check('adminSurveyResend: 대기 중 다시 요청 → VALIDATION', A('adminSurveyResend', 'day1').code === 'VALIDATION');
+    const k3 = S.sent.length;
+    const j3 = plain(C.runSmsJobs_(Date.now()));
+    const rs = S.sent.slice(k3);
+    check('재발송: 미응답자에게만, 같은 개인 링크', j3.resend.length === 1 && rs.length === day1People.length - 1 && !rs.some((m) => m.text.endsWith('/s/' + t1.code)) &&
+      rs.some((m) => m.text.endsWith('/s/' + t2.code)), j3.resend);
+    const req = plain(C.readSmsRequests_(C.rfwSpreadsheet_()))[0];
+    check('문자요청 탭: 완료·건수', /^완료/.test(req.status) && req.count === day1People.length - 1, req);
+    check('재발송 뒤 관리자 현황: 요청 기록', A('adminSurveyStatus').data.days[0].requests[0].status.startsWith('완료'));
+  } else {
+    check('adminSurveyResend: 밤 시간에는 거절', rq.code === 'VALIDATION' && /08:00/.test(rq.message), rq);
+  }
+  check('adminSurveyResend: 잘못된 날짜 → VALIDATION', A('adminSurveyResend', 'day9').code === 'VALIDATION');
+
+  // 결과 자료
+  const res = A('adminSurveyResults', 'day1').data;
+  check('adminSurveyResults: 익명 응답·문항·프로그램 이름, 내보내기 기록', res.answers.length === 1 && res.answers[0].q1 === 5 && !('code' in res.answers[0]) && !('receiptNo' in res.answers[0]) &&
+    res.programs.length === 2 && res.questions.q2 && res.entry.kind === 'survey' && A('adminExportLog').data[0].kind === 'survey', res);
+
+  // 마감 뒤
+  saveSms({ surveyCloseAt: iso(Date.now() - 60000), surveyAt: { day1: iso(Date.now() - 2 * H), day2: iso(Date.now() - 1.5 * H) } });
+  check('마감 뒤 survey: closed=true, 제출 → CLOSED', post({ action: 'survey', c: t2.code }).data.closed === true &&
+    post({ action: 'surveySubmit', c: t2.code, a: { q1: 4, q2: { 'd1-1': 4, 'd1-2': 4 }, q3: 4 } }).code === 'CLOSED');
+  check('마감 뒤에는 만족도 첫 발송도 안 함', (() => { const k = S.sent.length; const r = plain(C.runSmsJobs_(Date.now())); return S.sent.length === k && !r.survey.day2; })());
+  const badSave = (() => { const c = getCfg(); c.sms.surveyCloseAt = c.sms.surveyAt.day1; return A('adminSaveConfig', c); })();
+  check('설정 검증: 응답 마감은 발송 시각보다 뒤', badSave.code === 'VALIDATION' && badSave.fields.surveyCloseAt === true, badSave);
+  const badTime = (() => { const c = getCfg(); c.sms.noticeAt = '아무때나'; return A('adminSaveConfig', c); })();
+  check('설정 검증: 안내 문자 시각 형식', badTime.code === 'VALIDATION' && badTime.fields.smsNoticeAt === true);
+  check('설정 변경 기록 문장', A('adminConfigLog').data.some((l) => (l.changes || []).some((c) => /^만족도 조사 응답 마감: /.test(c))) &&
+    A('adminConfigLog').data.some((l) => (l.changes || []).some((c) => /^신청 확인 문자: 켜짐 → 꺼짐/.test(c))));
+
+  // 솔라피 장애: 안내 문자는 기록하지 않고 다음에 다시
+  saveSms({ noticeAt: iso(Date.now() - 60000), surveyCloseAt: iso(Date.now() + 96 * H), surveyAt: { day1: iso(Date.now() + 48 * H), day2: iso(Date.now() + 49 * H) } });
+  const late = post({ action: 'submit', ...person({ day: 'day2', programs: ['d2-1'], email: 'late@example.com' }) }).data;
+  S.down = true;
+  const j4 = plain(C.runSmsJobs_(Date.now()));
+  check('솔라피 장애: 안내 문자 실패로 세고 기록 안 함', j4.notice.failed >= 1 && !plain(C.readSmsLog_(C.rfwSpreadsheet_())).some((l) => l.kind === 'notice' && l.receiptNo === late.receiptNo));
+  S.down = false;
+  check('장애가 풀리면 다음 실행 때 보냄', plain(C.runSmsJobs_(Date.now())).notice.sent >= 1 &&
+    plain(C.readSmsLog_(C.rfwSpreadsheet_())).some((l) => l.kind === 'notice' && l.receiptNo === late.receiptNo && l.result === 'OK'));
+  // 모의 구현과 모양 비교
+  {
+    const w = { setTimeout, Promise, location: { search: '' } };
+    w.window = w;
+    vm.createContext(w);
+    vm.runInContext(fs.readFileSync(path.join(ROOT, 'web/js/config.js'), 'utf8'), w);
+    vm.runInContext(fs.readFileSync(path.join(ROOT, 'admin/js/api.js'), 'utf8'), w);
+    const M = w.AdminAPI;
+    const strip = (x) => { const y = plain(x); (y.days || []).forEach((d) => { d.nonResponders = d.nonResponders.slice(0, 1); d.requests = d.requests.slice(0, 1); }); return y; };
+    const mSt = plain(await M.adminSurveyStatus());
+    const sSt = A('adminSurveyStatus').data;
+    // 요청 기록 모양은 서버 쪽에 기록이 있을 때만 비교된다 — 모의에도 하나 만든다
+    if (sSt.days[0].requests.length && !mSt.days[0].requests.length) mSt.days[0].requests = [{ at: '', by: '', status: '', doneAt: '', count: 0 }];
+    sameShape('adminSurveyStatus', strip(sSt), strip(mSt));
+    const mRes = plain(await M.adminSurveyResults('day1'));
+    sameShape('adminSurveyResults', A('adminSurveyResults', 'day1').data, mRes);
+  }
+  // 다음 섹션을 위해 미연동으로 되돌림
+  ['SMS_PROVIDER', 'SOLAPI_API_KEY', 'SOLAPI_API_SECRET', 'SMS_SENDER'].forEach((k) => api.props.delete(k));
 }
 
 /* =================== 17. 개인정보 파기 =================== */

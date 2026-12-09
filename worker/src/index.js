@@ -8,10 +8,12 @@
    - ALLOWED_ORIGINS  허용 출처, 쉼표 구분
    - RL_WRITE/RL_READ Rate Limiting 바인딩 (wrangler.toml [[ratelimits]]) */
 
-const ACTIONS = new Set(["config", "submit", "lookup", "update", "cancel", "resend"]);
+const ACTIONS = new Set(["config", "submit", "lookup", "update", "cancel", "resend", "survey", "surveySubmit"]);
 const WRITE_ACTIONS = new Set(["submit", "update", "cancel", "resend"]);
+// 만족도 조사(2026-12-09): 행사장·학교 와이파이처럼 많은 사람이 IP 하나를 나눠 쓰므로 따로 넉넉한 한도(RL_SURVEY)
+const SURVEY_ACTIONS = new Set(["survey", "surveySubmit"]);
 // 브라우저에 그대로 넘겨도 되는 오류 코드. 그 밖(FORBIDDEN 등 내부 코드)은 모두 SERVER 로 바꾼다.
-const PUBLIC_CODES = new Set(["VALIDATION", "DUPLICATE", "DAY_FULL", "CLOSED", "RATE_LIMITED", "INVALID_TOKEN", "SERVER"]);
+const PUBLIC_CODES = new Set(["VALIDATION", "DUPLICATE", "DAY_FULL", "CLOSED", "RATE_LIMITED", "INVALID_TOKEN", "DONE", "SERVER"]);
 
 const MAX_BODY = 4 * 1024;
 const UPSTREAM_TIMEOUT_MS = 15000;
@@ -74,15 +76,16 @@ export default {
 
     // IP당 횟수 제한 — 휴대폰 통신사는 여러 사람이 IP 를 나눠 쓰므로 넉넉하게 잡는다
     const ip = request.headers.get("CF-Connecting-IP") || "local";
-    const limiter = WRITE_ACTIONS.has(action) ? env.RL_WRITE : env.RL_READ;
-    if (!(await withinLimit(limiter, (WRITE_ACTIONS.has(action) ? "w:" : "r:") + ip))) {
+    const kind = SURVEY_ACTIONS.has(action) ? "s:" : WRITE_ACTIONS.has(action) ? "w:" : "r:";
+    const limiter = kind === "s:" ? env.RL_SURVEY : kind === "w:" ? env.RL_WRITE : env.RL_READ;
+    if (!(await withinLimit(limiter, kind + ip))) {
       return json(200, { ok: false, code: "RATE_LIMITED" }, allowed);
     }
 
     if (action === "config") return handleConfig(body, request, env, ctx, allowed);
 
     const result = await forward(body, env);
-    if (action !== "resend" && (result.ok || result.code === "DAY_FULL" || result.code === "CLOSED")) {
+    if (action !== "resend" && !SURVEY_ACTIONS.has(action) && (result.ok || result.code === "DAY_FULL" || result.code === "CLOSED")) {
       ctx?.waitUntil?.(cacheDelete(configCacheKey(request)));
     }
     return json(200, result, allowed);

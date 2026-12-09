@@ -113,7 +113,7 @@ function migrateConfigSheet_(ss) {
   }
   var defaults = {
     affiliations: d.affiliations, participantTypes: d.participantTypes, benefits: d.benefits, confirmMail: d.confirmMail,
-    reminderAt: RFW_ADMIN_DEFAULTS.reminderAt, materialsUrl: RFW_ADMIN_DEFAULTS.materialsUrl
+    reminderAt: RFW_ADMIN_DEFAULTS.reminderAt, materialsUrl: RFW_ADMIN_DEFAULTS.materialsUrl, sms: RFW_ADMIN_DEFAULTS.sms
   };
   var add = [];
   Object.keys(defaults).forEach(function (k) {

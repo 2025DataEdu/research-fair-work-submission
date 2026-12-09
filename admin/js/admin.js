@@ -17,7 +17,7 @@
   var STATUS_LABEL = { active: '신청', canceled: '취소', all: '전체' };
   var SRC_LABEL = { sms: '문자', qr: '포스터 QR', web: '홈페이지', direct: '직접 접속' };
   var SRC_SUB = {};   // 경로 이름 아래 작은 설명(?src=…, 경로 값 없음)은 뺐다 (2026-12-03 사용자 요청)
-  var KIND_LABEL = { xlsx: '엑셀', csv: 'CSV', badge: '명찰 출력용', stats: '접수 통계 CSV', statsXlsx: '접수 통계 엑셀', report: '현황 보고서' };
+  var KIND_LABEL = { xlsx: '엑셀', csv: 'CSV', badge: '명찰 출력용', stats: '접수 통계 CSV', statsXlsx: '접수 통계 엑셀', report: '현황 보고서', survey: '만족도 조사 결과' };
   var WEEK = ['일', '월', '화', '수', '목', '금', '토'];
   var PAGE_SIZE = 50;
   var DEFAULT_FILTER = { q: '', day: 'all', includeBoth: true, status: 'active', aff: '', ptype: '', program: '', sort: 'createdAt:desc' };
@@ -145,6 +145,11 @@
     if (typeof c.confirmMail !== 'boolean') c.confirmMail = true;
     c.reminderAt = c.reminderAt || '';
     c.materialsUrl = c.materialsUrl || '';
+    c.sms = c.sms && typeof c.sms === 'object' ? c.sms : { confirm: true, noticeAt: '', surveyAt: {}, surveyCloseAt: '' };
+    c.sms.surveyAt = c.sms.surveyAt || {};
+    ['noticeAt', 'surveyCloseAt'].forEach(function (k) { c.sms[k] = c.sms[k] || ''; });
+    ['day1', 'day2'].forEach(function (k) { c.sms.surveyAt[k] = c.sms.surveyAt[k] || ''; });
+    c.sms.confirm = c.sms.confirm !== false;
     return c;
   }
   function setRef(cfg) { if (cfg) { S.ref = normCfg(cfg); fillFilterSelects(); } }
@@ -162,7 +167,7 @@
   function errMsg(e) { return (e && e.message) || '요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주시기 바랍니다.'; }
 
   /* ---------- 라우팅 (#/list?day=d22&both=1&status=active&q=…&sort=…) ---------- */
-  var VIEWS = ['dashboard', 'list', 'export', 'settings'];
+  var VIEWS = ['dashboard', 'list', 'export', 'sms', 'settings'];
   function parseHash() {
     var h = (location.hash || '').replace(/^#\/?/, ''), qi = h.indexOf('?');
     var v = qi >= 0 ? h.slice(0, qi) : h;
@@ -218,6 +223,7 @@
     if (v === 'list') loadList();
     if (v === 'export') { renderExport(); loadExportLog(); loadReports(); }
     if (v === 'settings') { if (!S.config) loadConfig(); loadSettingsLogs(); }
+    if (v === 'sms') loadSms();
     if (focus) { var h = $('#h-' + v); h && h.focus({ preventScroll: true }); window.scrollTo(0, 0); }
   }
   window.addEventListener('hashchange', function () { route(true); });
@@ -1327,6 +1333,88 @@
     }).catch(function (e) { toast(errMsg(e), true); busy(btn, false); });
   }
 
+  /* ---------- 문자 · 만족도 조사 화면 (2026-12-09) ---------- */
+  var DAY_NAME = { day1: '1일차 · 12.22(화)', day2: '2일차 · 12.23(수)' };
+  function loadSms() {
+    API.adminSurveyStatus().then(function (st) { S.sms = st; renderSms(); }).catch(function (e) {
+      $('#smsBox').innerHTML = '<p class="empty">' + esc(errMsg(e)) + '</p>'; $('#surveyDays').innerHTML = '';
+    });
+  }
+  function won(n) { return fmtN(n) + '원'; }
+  function renderSms() {
+    var st = S.sms, m = st.sms, ss = m.status;
+    var conn = !ss ? '<span class="tag tag--warn">확인 전</span> 접수 서버가 아직 문자 작업을 하지 않았습니다.'
+      : ss.ready ? '<span class="tag">연동됨</span>' + (ss.balance != null ? ' 솔라피 잔액 <b class="tnum">' + won(ss.balance) + '</b>' : '') + ' <span class="muted">· ' + esc(fmtCloseAt(ss.lastRunAt)) + ' 확인</span>'
+        : '<span class="tag tag--warn">미연동</span> 솔라피 연동 정보가 아직 없어 문자를 보내지 않습니다. 신청 확인 문자도 나가지 않습니다.';
+    $('#smsBox').innerHTML =
+      '<div class="table-wrap table-wrap--compact"><table class="data-table data-table--plain conv-table">' +
+      '<caption class="sr-only">문자 종류별 보낸 수와 실패 수</caption>' +
+      '<thead><tr><th scope="col">문자</th><th scope="col" class="num">보냄</th><th scope="col" class="num">실패</th><th scope="col" class="num">대기</th></tr></thead><tbody>' +
+      '<tr><th scope="row">신청 확인 문자<small>' + (m.confirm.on ? '켜짐 · 신청 직후 보냅니다' : '꺼짐 · 새 신청에는 보내지 않습니다') + '</small></th><td class="num">' + fmtN(m.confirm.sent) + '</td><td class="num">' + fmtN(m.confirm.failed) + '</td><td class="num">–</td></tr>' +
+      '<tr><th scope="row">행사 안내 문자<small>' + (m.notice.at ? '예약 ' + esc(fmtCloseAt(m.notice.at)) : '예약 없음') + '</small></th><td class="num">' + fmtN(m.notice.sent) + '</td><td class="num">' + fmtN(m.notice.failed) + '</td><td class="num">' + fmtN(m.notice.pending) + '</td></tr>' +
+      '</tbody></table></div>' +
+      '<dl class="dl mail-dl"><dt>연동 상태</dt><dd>' + conn + '</dd>' + (ss && ss.lastError ? '<dt>최근 오류</dt><dd class="form-msg is-error">' + esc(ss.lastError) + '</dd>' : '') +
+      '<dt>응답 마감</dt><dd>' + esc(m.surveyCloseAt ? fmtCloseAt(m.surveyCloseAt) : '없음') + '</dd></dl>';
+    $('#surveyDays').innerHTML = st.days.map(surveyDayHtml).join('');
+  }
+  function surveyDayHtml(d) {
+    var rate = d.sent ? Math.round(d.responded / d.sent * 1000) / 10 : null;
+    var before = !d.made;
+    var people = d.nonResponders.map(function (x) {
+      return '<tr><td>' + esc(x.name) + '</td><td>' + esc(affOrgText(x)) + '</td><td>' + esc(typeLabel(x.participantType)) + '</td><td class="tnum">' +
+        (x.failed ? '<span class="tag tag--warn">발송 실패</span>' : esc(fmtCloseAt(x.resentAt || x.sentAt))) + '</td></tr>';
+    }).join('');
+    var reqs = d.requests.length ? '<ul class="log-list">' + d.requests.map(function (q) {
+      return '<li><div class="log-list__meta"><span class="tnum">' + fmtDT(q.at, true) + '</span> · ' + esc(q.by) + ' · ' + esc(q.status) + (q.status.indexOf('완료') === 0 ? ' ' + fmtN(q.count) + '명' : '') + '</div></li>';
+    }).join('') + '</ul>' : '';
+    return '<section class="panel survey-day" aria-labelledby="h-sv-' + d.day + '">' +
+      '<div class="panel__head"><div><h2 class="panel__title" id="h-sv-' + d.day + '">만족도 조사 ' + DAY_NAME[d.day] + '</h2>' +
+      '<p class="panel__hint">' + (d.scheduledAt ? esc(fmtCloseAt(d.scheduledAt)) + ' 발송' : '발송 시각 없음') + (d.lastSentAt ? ' · 마지막 발송 ' + esc(fmtCloseAt(d.lastSentAt)) : '') + '</p></div>' +
+      '<div class="page-actions"><button type="button" class="btn btn--outline btn--sm" data-survey-xlsx="' + d.day + '"' + (d.responded ? '' : ' disabled') + '>결과 엑셀</button></div></div>' +
+      '<div class="survey-kpis">' +
+      '<div><span>' + (before ? '보낼 대상(예상)' : '대상') + '</span><b class="tnum">' + fmtN(d.targets) + '명</b></div>' +
+      '<div><span>발송</span><b class="tnum">' + fmtN(d.sent) + '명</b>' + (d.failed ? '<small>실패 ' + fmtN(d.failed) + '</small>' : '') + '</div>' +
+      '<div><span>응답</span><b class="tnum">' + fmtN(d.responded) + '명</b></div>' +
+      '<div><span>응답률</span><b class="tnum">' + (rate == null ? '–' : rate + '%') + '</b></div></div>' +
+      (before ? '<p class="empty">아직 발송 전입니다. 발송 시각이 되면 그날 참석 신청자에게 개인 링크가 자동으로 나갑니다.</p>' :
+        '<div class="survey-resend"><button type="button" class="btn btn--primary btn--sm" data-survey-resend="' + d.day + '"' + (d.resend.ok ? '' : ' disabled aria-describedby="why-' + d.day + '"') + '>미응답자에게 다시 보내기</button>' +
+        (d.resend.ok ? '<span class="muted">미응답 ' + fmtN(d.resend.count) + '명 · 예상 비용 약 ' + won(d.resend.estCost) + '(부가세 별도)</span>' : '<span class="muted" id="why-' + d.day + '">' + esc(d.resend.reason) + '</span>') +
+        '<div class="confirm" id="confirm-' + d.day + '" hidden><p>미응답자 <b>' + fmtN(d.resend.count) + '명</b>에게 같은 개인 링크를 다시 보냅니다. 예상 비용은 약 <b>' + won(d.resend.estCost) + '</b>(부가세 별도)입니다. 5분 안에 발송됩니다.</p>' +
+        '<div class="form-actions"><button type="button" class="btn btn--ghost btn--sm" data-survey-cancel="' + d.day + '">취소</button><button type="button" class="btn btn--primary btn--sm" data-survey-go="' + d.day + '">보내기</button></div></div></div>' +
+        '<details class="cols-more"><summary>미응답자 명단 (' + fmtN(d.nonResponders.length) + '명)</summary>' +
+        (people ? '<div class="table-wrap table-wrap--compact"><table class="data-table data-table--plain"><thead><tr><th scope="col">이름</th><th scope="col">소속</th><th scope="col">참여자 유형</th><th scope="col">보낸 시각</th></tr></thead><tbody>' + people + '</tbody></table></div>' : '<p class="empty">미응답자가 없습니다.</p>') +
+        '</details>' + (reqs ? '<h3 class="survey-sub">재발송 기록</h3>' + reqs : '')) +
+      '</section>';
+  }
+  function surveyXlsx(day, btn) {
+    if (!window.RFWReport) { toast('엑셀 도구를 불러오지 못했습니다. 새로고침해 주시기 바랍니다.', true); return; }
+    busy(btn, true);
+    RFWReport.load().then(function () { return API.adminSurveyResults(day); }).then(function (data) {
+      return RFWReport.buildSurvey(data).then(function (out) {
+        downloadBlob(out.blob, out.name);
+        $('#smsNotice').textContent = DAY_NAME[day] + ' 만족도 조사 결과(응답 ' + fmtN(data.answers.length) + '건)를 엑셀로 내려받았습니다.';
+      });
+    }).catch(function (e) { toast(errMsg(e), true); }).then(function () { busy(btn, false); });
+  }
+  function bindSms() {
+    $('#btnSmsReload').addEventListener('click', loadSms);
+    $('#surveyDays').addEventListener('click', function (ev) {
+      var t = ev.target.closest('button'); if (!t) return;
+      var day = t.getAttribute('data-survey-resend') || t.getAttribute('data-survey-go') || t.getAttribute('data-survey-cancel') || t.getAttribute('data-survey-xlsx');
+      if (t.hasAttribute('data-survey-xlsx')) { surveyXlsx(day, t); return; }
+      var box = $('#confirm-' + day);
+      if (t.hasAttribute('data-survey-resend')) { box.hidden = false; $('[data-survey-go="' + day + '"]').focus(); return; }
+      if (t.hasAttribute('data-survey-cancel')) { box.hidden = true; $('[data-survey-resend="' + day + '"]').focus(); return; }
+      if (t.hasAttribute('data-survey-go')) {
+        busy(t, true);
+        API.adminSurveyResend(day).then(function (r) {
+          $('#smsNotice').textContent = DAY_NAME[r.day] + ' 미응답자 ' + fmtN(r.count) + '명에게 재발송을 요청했습니다. 5분 안에 발송됩니다.';
+          loadSms();
+        }).catch(function (e) { toast(errMsg(e), true); busy(t, false); });
+      }
+    });
+  }
+
   function bindExport() {
     $('#reportList').addEventListener('click', function (ev) {
       var b = ev.target.closest('[data-report-at]');
@@ -1407,6 +1495,7 @@
       '<div id="benPanel"></div></section>' +
 
       mailSection(d) +
+      smsSection(d) +
 
       '<section class="set-section" aria-labelledby="sh-prog"><header><h2 id="sh-prog">세부 프로그램 안내</h2><p>접수 페이지의 주요 프로그램과 신청서 프로그램 선택에 그대로 나옵니다. 시간·장소·연사가 바뀌면 여기서 고쳐 주시기 바랍니다. 시간을 비워 두면 접수 페이지에 시간이 나오지 않습니다. 강조한 항목은 굵은 글씨로 표시됩니다.</p></header>' +
       '<div class="day-tabs" role="tablist" aria-label="프로그램 날짜">' +
@@ -1529,6 +1618,31 @@
       '<p class="field__error" id="s-materials-err" hidden>https:// 로 시작하는 주소를 넣어 주시기 바랍니다. (500자까지, 띄어쓰기 없이)</p></div>' +
       '</div></section>';
   }
+  /* ---------- 문자 설정 (2026-12-09) — 발송은 접수 서버가 한다. 여기서는 켜고 끄기·시각만 ---------- */
+  var SMS_SAMPLE = {
+    confirm: '[2026 JBNU 리서치페어 위크] 홍길동님, 신청이 접수됐어요. 접수번호 RF26-1209-0001 / 참석일 12. 22.(화). 수정·취소: https://rfw2026.pages.dev/?t=…',
+    notice: '[2026 JBNU 리서치페어 위크]\n홍길동님, 행사가 곧 열려요.\n- 일시: 2026년 12월 22일(화)~23일(수)\n- 장소: 전북대학교 진수당\n- 참석일: 12. 22.(화)\n- 참석 프로그램: 대학원생 토크콘서트\n신청 내용 확인·수정·취소: https://rfw2026.pages.dev/?t=…\n문의: 운영사무국 02-516-2130',
+    survey: '[2026 JBNU 리서치페어 위크] 만족도 조사에 참여해 주세요 https://rfw2026.pages.dev/s/Ab3dE9'
+  };
+  function smsTimeField(id, bind, label, val, saved, help) {
+    return '<div class="field"><label for="' + id + '">' + label + ' (한국 시간)</label>' +
+      '<input id="' + id + '" type="datetime-local" data-bind="' + bind + '" value="' + toLocalInput(val) + '" aria-describedby="' + id + '-help">' +
+      '<p class="field__help" id="' + id + '-help">지금 저장된 값: ' + esc(saved ? fmtCloseAt(saved) : '없음') + (help ? '. ' + help : '') + '</p></div>';
+  }
+  function smsSection(d) {
+    var s = d.sms, c = S.config.sms || {};
+    return '<section class="set-section" aria-labelledby="sh-sms"><header><h2 id="sh-sms">문자</h2><p>문자는 접수 서버가 솔라피로 보냅니다. 보낸 현황은 ‘문자·만족도’ 메뉴에서 볼 수 있습니다. 문자 문구는 아래 예시와 같고, 영문 신청자에게는 영어로 보냅니다.</p></header>' +
+      '<div class="set-row--switches set-row">' + sw('s-smsconfirm', s.confirm, '<strong>신청 확인 문자 자동 발송</strong> (신청 직후 접수번호와 수정 링크를 보냅니다. 장문 1건 45원)', 'sms.confirm') + '</div>' +
+      '<div class="set-row">' +
+      smsTimeField('s-smsnotice', 'sms.noticeAt', '행사 안내 문자 발송 시각', s.noticeAt, c.noticeAt, '참석일이 있는 유효 신청자에게 한 번씩 보냅니다') +
+      smsTimeField('s-survey1', 'sms.surveyAt.day1', '1일차 만족도 조사 발송 시각', s.surveyAt.day1, (c.surveyAt || {}).day1, '12.22 참석 신청자(22일·양일)') +
+      smsTimeField('s-survey2', 'sms.surveyAt.day2', '2일차 만족도 조사 발송 시각', s.surveyAt.day2, (c.surveyAt || {}).day2, '12.23 참석 신청자(23일·양일)') +
+      smsTimeField('s-surveyclose', 'sms.surveyCloseAt', '만족도 조사 응답 마감', s.surveyCloseAt, c.surveyCloseAt, '이 시각이 지나면 응답을 받지 않습니다') +
+      '</div>' +
+      '<details class="cols-more"><summary>문자 문구 예시 보기</summary>' +
+      '<dl class="dl sms-samples"><dt>신청 확인 (장문)</dt><dd>' + esc(SMS_SAMPLE.confirm) + '</dd><dt>행사 안내 (장문)</dt><dd>' + esc(SMS_SAMPLE.notice).replace(/\n/g, '<br>') + '</dd>' +
+      '<dt>만족도 조사 (단문)</dt><dd>' + esc(SMS_SAMPLE.survey) + '</dd></dl></details></section>';
+  }
   function urlOk(u) { return !u || (u.length <= 500 && /^https:\/\/[^\s]+$/.test(u)); }
   // 리마인드 시각 안내: 이미 지난 시각이면 저장 즉시(다음 매시간 작업) 보내기 시작, 행사 끝난 뒤면 보내지 않음
   function remindWarn(iso) {
@@ -1616,6 +1730,7 @@
     if (!bind) return;
     var d = S.draft;
     if (bind === 'closeAt') d.closeAt = el.value ? el.value + ':00+09:00' : '';
+    else if (bind.indexOf('sms.') === 0 && el.type === 'datetime-local') setPath(d, bind, el.value ? el.value + ':00+09:00' : '');
     else if (bind === 'reminderAt') { d.reminderAt = el.value ? el.value + ':00+09:00' : ''; $('#s-remind-err').hidden = true; el.setAttribute('aria-invalid', 'false'); showRemindWarn(); }
     else if (bind === 'materialsUrl') {
       d.materialsUrl = el.value.trim();
@@ -1649,6 +1764,7 @@
     ['참여자 유형', function (c) { return c.participantTypes || []; }],
     ['사전등록 혜택', function (c) { return c.benefits || []; }],
     ['메일', function (c) { return [c.confirmMail, c.reminderAt, c.materialsUrl]; }],
+    ['문자', function (c) { return c.sms; }],
     ['세부 프로그램 안내', function (c) { return [c.program, c.showSpeakers]; }],
     ['태그라인', function (c) { return c.tagline; }],
     ['문의처', function (c) { return c.contact; }]
@@ -1708,6 +1824,16 @@
       if (!b.reminderAt) out.push({ what: rw, effect: '예약이 없어져 리마인드 메일을 더 보내지 않습니다. 이미 보낸 메일은 그대로입니다.', warn: false });
       else out.push({ what: rw, effect: (late || fmtCloseAt(b.reminderAt) + '부터 매시간 작업에서 보냅니다.') + ' 아직 받지 않은 유효 신청자' + (pend != null ? ' ' + fmtN(pend) + '명' : '') + '에게 한 번씩 가고, 이미 받은 사람에게는 다시 보내지 않습니다.', warn: !!late });
     }
+    var sa = a.sms || {}, sb = b.sms || {}, at = function (v) { return v ? fmtCloseAt(v) : '없음'; };
+    if (sa.confirm !== sb.confirm) out.push({ what: '신청 확인 문자: ' + (sa.confirm ? '켜짐' : '꺼짐') + ' → ' + (sb.confirm ? '켜짐' : '꺼짐'),
+      effect: sb.confirm ? '저장한 뒤 들어오는 신청부터 확인 문자를 보냅니다.' : '저장한 뒤 들어오는 신청에는 확인 문자를 보내지 않습니다.', warn: !sb.confirm });
+    if ((sa.noticeAt || '') !== (sb.noticeAt || '')) out.push({ what: '행사 안내 문자 예약: ' + at(sa.noticeAt) + ' → ' + at(sb.noticeAt),
+      effect: sb.noticeAt && Date.parse(sb.noticeAt) <= nowMs() ? '이미 지난 시각입니다. 저장하면 5분 안에 보내기 시작합니다.' : '그 시각부터 아직 받지 않은 유효 신청자에게 한 번씩 보냅니다.', warn: !!(sb.noticeAt && Date.parse(sb.noticeAt) <= nowMs()) });
+    ['day1', 'day2'].forEach(function (k, i) {
+      var x = (sa.surveyAt || {})[k] || '', y = (sb.surveyAt || {})[k] || '';
+      if (x !== y) out.push({ what: (i + 1) + '일차 만족도 조사 발송: ' + at(x) + ' → ' + at(y), effect: '그 시각에 그날 참석 신청자에게 개인 링크를 보냅니다. 이미 보낸 사람에게는 다시 보내지 않습니다.', warn: !!(y && Date.parse(y) <= nowMs()) });
+    });
+    if ((sa.surveyCloseAt || '') !== (sb.surveyCloseAt || '')) out.push({ what: '만족도 조사 응답 마감: ' + at(sa.surveyCloseAt) + ' → ' + at(sb.surveyCloseAt), effect: '이 시각이 지나면 설문 화면에서 응답을 받지 않습니다.', warn: false });
     var keepProg = allProgIds(b);
     ['day1', 'day2'].forEach(function (dk) {
       progItems(a, dk).forEach(function (it) {
@@ -1830,7 +1956,7 @@
      시작
      ========================================================= */
   function init() {
-    bindTrend(); bindList(); bindDrawerShell(); bindSettings(); bindExport();
+    bindTrend(); bindList(); bindDrawerShell(); bindSettings(); bindExport(); bindSms();
     $('#btnRefresh').addEventListener('click', function () {
       var b = this; busy(b, true);
       loadSummary().then(function (ok) { busy(b, false); if (ok) toast('접수 현황을 새로 불러왔습니다. ' + asOfText(S.summary.generatedAt)); });

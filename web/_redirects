@@ -1,2 +1,4 @@
 /admin   https://script.google.com/macros/s/AKfycbyvCNMMQQjwOueXr6YRzXnglFjNeDf2weuPi_rvzlsgiSNcAlTW57MYDx-x0XH20sQPkw/exec   302
 /admin/  https://script.google.com/macros/s/AKfycbyvCNMMQQjwOueXr6YRzXnglFjNeDf2weuPi_rvzlsgiSNcAlTW57MYDx-x0XH20sQPkw/exec   302
+# 만족도 조사 개인 링크 /s/코드 → 설문 화면 (주소창은 그대로)
+/s/*     /survey   200

@@ -375,6 +375,12 @@ function configChanges_(a, b) {
   if ((a.reminderAt || '') !== (b.reminderAt || '')) out.push('리마인드 메일 예약: ' + dt(a.reminderAt) + ' → ' + dt(b.reminderAt));
   var ua = a.materialsUrl || '', ub = b.materialsUrl || '';
   if (ua !== ub) out.push('행사 자료 링크: ' + (!ua ? '없음 → 넣음' : !ub ? '지움' : '수정'));
+  var sa = readSmsConfig_(a.sms), sb = readSmsConfig_(b.sms);
+  if (sa.confirm !== sb.confirm) out.push('신청 확인 문자: ' + onoff(sa.confirm) + ' → ' + onoff(sb.confirm));
+  if (sa.noticeAt !== sb.noticeAt) out.push('행사 안내 문자 예약: ' + dt(sa.noticeAt) + ' → ' + dt(sb.noticeAt));
+  if (sa.surveyAt.day1 !== sb.surveyAt.day1) out.push('1일차 만족도 조사 발송: ' + dt(sa.surveyAt.day1) + ' → ' + dt(sb.surveyAt.day1));
+  if (sa.surveyAt.day2 !== sb.surveyAt.day2) out.push('2일차 만족도 조사 발송: ' + dt(sa.surveyAt.day2) + ' → ' + dt(sb.surveyAt.day2));
+  if (sa.surveyCloseAt !== sb.surveyCloseAt) out.push('만족도 조사 응답 마감: ' + dt(sa.surveyCloseAt) + ' → ' + dt(sb.surveyCloseAt));
   return out;
 }
 
@@ -485,6 +491,34 @@ function cleanConfig_(cfg, cur) {
     }
     return v;
   }
+  /* 문자 설정: 시각은 '' 또는 날짜로 읽히는 값 → '+09:00' ISO. 응답 마감은 두 발송 시각보다 뒤 */
+  function sms() {
+    var curS = readSmsConfig_(cur.sms), src = cfg.sms && typeof cfg.sms === 'object' ? cfg.sms : {};
+    function when(v, old, field, label) {
+      if (v == null) return old || '';
+      var s = String(v).trim();
+      if (!s) return '';
+      var t = Date.parse(s);
+      if (isNaN(t)) { var f = {}; f[field] = true; throw rfwError_('VALIDATION', label + '을(를) 확인해 주시기 바랍니다.', { fields: f }); }
+      return kstIso_(t);
+    }
+    if (src.confirm != null && typeof src.confirm !== 'boolean') throw rfwError_('VALIDATION', '신청 확인 문자 설정을 확인해 주시기 바랍니다.', { fields: { smsConfirm: true } });
+    var at = src.surveyAt && typeof src.surveyAt === 'object' ? src.surveyAt : {};
+    var out = {
+      confirm: src.confirm == null ? curS.confirm : src.confirm,
+      noticeAt: when(src.noticeAt, curS.noticeAt, 'smsNoticeAt', '행사 안내 문자 발송 시각'),
+      surveyAt: {
+        day1: when(at.day1, curS.surveyAt.day1, 'surveyAt1', '1일차 만족도 조사 발송 시각'),
+        day2: when(at.day2, curS.surveyAt.day2, 'surveyAt2', '2일차 만족도 조사 발송 시각')
+      },
+      surveyCloseAt: when(src.surveyCloseAt, curS.surveyCloseAt, 'surveyCloseAt', '만족도 조사 응답 마감')
+    };
+    var close = Date.parse(out.surveyCloseAt);
+    [out.surveyAt.day1, out.surveyAt.day2].forEach(function (v) {
+      if (v && out.surveyCloseAt && Date.parse(v) >= close) throw rfwError_('VALIDATION', '만족도 조사 응답 마감은 발송 시각보다 뒤여야 합니다.', { fields: { surveyCloseAt: true } });
+    });
+    return out;
+  }
   function hdr(day, lang) {
     var h = ((cfg.program[day] || {})[lang]) || cur.program[day][lang] || {};
     return { title: str(h.title, 80), date: str(h.date, 20), dow: str(h.dow, 10) };
@@ -510,7 +544,8 @@ function cleanConfig_(cfg, cur) {
     contact: { phone: str((cfg.contact || {}).phone, 40), email: str((cfg.contact || {}).email, 80) },
     privacyUrl: str(cfg.privacyUrl == null ? cur.privacyUrl : cfg.privacyUrl, 300),
     reminderAt: reminderAt(),
-    materialsUrl: materialsUrl()
+    materialsUrl: materialsUrl(),
+    sms: sms()
   });
 }
 
@@ -531,7 +566,7 @@ function adminSaveConfig(cfg) {
     명단 내보내기면 전체 번호(하이픈)가 든 행을 돌려준다. */
 function adminLogExport(kind, filter) {
   return adminRun_(function (me, ss) {
-    var kinds = ['xlsx', 'csv', 'badge', 'stats', 'statsXlsx'];
+    var kinds = ['xlsx', 'csv', 'badge', 'stats', 'statsXlsx'];   // 'report'·'survey' 기록은 각 자료 함수가 직접 남긴다
     if (kinds.indexOf(kind) < 0) throw rfwError_('VALIDATION', '내보내기 종류를 확인해 주시기 바랍니다.');
     var isStats = kind === 'stats' || kind === 'statsXlsx';
     var rows = isStats ? [] : adminFilter_(readRegs_(ss), filter);
@@ -617,6 +652,99 @@ function adminReportData(at, kind) {
       participantTypes: (cfg.participantTypes || []).map(function (t) { return { id: t.id, ko: t.ko }; }),
       affiliations: (cfg.affiliations || []).map(function (a) { return { id: a.id, ko: a.ko }; }), entry: entry };
   }, '현황 보고서 자료를 불러오지 못했습니다. 잠시 후 다시 시도해 주시기 바랍니다.');
+}
+
+/* ================= 문자 · 만족도 조사 (2026-12-09) — gas/shared/Survey.gs =================
+   발송은 api 프로젝트(smsJobs)가 한다. 관리자 화면은 현황을 읽고, 재발송은 '문자요청' 탭에 요청만 남긴다(5분 안에 api 가 보냄). */
+function surveyCost_(list) {
+  return list.reduce(function (sum, x) { return sum + SMS_PRICE[smsType_(surveySmsText_('ABCDEF', x.lang))]; }, 0);
+}
+function surveyDayStatus_(ss, day, ctx) {
+  var sms = ctx.cfg.sms, ts = ctx.targets.filter(function (t) { return t.day === day; });
+  var isErr = function (v) { return /^ERR/.test(v || ''); };
+  var last = '';
+  ts.forEach(function (t) { [t.sentAt, t.resentAt].forEach(function (v) { if (v && !isErr(v) && v > last) last = v; }); });
+  var pending = ctx.reqs.some(function (q) { return q.day === day && q.status === '대기'; });
+  var non = ts.filter(function (t) { var r = ctx.byNo[t.receiptNo]; return t.sentAt && !t.done && r && r.status === 'active'; }).map(function (t) {
+    var r = ctx.byNo[t.receiptNo];
+    return { receiptNo: t.receiptNo, name: r.name, affiliation: r.affiliation, org: r.org, participantType: r.participantType, lang: t.lang,
+      sentAt: isErr(t.sentAt) ? '' : t.sentAt, resentAt: isErr(t.resentAt) ? '' : t.resentAt, failed: isErr(t.sentAt) && !t.resentAt };
+  });
+  var planned = ts.length || activeRegs_(ctx.regs).filter(function (r) { return surveyDayHas_(r.day, day) && r.phone; }).length;
+  var chk = surveyResendCheck_(sms, day, ctx.now, last, pending);
+  if (chk.ok && !non.length) chk = { ok: false, reason: '다시 보낼 미응답자가 없습니다.' };
+  return {
+    day: day, scheduledAt: sms.surveyAt[day] || '', targets: planned, made: ts.length,
+    sent: ts.filter(function (t) { return t.sentAt && !isErr(t.sentAt); }).length,
+    failed: ts.filter(function (t) { return isErr(t.sentAt); }).length,
+    responded: ts.filter(function (t) { return t.done; }).length,
+    lastSentAt: last, nonResponders: non,
+    resend: { ok: chk.ok, reason: chk.reason, pending: pending, count: non.length, estCost: surveyCost_(non) },
+    requests: ctx.reqs.filter(function (q) { return q.day === day; }).map(function (q) {
+      return { at: q.at, by: q.by, status: q.status, doneAt: q.doneAt, count: q.count };
+    }).reverse()
+  };
+}
+function surveyCtx_(ss) {
+  var regs = readRegs_(ss), byNo = {};
+  regs.forEach(function (r) { byNo[r.receiptNo] = r; });
+  return { cfg: readConfig_(ss), regs: regs, byNo: byNo, targets: readSurveyTargets_(ss), reqs: readSmsRequests_(ss), now: Date.now() };
+}
+
+/** 문자 · 만족도 조사 현황 */
+function adminSurveyStatus() {
+  return adminRun_(function (me, ss) {
+    var ctx = surveyCtx_(ss), sms = ctx.cfg.sms, log = readSmsLog_(ss);
+    var cnt = function (kind) {
+      var o = { sent: 0, failed: 0 };
+      log.forEach(function (l) { if (l.kind === kind) { if (l.result === 'OK') o.sent++; else o.failed++; } });
+      return o;
+    };
+    var noticed = {};
+    log.forEach(function (l) { if (l.kind === 'notice') noticed[l.receiptNo] = true; });
+    var notice = cnt('notice');
+    notice.at = sms.noticeAt || '';
+    notice.pending = activeRegs_(ctx.regs).filter(function (r) { return r.day && r.phone && !noticed[r.receiptNo]; }).length;
+    var confirm = cnt('confirm');
+    confirm.on = !!sms.confirm;
+    return {
+      sms: { status: ctx.cfg._smsStatus || null, confirm: confirm, link: cnt('link'), notice: notice, surveyCloseAt: sms.surveyCloseAt || '' },
+      days: ['day1', 'day2'].map(function (d) { return surveyDayStatus_(ss, d, ctx); }),
+      generatedAt: kstIso_()
+    };
+  }, '문자·만족도 조사 현황을 불러오지 못했습니다. 잠시 후 다시 시도해 주시기 바랍니다.');
+}
+
+/** 미응답자에게 다시 보내기 — '문자요청' 탭에 요청을 남긴다(api smsJobs 가 5분 안에 보낸다) */
+function adminSurveyResend(day) {
+  return adminRun_(function (me, ss) {
+    if (day !== 'day1' && day !== 'day2') throw rfwError_('VALIDATION', '날짜를 확인해 주시기 바랍니다.');
+    return adminLock_(function () {
+      var st = surveyDayStatus_(ss, day, surveyCtx_(ss));
+      if (!st.resend.ok) throw rfwError_('VALIDATION', st.resend.reason);
+      smsSheet_(ss, SMS_REQUEST_SHEET, SMS_REQUEST_HEADERS).appendRow([kstIso_(), safeCell_(me.email), 'surveyResend', day, '대기', '', '']);
+      adminLog_(ss, me, '문자재발송', { day: day, count: st.resend.count });
+      return { queued: true, day: day, count: st.resend.count, estCost: st.resend.estCost };
+    });
+  }, '재발송을 요청하지 못했습니다. 잠시 후 다시 시도해 주시기 바랍니다.');
+}
+
+/** 결과 엑셀 자료: 그날 익명 응답 + 문항 · 프로그램 이름 + 응답 현황. 내보내기 기록(kind 'survey')을 남긴다 */
+function adminSurveyResults(day) {
+  return adminRun_(function (me, ss) {
+    if (day !== 'day1' && day !== 'day2') throw rfwError_('VALIDATION', '날짜를 확인해 주시기 바랍니다.');
+    var ctx = surveyCtx_(ss), st = surveyDayStatus_(ss, day, ctx), def = SURVEY_DEF[day];
+    var answers = readSurveyAnswers_(ss).filter(function (a) { return a.day === day; })
+      .map(function (a) { return { lang: a.lang, q1: a.q1, q2: a.q2, q3: a.q3, q4: a.q4 }; });
+    var entry = adminLog_(ss, me, '내보내기', { kind: 'survey', filterText: '만족도 조사 결과 · ' + (day === 'day1' ? '1일차' : '2일차'), count: answers.length });
+    return {
+      day: day, title: def.title.ko, date: def.date,
+      questions: { q1: SURVEY_QUESTIONS.q1.ko, q2: SURVEY_QUESTIONS.q2.ko, q3: SURVEY_QUESTIONS.q3.ko, q4: SURVEY_QUESTIONS.q4.ko },
+      programs: def.programs.map(function (x) { return { id: x.id, label: x.ko }; }),
+      scale: { sat: SURVEY_SCALE.sat.ko, again: SURVEY_SCALE.again.ko, na: SURVEY_SCALE.na.ko },
+      targets: st.targets, sent: st.sent, responded: st.responded, answers: answers, entry: entry
+    };
+  }, '만족도 조사 결과를 불러오지 못했습니다. 잠시 후 다시 시도해 주시기 바랍니다.');
 }
 
 /* ================= 운영 (편집기에서 실행) ================= */

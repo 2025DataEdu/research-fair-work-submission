@@ -31,3 +31,12 @@ namespace_id = "2612202"
   [ratelimits.simple]
   limit = 60
   period = 60
+
+# 만족도 조사 (2026-12-09): 행사장 와이파이처럼 IP 하나를 여럿이 쓰는 경우를 생각해 넉넉하게
+[[ratelimits]]
+name = "RL_SURVEY"
+namespace_id = "2612203"
+
+  [ratelimits.simple]
+  limit = 300
+  period = 60

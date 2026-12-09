@@ -66,7 +66,14 @@ var RFW_DEFAULT_CONFIG = {
 // 참가자 설정(공개 /config)에 나가지 않는 관리자 전용 항목의 기본값
 var RFW_ADMIN_DEFAULTS = {
   reminderAt: '',       // 리마인드 메일 발송 시각 ('+09:00' ISO). '' = 예약 없음
-  materialsUrl: ''      // 리마인드 메일에 넣을 행사 자료 링크 (https://…). '' = 넣지 않음
+  materialsUrl: '',     // 리마인드 메일에 넣을 행사 자료 링크 (https://…). '' = 넣지 않음
+  // 문자 (2026-12-09): 신청 확인 문자 켜기 · 행사 안내 문자 예약(리마인드 메일과 같은 시각) · 만족도 조사 발송 시각(각 날 17:00) · 응답 마감
+  sms: {
+    confirm: true,
+    noticeAt: '2026-12-19T18:00:00+09:00',
+    surveyAt: { day1: '2026-12-22T17:00:00+09:00', day2: '2026-12-23T17:00:00+09:00' },
+    surveyCloseAt: '2026-12-26T23:59:00+09:00'
+  }
 };
 // 피드백 2 의 소속 구분 기본값 id (setup 이 이 값 그대로면 새 기본값으로 바꾼다)
 var RFW_OLD_AFF_IDS = ['group', 'grad', 'prof', 'student', 'external'];
@@ -90,8 +97,10 @@ var RFW_CONF_KEYS = [
   ['confirmMail', '신청 확인 메일 자동 발송 (true/false)'],
   ['reminderAt', '리마인드 메일 발송 시각 (예 2026-12-21T10:00:00+09:00, 비우면 예약 없음)'],
   ['materialsUrl', '리마인드 메일에 넣을 행사 자료 링크 (https://…)'],
+  ['sms', '문자 설정 (JSON) — 신청 확인 문자, 행사 안내 문자 예약, 만족도 조사 발송 시각·응답 마감'],
   ['dailyNotes', '관리자 일별 현황 메모 (JSON, 예: {"2026-12-01":"접수 오픈 · 1차 홍보 문자"})'],
-  ['_mailStatus', '메일 발송 현황 (JSON). 서버가 매시간 기록하니 고치지 마세요']
+  ['_mailStatus', '메일 발송 현황 (JSON). 서버가 매시간 기록하니 고치지 마세요'],
+  ['_smsStatus', '문자 발송 현황 (JSON). 서버가 5분마다 기록하니 고치지 마세요']
 ];
 /** '설정' 탭 값 칸에 쓸 문자열 (문자열은 수식 방지, 그 밖은 JSON) */
 function confEnc_(v) { return v == null ? '' : typeof v === 'string' ? safeCell_(v) : JSON.stringify(v); }
@@ -215,13 +224,15 @@ function readConfig_(ss) {
     reminderAt: kv.reminderAt == null ? RFW_ADMIN_DEFAULTS.reminderAt : String(kv.reminderAt),
     materialsUrl: kv.materialsUrl == null ? RFW_ADMIN_DEFAULTS.materialsUrl : String(kv.materialsUrl),
     _dailyNotes: kv.dailyNotes && typeof kv.dailyNotes === 'object' ? kv.dailyNotes : {},
-    _mailStatus: readMailStatus_(kv._mailStatus)
+    sms: readSmsConfig_(kv.sms),
+    _mailStatus: readMailStatus_(kv._mailStatus),
+    _smsStatus: kv._smsStatus && typeof kv._smsStatus === 'object' ? kv._smsStatus : null
   };
 }
 /** 참가자에게 주는 설정: 관리자 전용 항목을 뺀다(withRemaining_ 결과에 쓴다). */
 function publicConfig_(cfg) {
   var out = clone_(cfg);
-  delete out.reminderAt; delete out.materialsUrl; delete out._dailyNotes; delete out._mailStatus;
+  delete out.reminderAt; delete out.materialsUrl; delete out._dailyNotes; delete out._mailStatus; delete out.sms; delete out._smsStatus;
   return out;
 }
 
@@ -251,7 +262,8 @@ function writeConfig_(ss, cfg, seed) {
     program_day1: hdr('day1'), program_day2: hdr('day2'),
     contact: cfg.contact || { phone: '', email: '' }, privacyUrl: cfg.privacyUrl || '',
     confirmMail: cfg.confirmMail == null ? d.confirmMail : !!cfg.confirmMail,
-    reminderAt: cfg.reminderAt || '', materialsUrl: cfg.materialsUrl || ''
+    reminderAt: cfg.reminderAt || '', materialsUrl: cfg.materialsUrl || '',
+    sms: readSmsConfig_(cfg.sms)
   };
   if (seed) values.dailyNotes = {};
   var enc = confEnc_;
@@ -286,6 +298,7 @@ function withRemaining_(cfg, regs, clamp) {
   var out = clone_(cfg);
   delete out._dailyNotes;
   delete out._mailStatus;
+  delete out._smsStatus;
   var c = countsOf_(regs), byVal = {};
   out.days.forEach(function (d) { byVal[d.value] = d; });
   function rem(d, n) { if (!d || d.capacity == null) return null; var r = d.capacity - n; return clamp ? Math.max(0, r) : r; }

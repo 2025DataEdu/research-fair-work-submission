@@ -23,6 +23,7 @@ function makeEnv(over = {}) {
     ALLOWED_ORIGINS: `${ORIGIN},http://localhost:8787`,
     RL_WRITE: limiter(true),
     RL_READ: limiter(true),
+    RL_SURVEY: limiter(true),
     ...over
   };
 }
@@ -160,6 +161,18 @@ test("클라이언트가 보낸 k 는 버리고 Worker 의 GAS_KEY 를 붙인다
   assert.equal(calls[0].k, "secret-key");
   assert.equal(calls[0].action, "submit");
   assert.equal(calls[0].name, "홍길동");
+});
+
+/* ── 만족도 조사 (2026-12-09) ── */
+test("survey·surveySubmit 은 Apps Script 로 넘기고 RL_SURVEY 로 확인", async () => {
+  const env = makeEnv();
+  await run(post({ action: "survey", c: "Ab3dE9" }, { ip: "198.51.100.9" }), env);
+  await run(post({ action: "surveySubmit", c: "Ab3dE9", a: { q1: 5 } }, { ip: "198.51.100.9" }), env);
+  assert.deepEqual(env.RL_SURVEY.keys, ["s:198.51.100.9", "s:198.51.100.9"]);
+  assert.deepEqual(env.RL_WRITE.keys, []);
+  assert.deepEqual(env.RL_READ.keys, []);
+  assert.equal(calls.at(-1).action, "surveySubmit");
+  assert.equal(calls.at(-1).k, "secret-key");
 });
 
 /* ── 횟수 제한 ── */
