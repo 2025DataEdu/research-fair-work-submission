@@ -39,7 +39,7 @@
         <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M10 3v10M5.5 8.5 10 13l4.5-4.5M3 17h14" /></svg>내보내기</a>
       <a class="sidenav__item" href="#/settings" data-nav="settings">
         <svg aria-hidden="true" viewBox="0 0 20 20"><circle cx="10" cy="10" r="3" /><path d="M10 2v3M10 15v3M2 10h3M15 10h3M4.3 4.3l2.1 2.1M13.6 13.6l2.1 2.1M4.3 15.7l2.1-2.1M13.6 6.4l2.1-2.1" /></svg>설정<span class="dirty-dot" id="navDirty" hidden><span class="sr-only">저장하지 않은 변경 있음</span></span></a>
-      <p class="sidenav__foot">명단에는 개인정보가 들어 있어요. 업무 목적 외 열람·공유를 하지 말아 주세요.</p>
+      <p class="sidenav__foot">명단에는 개인정보가 들어 있습니다. 업무 목적 외 열람·공유를 하지 말아 주시기 바랍니다.</p>
     </nav>
 
     <main id="main" tabindex="-1">
@@ -58,7 +58,7 @@
 
         <div class="kpis" id="kpis" aria-busy="true"></div>
         <div class="load-error" id="dashError" role="alert" hidden>
-          <p><strong>접수 현황을 불러오지 못했어요.</strong> <span id="dashErrorMsg"></span></p>
+          <p><strong>접수 현황을 불러오지 못했습니다.</strong> <span id="dashErrorMsg"></span></p>
           <button type="button" class="btn btn--outline" id="btnRetry">다시 불러오기</button>
         </div>
 
@@ -66,7 +66,7 @@
         <div class="grid-2">
           <section class="panel" aria-labelledby="h-break">
             <h2 class="panel__title" id="h-break">참석일 선택별</h2>
-            <p class="panel__hint">양일 신청자는 22일·23일 예상 인원에 모두 더해져요.</p>
+            <p class="panel__hint">양일 신청자는 22일·23일 예상 인원에 모두 더해집니다.</p>
             <div id="dayBreak"></div>
           </section>
           <section class="panel" aria-labelledby="h-cap">
@@ -78,12 +78,12 @@
         <div class="grid-2">
           <section class="panel" aria-labelledby="h-aff">
             <h2 class="panel__title" id="h-aff">소속별</h2>
-            <p class="panel__hint">유효 신청(취소 제외) 기준이에요. 이름을 누르면 그 소속의 신청자 목록이 열려요.</p>
+            <p class="panel__hint">유효 신청(취소 제외) 기준입니다. 이름을 누르면 그 소속의 신청자 목록이 열립니다.</p>
             <div id="affBreak"></div>
           </section>
           <section class="panel" aria-labelledby="h-type">
             <h2 class="panel__title" id="h-type">참여자 유형별</h2>
-            <p class="panel__hint">유효 신청(취소 제외) 기준이에요. 이름을 누르면 그 유형의 신청자 목록이 열려요.</p>
+            <p class="panel__hint">유효 신청(취소 제외) 기준입니다. 이름을 누르면 그 유형의 신청자 목록이 열립니다.</p>
             <div id="typeBreak"></div>
           </section>
         </div>
@@ -91,12 +91,12 @@
         <div class="grid-2">
           <section class="panel" aria-labelledby="h-prog">
             <h2 class="panel__title" id="h-prog">세부 프로그램별</h2>
-            <p class="panel__hint">유효 신청 기준이에요. 한 사람이 여러 프로그램을 고를 수 있어 합계가 인원보다 많을 수 있어요. 비율은 그날 예상 인원 대비예요.</p>
+            <p class="panel__hint">유효 신청 기준입니다. 한 사람이 여러 프로그램을 고를 수 있어 합계가 인원보다 많을 수 있습니다. 비율은 그날 예상 인원 대비입니다.</p>
             <div id="progBreak"></div>
           </section>
           <section class="panel" aria-labelledby="h-mail">
             <h2 class="panel__title" id="h-mail">메일 발송</h2>
-            <p class="panel__hint">메일은 이 화면이 아니라 접수 서버가 보내요. 신청 확인 메일은 신청 직후 보내고, 못 보낸 메일과 리마인드 메일은 매시간 한 번씩 이어서 보내요. 하루에 보낼 수 있는 양은 서버 구글 계정의 하루 발송 한도만큼이에요. 유효 신청(취소 제외) 기준.</p>
+            <p class="panel__hint">메일은 이 화면이 아니라 접수 서버가 보냅니다. 신청 확인 메일은 신청 직후 보내고, 못 보낸 메일과 리마인드 메일은 매시간 한 번씩 이어서 보냅니다. 하루에 보낼 수 있는 양은 서버 구글 계정의 하루 발송 한도만큼입니다. 유효 신청(취소 제외) 기준.</p>
             <div id="mailBox"></div>
           </section>
         </div>
@@ -105,7 +105,7 @@
           <div class="panel__head">
             <div>
               <h2 class="panel__title" id="h-trend">일별 신청 추이</h2>
-              <p class="panel__hint">막대는 신청일 기준 신규 건수(나중에 취소된 건 포함), 선은 그날 끝 기준 유효 신청(취소 반영)이에요. 선의 끝 값은 위 ‘전체 신청’과 같아요. 차트를 선택한 뒤 ←/→ 키로 날짜를 옮길 수 있어요.</p>
+              <p class="panel__hint">막대는 신청일 기준 신규 건수(나중에 취소된 건 포함), 선은 그날 끝 기준 유효 신청(취소 반영)입니다. 선의 끝 값은 위 ‘전체 신청’과 같습니다. 차트를 선택한 뒤 ←/→ 키로 날짜를 옮길 수 있습니다.</p>
             </div>
             <button type="button" class="btn btn--ghost btn--sm" id="btnTrendTable" aria-expanded="false" aria-controls="trendTable">표로 보기</button>
           </div>
@@ -116,7 +116,7 @@
 
         <section class="panel" aria-labelledby="h-src">
           <h2 class="panel__title" id="h-src">유입 경로 · 방문 대비 신청</h2>
-          <p class="panel__hint">접속 주소의 <code>?src=</code> 값으로 구분해요. 신청은 그 경로로 접수된 전체 건(나중에 취소된 건 포함)이고, 전환율은 신청 ÷ 방문이에요.</p>
+          <p class="panel__hint">접속 주소의 <code>?src=</code> 값으로 구분합니다. 신청은 그 경로로 접수된 전체 건(나중에 취소된 건 포함)이고, 전환율은 신청 ÷ 방문입니다.</p>
           <div id="srcBreak"></div>
         </section>
         </div>
@@ -127,7 +127,7 @@
         <div class="page-head">
           <div>
             <h1 id="h-list" tabindex="-1">신청자 목록</h1>
-            <p class="page-sub">휴대전화번호는 가운데 자리를 가려 보여 줘요. 전체 번호는 내보낸 파일에만 들어 있어요.</p>
+            <p class="page-sub">휴대전화번호는 가운데 자리를 가려 보여 줍니다. 전체 번호는 내보낸 파일에만 들어 있습니다.</p>
           </div>
           <div class="page-actions">
             <a class="btn btn--outline" id="lnkExport" href="#/export">이 조건으로 내보내기</a>
@@ -187,7 +187,7 @@
 
         <div class="table-wrap table-wrap--list" id="listWrap">
           <table class="data-table" id="listTable">
-            <caption class="sr-only">신청자 목록. 이름 버튼을 누르면 상세 정보가 열려요. 위아래 화살표로 행을 옮길 수 있어요.</caption>
+            <caption class="sr-only">신청자 목록. 이름 버튼을 누르면 상세 정보가 열립니다. 위아래 화살표로 행을 옮길 수 있습니다.</caption>
             <thead>
               <tr>
                 <th scope="col" class="col-no" data-sort="receiptNo"><button type="button">접수번호</button></th>
@@ -211,7 +211,7 @@
         <div class="page-head">
           <div>
             <h1 id="h-export" tabindex="-1">내보내기</h1>
-            <p class="page-sub">명단은 아래 조건으로 내려받아요. 내보낼 때마다 누가 언제 내려받았는지 기록이 남아요.</p>
+            <p class="page-sub">명단은 아래 조건으로 내려받습니다. 내보낼 때마다 누가 언제 내려받았는지 기록이 남습니다.</p>
           </div>
         </div>
 
@@ -220,7 +220,7 @@
           <div class="panel__head">
             <div>
               <h2 class="panel__title" id="h-report">사전접수 현황 보고서</h2>
-              <p class="panel__hint">매일 10:00 · 17:00 기준으로 자동으로 만들어져요. 회차를 골라 엑셀로 내려받아요. 아래 명단 조건과 상관없이 전체 유효 신청(취소 제외) 기준이에요.</p>
+              <p class="panel__hint">매일 10:00 · 17:00 기준으로 자동으로 만들어집니다. 시점을 골라 엑셀로 내려받습니다. 아래 명단 조건과 상관없이 전체 유효 신청(취소 제외) 기준입니다.</p>
             </div>
             <div class="page-actions">
               <button type="button" class="btn btn--outline btn--sm" id="btnReportNow">지금 기준으로 만들기</button>
@@ -228,13 +228,13 @@
           </div>
           <div class="table-wrap table-wrap--compact">
             <table class="data-table data-table--plain report-table">
-              <caption class="sr-only">현황 보고서 회차 목록. 최근 순.</caption>
-              <thead><tr><th scope="col">기준 시각</th><th scope="col">구분</th><th scope="col" class="num">유효 신청</th><th scope="col" class="num">직전 회차 대비</th><th scope="col" class="num"><span class="sr-only">내려받기</span></th></tr></thead>
+              <caption class="sr-only">현황 보고서 시점 목록. 최근 순.</caption>
+              <thead><tr><th scope="col">기준 시각</th><th scope="col">구분</th><th scope="col" class="num">유효 신청</th><th scope="col" class="num">직전 시점 대비</th><th scope="col" class="num"><span class="sr-only">내려받기</span></th></tr></thead>
               <tbody id="reportList"><tr><td colspan="5" class="empty">불러오는 중…</td></tr></tbody>
             </table>
           </div>
           <div class="report-foot">
-            <button type="button" class="btn btn--ghost btn--sm" id="btnReportMore" hidden>이전 회차 모두 보기</button>
+            <button type="button" class="btn btn--ghost btn--sm" id="btnReportMore" hidden>이전 시점 모두 보기</button>
             <p class="notice" id="reportNotice" role="status"></p>
           </div>
         </section>
@@ -243,7 +243,7 @@
           <div class="panel__head">
             <div>
               <h2 class="panel__title" id="h-curfilter">명단 내보내기 조건</h2>
-              <p class="panel__hint" id="filterOrigin">신청자 목록에서 쓰던 검색·필터가 그대로 이어져요. 바꾸려면 아래에서 고르거나 초기화해 주세요.</p>
+              <p class="panel__hint" id="filterOrigin">신청자 목록에서 쓰던 검색·필터가 그대로 이어집니다. 바꾸려면 아래에서 고르거나 초기화해 주시기 바랍니다.</p>
             </div>
             <div class="page-actions">
               <button type="button" class="btn btn--ghost btn--sm" id="btnResetFilter">조건 초기화</button>
@@ -273,7 +273,7 @@
             </div>
             <p class="export-card__lead">위 조건에 맞는 신청자 명단 — 연락·참석 확인용</p>
             <ul class="sheets">
-              <li><span class="sheet-tab">신청자</span><span>한 사람이 한 줄이에요. 이름·소속·참여자 유형·참석일·세부 프로그램, <b>휴대전화번호·이메일 전체</b>, 확인·리마인드 메일 발송 여부를 볼 수 있어요.</span></li>
+              <li><span class="sheet-tab">신청자</span><span>한 사람이 한 줄입니다. 이름·소속·참여자 유형·참석일·세부 프로그램, <b>휴대전화번호·이메일 전체</b>, 확인·리마인드 메일 발송 여부를 볼 수 있습니다.</span></li>
               <li><span class="sheet-tab">내보내기 정보</span><span>내려받은 조건·일시·담당자와 건수</span></li>
             </ul>
             <details class="cols-more"><summary>열 이름 모두 보기</summary><p id="cols-xlsx">불러오는 중…</p></details>
@@ -287,7 +287,7 @@
             </div>
             <p class="export-card__lead">엑셀 ‘신청자’ 시트와 같은 명단 — 다른 프로그램에 올릴 때</p>
             <ul class="sheets">
-              <li><span class="sheet-tab">파일 1개</span><span>시트 구분 없이 명단만 있어요. 엑셀에서 열어도 한글이 깨지지 않아요.</span></li>
+              <li><span class="sheet-tab">파일 1개</span><span>시트 구분 없이 명단만 있습니다. 엑셀에서 열어도 한글이 깨지지 않습니다.</span></li>
             </ul>
             <p class="export-card__why" id="why-csv" hidden></p>
             <button type="button" class="btn btn--outline" data-export="csv" aria-describedby="cnt-csv why-csv" disabled>CSV 내려받기</button>
@@ -300,7 +300,7 @@
             <p class="export-card__lead">날짜별 명찰 인쇄용 — 이름 가나다순, 연락처 없음</p>
             <ul class="sheets" id="desc-badge">
               <li><span class="sheet-tab">22일 명찰</span><span>22일 참석자(22일만 + 양일)의 이름·소속·참여자 유형</span></li>
-              <li><span class="sheet-tab">23일 명찰</span><span>23일 참석자(23일만 + 양일). 양일 신청자는 두 시트에 모두 있어요.</span></li>
+              <li><span class="sheet-tab">23일 명찰</span><span>23일 참석자(23일만 + 양일). 양일 신청자는 두 시트에 모두 있습니다.</span></li>
               <li><span class="sheet-tab">내보내기 정보</span><span>날짜별 인원과 내려받은 조건</span></li>
             </ul>
             <p class="export-card__why" id="why-badge" hidden></p>
@@ -332,8 +332,8 @@
 
         <div class="callout">
           <strong>개인정보 취급 안내</strong>
-          명단 파일에는 휴대전화번호 전체와 이메일 주소가 들어 있어요. 업무 목적(참가 확인, 신청 확인·행사 안내 문자와 이메일 발송, 행사 자료 이메일 발송, 명찰·좌석 준비, 결과보고) 외에는 쓰거나 공유하지 말고,
-          행사 종료 6개월 후 파기해 주세요.
+          명단 파일에는 휴대전화번호 전체와 이메일 주소가 들어 있습니다. 업무 목적(참가 확인, 신청 확인·행사 안내 문자와 이메일 발송, 행사 자료 이메일 발송, 명찰·좌석 준비, 결과보고) 외에는 쓰거나 공유하지 말고,
+          행사 종료 6개월 후 파기해 주시기 바랍니다.
         </div>
 
         <section class="panel" aria-labelledby="h-explog">
@@ -353,14 +353,14 @@
         <div class="page-head">
           <div>
             <h1 id="h-settings" tabindex="-1">설정</h1>
-            <p class="page-sub">저장하면 접수 페이지에 바로 반영돼요.</p>
+            <p class="page-sub">저장하면 접수 페이지에 바로 반영됩니다.</p>
           </div>
         </div>
         <form id="settingsForm" novalidate>
           <div id="settingsBody"><p class="page-sub">불러오는 중…</p></div>
           <div class="savebar" id="savebar">
             <div class="save-confirm" id="saveConfirm" role="group" aria-labelledby="saveConfirmTitle" hidden>
-              <p class="save-confirm__title" id="saveConfirmTitle">저장하면 이렇게 바뀌어요</p>
+              <p class="save-confirm__title" id="saveConfirmTitle">저장하면 이렇게 바뀝니다</p>
               <ul class="save-confirm__list" id="saveConfirmList"></ul>
               <div class="form-actions">
                 <button type="button" class="btn btn--ghost" id="btnConfirmBack">돌아가기</button>
@@ -378,12 +378,12 @@
         <div class="grid-2 settings-logs">
           <section class="panel" aria-labelledby="h-cfglog">
             <h2 class="panel__title" id="h-cfglog">변경 기록</h2>
-            <p class="panel__hint">설정을 저장할 때마다 누가, 언제, 무엇을 바꿨는지 남아요. 최근 순.</p>
+            <p class="panel__hint">설정을 저장할 때마다 누가, 언제, 무엇을 바꿨는지 남습니다. 최근 순.</p>
             <ol class="log-list" id="cfgLog"><li class="log-list__empty">불러오는 중…</li></ol>
           </section>
           <section class="panel" aria-labelledby="h-access">
             <h2 class="panel__title" id="h-access">접속 기록</h2>
-            <p class="panel__hint">관리자 화면에 로그인한 기록이에요. 최근 순.</p>
+            <p class="panel__hint">관리자 화면에 로그인한 기록입니다. 최근 순.</p>
             <ol class="log-list" id="accessLog"><li class="log-list__empty">불러오는 중…</li></ol>
           </section>
         </div>
@@ -403,7 +403,7 @@
       </button>
     </div>
     <div class="confirm confirm--discard" id="discardBox" role="group" aria-labelledby="discardText" hidden>
-      <p id="discardText">저장하지 않은 수정이 있어요. 닫으면 수정한 내용이 사라져요.</p>
+      <p id="discardText">저장하지 않은 수정이 있습니다. 닫으면 수정한 내용이 사라집니다.</p>
       <div class="form-actions">
         <button type="button" class="btn btn--ghost" id="btnKeepEditing">계속 수정</button>
         <button type="button" class="btn btn--danger" id="btnDiscardClose">버리고 닫기</button>

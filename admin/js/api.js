@@ -301,7 +301,7 @@
     return out;
   }
   // 메일 칸: 보낸 시각(ISO) | 'ERR 이유' | 'SKIP'(이메일 없음·꺼짐) | '' (아직)
-  var MAIL_ERRS = ['ERR Service invoked too many times for one day: email.', 'ERR Invalid email: 받는 사람 주소를 확인해 주세요.', 'ERR 메일 서버가 응답하지 않아 다음 시간에 다시 보내요.'];
+  var MAIL_ERRS = ['ERR Service invoked too many times for one day: email.', 'ERR Invalid email: 받는 사람 주소를 확인해 주시기 바랍니다.', 'ERR 메일 서버가 응답하지 않아 다음 시간에 다시 보냅니다.'];
   function mockMailConfirm(r) {
     if (!r.email) return 'SKIP';
     if (addHours(r.createdAt, 3) > NOW) return '';             // 마지막 매시간 작업 뒤 신청 직후 발송이 안 된 건 — 다음 작업에서 보낸다
@@ -421,7 +421,7 @@
   }
 
   /* ---------- 현황 보고 (서버 gas/shared/Report.gs 와 같은 규칙) ----------
-     매일 10:00·17:00 회차마다 그 시각의 유효 신청 상태(이력을 거꾸로 되돌려 계산). 모의는 12/8 전 회차를 '소급', 그 뒤를 '정기'로 둔다. */
+     매일 10:00·17:00 시점마다 그 시각의 유효 신청 상태(이력을 거꾸로 되돌려 계산). 모의는 12/8 전 시점을 '소급', 그 뒤를 '정기'로 둔다. */
   var REPORT_FROM = '2026-12-01T17:00:00+09:00', REPORT_UNTIL = '2026-12-23T17:00:00+09:00';
   var reports = null;
   function isoMs(s) { return Date.parse(s); }
@@ -472,7 +472,7 @@
   function reportPrev(r) { var p = null; ensureReports().forEach(function (x) { if (x.kind !== '수시' && x.at < r.at) p = x; }); return p; }
   function reportLabel(r) {
     var wd = ['일', '월', '화', '수', '목', '금', '토'][new Date(isoMs(r.at) + 9 * 3600000).getUTCDay()];
-    return r.at.slice(5, 7) + '.' + r.at.slice(8, 10) + '(' + wd + ') ' + r.at.slice(11, 16) + (r.kind === '수시' ? ' 수시' : ' 회차');
+    return r.at.slice(5, 7) + '.' + r.at.slice(8, 10) + '(' + wd + ') ' + r.at.slice(11, 16) + (r.kind === '수시' ? ' 수시' : ' 시점');
   }
   // 사람 기준 신규·증감 (서버 reportPeopleStats_ 와 같음): 같은 번호의 재신청은 새 사람으로 세지 않는다
   function peopleIndex() {
@@ -569,7 +569,7 @@
        - visits / visitSubmits: 방문집계 합(경로별 + total), visitSubmits 는 취소 포함 접수. conversion = 신청 ÷ 방문
        - visitsDaily: [{date, visits, submits}], visitsUpdatedAt: 방문수 마지막 반영 시각 */
     adminGetSummary: function () {
-      if (failing('summary')) return fail('SERVER', '접수 현황을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.');
+      if (failing('summary')) return fail('SERVER', '접수 현황을 불러오지 못했습니다. 잠시 후 다시 시도해 주시기 바랍니다.');
       var c = counts();
       var canceled = regs.filter(function (r) { return r.status === 'canceled'; }).length;
       var src = { sms: 0, qr: 0, web: 0, direct: 0 };
@@ -645,7 +645,7 @@
        none = 참석일 미정, d22 = day1 + both, d23 = day2 + both (미정은 어느 쪽에도 안 들어간다)
        q 는 이름·소속·접수번호·이메일, 숫자만이면 전화번호에도 걸린다 */
     adminList: function (f) {
-      if (failing('list')) return fail('SERVER', '신청자 목록을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.');
+      if (failing('list')) return fail('SERVER', '신청자 목록을 불러오지 못했습니다. 잠시 후 다시 시도해 주시기 바랍니다.');
       var rows = filterRows(f).map(publicRow);
       return wait({ rows: rows, total: rows.length, generatedAt: nowIso() });
     },
@@ -654,7 +654,7 @@
        day '' (미정) 로 바꾸면 programs 도 비운다. 참석일만 바꾸고 programs 가 없으면 새 참석일에 맞는 것만 남긴다 */
     adminUpdate: function (receiptNo, patch) {
       var r = find(receiptNo);
-      if (!r) return fail('NOT_FOUND', '신청 건을 찾지 못했어요.');
+      if (!r) return fail('NOT_FOUND', '신청 건을 찾지 못했습니다.');
       patch = patch || {};
       var fields = {};
       if ('name' in patch) { var n = String(patch.name).trim(); if (!n || n.length > 40) fields.name = true; else patch.name = n; }
@@ -664,7 +664,7 @@
         if (!/^01[016789]\d{7,8}$/.test(p)) fields.phone = true;
         else {
           var dup = regs.some(function (x) { return x !== r && x.phone === p && x.status === 'active'; });
-          if (dup) return fail('DUPLICATE', '같은 휴대전화번호로 신청한 건이 이미 있어요.');
+          if (dup) return fail('DUPLICATE', '같은 휴대전화번호로 신청한 건이 이미 있습니다.');
           patch.phone = p;
         }
       }
@@ -685,8 +685,8 @@
           : (r.programs || []).filter(function (id) { return (normPrograms([id], nd) || []).length; });
         if (!pr) fields.programs = true; else patch.programs = pr;
       }
-      if (Object.keys(fields).length) return fail('VALIDATION', '입력값을 확인해 주세요.', { fields: fields });
-      if (r.status === 'canceled') return fail('CANCELED', '취소된 신청은 복원한 뒤 수정할 수 있어요.');
+      if (Object.keys(fields).length) return fail('VALIDATION', '입력값을 확인해 주시기 바랍니다.', { fields: fields });
+      if (r.status === 'canceled') return fail('CANCELED', '취소된 신청은 복원한 뒤 수정할 수 있습니다.');
       // 변경이력: 전화번호·이메일은 가린 값, 세부 프로그램은 쉼표 문자열, 참석일 '' 는 '미정'으로 남긴다 (diffReg_ 와 같음)
       var KEYS = ['name', 'affiliation', 'participantType', 'org', 'phone', 'email', 'day', 'programs'];
       function histOf(k, v) {
@@ -712,7 +712,7 @@
 
     adminCancel: function (receiptNo) {
       var r = find(receiptNo);
-      if (!r) return fail('NOT_FOUND', '신청 건을 찾지 못했어요.');
+      if (!r) return fail('NOT_FOUND', '신청 건을 찾지 못했습니다.');
       if (r.status === 'canceled') return wait(publicRow(r));
       r.status = 'canceled'; r.updatedAt = tick();
       history.push({ at: r.updatedAt, receiptNo: r.receiptNo, by: ME.email, kind: '취소', before: { status: 'active' }, after: { status: 'canceled' } });
@@ -722,14 +722,14 @@
 
     adminRestore: function (receiptNo) {
       var r = find(receiptNo);
-      if (!r) return fail('NOT_FOUND', '신청 건을 찾지 못했어요.');
+      if (!r) return fail('NOT_FOUND', '신청 건을 찾지 못했습니다.');
       if (r.status === 'active') return wait(publicRow(r));
       var dup = regs.some(function (x) { return x !== r && x.phone === r.phone && x.status === 'active'; });
-      if (dup) return fail('DUPLICATE', '같은 휴대전화번호로 신청한 다른 건이 있어 복원할 수 없어요.');
+      if (dup) return fail('DUPLICATE', '같은 휴대전화번호로 신청한 다른 건이 있어 복원할 수 없습니다.');
       var c = counts(), c22 = capOf('day1'), c23 = capOf('day2');
       var on22 = r.day === 'day1' || r.day === 'both', on23 = r.day === 'day2' || r.day === 'both'; // 미정은 정원과 무관
       if ((on22 && c22 != null && c.d22 >= c22) || (on23 && c23 != null && c.d23 >= c23)) {
-        return fail('DAY_FULL', '참석일 정원이 가득 차 복원할 수 없어요. 정원을 늘리거나 참석일을 바꿔 주세요.');
+        return fail('DAY_FULL', '참석일 정원이 가득 차 복원할 수 없습니다. 정원을 늘리거나 참석일을 바꿔 주시기 바랍니다.');
       }
       r.status = 'active'; r.updatedAt = tick();
       history.push({ at: r.updatedAt, receiptNo: r.receiptNo, by: ME.email, kind: '복원', before: { status: 'canceled' }, after: { status: 'active' } });
@@ -743,12 +743,12 @@
     },
 
     adminGetConfig: function () {
-      if (failing('config')) return fail('SERVER', '설정을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.');
+      if (failing('config')) return fail('SERVER', '설정을 불러오지 못했습니다. 잠시 후 다시 시도해 주시기 바랍니다.');
       return wait(config);
     },
 
     adminSaveConfig: function (cfg) {
-      if (!cfg || !cfg.days || !cfg.program) return fail('VALIDATION', '설정 형식이 올바르지 않아요.');
+      if (!cfg || !cfg.days || !cfg.program) return fail('VALIDATION', '설정 형식이 올바르지 않습니다.');
       // 소속·참여자 유형: 각각 1~20개, id 고유(영문 소문자·숫자·_-, 20자까지, '_other' 금지), 국문 이름 1~30자, 영문 0~60자
       function cleanList(list) {
         if (!Array.isArray(list) || list.length < 1 || list.length > 20) return null;
@@ -761,23 +761,23 @@
         return bad ? null : out;
       }
       var affs = cleanList(cfg.affiliations);
-      if (!affs) return fail('VALIDATION', '소속을 확인해 주세요. 1~20개, 국문 이름은 1~30자, 영문 이름은 60자까지예요.', { fields: { affiliations: true } });
+      if (!affs) return fail('VALIDATION', '소속을 확인해 주시기 바랍니다. 1~20개, 국문 이름은 1~30자, 영문 이름은 60자까지입니다.', { fields: { affiliations: true } });
       var types = cleanList(cfg.participantTypes);
-      if (!types) return fail('VALIDATION', '참여자 유형을 확인해 주세요. 1~20개, 국문 이름은 1~30자, 영문 이름은 60자까지예요.', { fields: { participantTypes: true } });
+      if (!types) return fail('VALIDATION', '참여자 유형을 확인해 주시기 바랍니다. 1~20개, 국문 이름은 1~30자, 영문 이름은 60자까지입니다.', { fields: { participantTypes: true } });
       cfg.affiliations = affs; cfg.participantTypes = types;
       // 사전등록 혜택: 0~5개, 국문 1~80자 필수, 영문 0~160자, 아이콘 doc·gift·''
       var bens = Array.isArray(cfg.benefits) && cfg.benefits.length <= 5 ? cfg.benefits.map(function (x) { return { ko: String((x && x.ko) || '').trim(), en: String((x && x.en) || '').trim(), icon: (x && x.icon) || '' }; }) : null;
       if (!bens || bens.some(function (x) { return !x.ko || x.ko.length > 80 || x.en.length > 160 || ['', 'doc', 'gift'].indexOf(x.icon) < 0; })) {
-        return fail('VALIDATION', '사전등록 혜택 문구를 확인해 주세요. 5개까지, 국문은 1~80자, 영문은 160자까지예요.', { fields: { benefits: true } });
+        return fail('VALIDATION', '사전등록 혜택 문구를 확인해 주시기 바랍니다. 5개까지, 국문은 1~80자, 영문은 160자까지입니다.', { fields: { benefits: true } });
       }
       cfg.benefits = bens;
       // 메일: 확인 메일 켜기/끄기, 리마인드 예약('' 또는 날짜), 행사 자료 링크('' 또는 https://, 500자까지)
-      if (typeof cfg.confirmMail !== 'boolean') return fail('VALIDATION', '신청 확인 메일 설정을 확인해 주세요.', { fields: { confirmMail: true } });
+      if (typeof cfg.confirmMail !== 'boolean') return fail('VALIDATION', '신청 확인 메일 설정을 확인해 주시기 바랍니다.', { fields: { confirmMail: true } });
       cfg.reminderAt = String(cfg.reminderAt || '').trim();
-      if (cfg.reminderAt && isNaN(Date.parse(cfg.reminderAt))) return fail('VALIDATION', '리마인드 메일 발송 시각을 확인해 주세요.', { fields: { reminderAt: true } });
+      if (cfg.reminderAt && isNaN(Date.parse(cfg.reminderAt))) return fail('VALIDATION', '리마인드 메일 발송 시각을 확인해 주시기 바랍니다.', { fields: { reminderAt: true } });
       cfg.materialsUrl = String(cfg.materialsUrl || '').trim();
       if (cfg.materialsUrl && (!/^https:\/\/\S+$/.test(cfg.materialsUrl) || cfg.materialsUrl.length > 500)) {
-        return fail('VALIDATION', '행사 자료 링크는 https:// 로 시작하는 주소(500자까지)로 넣어 주세요.', { fields: { materialsUrl: true } });
+        return fail('VALIDATION', '행사 자료 링크는 https:// 로 시작하는 주소(500자까지)로 넣어 주시기 바랍니다.', { fields: { materialsUrl: true } });
       }
       delete cfg._mailStatus;
       // 세부 프로그램 id: 비었으면 d1-/d2- + 무작위 4자로 채우고, 겹치면 저장하지 않는다
@@ -789,7 +789,7 @@
           seenProg[it.id] = 1;
         });
       });
-      if (progDup) return fail('VALIDATION', '세부 프로그램 ID가 겹쳐요. 새로고침한 뒤 다시 저장해 주세요.', { fields: { program: true } });
+      if (progDup) return fail('VALIDATION', '세부 프로그램 ID가 겹칩니다. 새로고침한 뒤 다시 저장해 주시기 바랍니다.', { fields: { program: true } });
       var c = counts();
       cfg.days.forEach(function (d) {
         var cap = d.value === 'both' ? null : d.capacity;
@@ -810,7 +810,7 @@
 
     /* kind: xlsx | csv | badge | stats | statsXlsx. 기록을 남기고, 명단 내보내기면 전체 번호가 든 행을 돌려준다. */
     adminLogExport: function (kind, filter) {
-      if (failing('export')) return fail('SERVER', '내보내기 기록을 남기지 못해 파일을 만들지 않았어요. 잠시 후 다시 시도해 주세요.');
+      if (failing('export')) return fail('SERVER', '내보내기 기록을 남기지 못해 파일을 만들지 않았습니다. 잠시 후 다시 시도해 주시기 바랍니다.');
       var isStats = kind === 'stats' || kind === 'statsXlsx';
       var rows = isStats ? [] : filterRows(filter);
       if (kind === 'badge') rows = rows.filter(function (r) { return r.status === 'active'; });
@@ -823,16 +823,16 @@
       return wait({ entry: entry, rows: full });
     },
 
-    /* 현황 보고 회차 목록 (최근 순) */
+    /* 현황 보고 시점 목록 (최근 순) */
     adminReportList: function () {
-      if (failing('report')) return fail('SERVER', '현황 보고서 목록을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.');
+      if (failing('report')) return fail('SERVER', '현황 보고서 목록을 불러오지 못했습니다. 잠시 후 다시 시도해 주시기 바랍니다.');
       var list = ensureReports().slice().sort(function (a, b) { return a.at < b.at ? -1 : a.at > b.at ? 1 : 0; });
       return wait(list.map(reportItem).reverse());
     },
 
     /* 지금 기준으로 만들기 — '수시'. 1분 안에 다시 누르면 방금 만든 것 */
     adminReportMake: function () {
-      if (failing('reportMake')) return fail('SERVER', '현황 보고서를 만들지 못했어요. 잠시 후 다시 시도해 주세요.');
+      if (failing('reportMake')) return fail('SERVER', '현황 보고서를 만들지 못했습니다. 잠시 후 다시 시도해 주시기 바랍니다.');
       var list = ensureReports(), last = null;
       list.forEach(function (r) { if (r.kind === '수시' && (!last || r.madeAt > last.madeAt)) last = r; });
       if (!(last && isoMs(NOW) - isoMs(last.madeAt) < 60000)) { last = makeReport(tick(), '수시', ME.email); list.push(last); }
@@ -841,10 +841,10 @@
 
     /* 내려받기 자료 — 이름·소속은 지금 행. 내보내기 기록(report)을 남긴다 */
     adminReportData: function (at, kind) {
-      if (failing('reportData')) return fail('SERVER', '현황 보고서 자료를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.');
+      if (failing('reportData')) return fail('SERVER', '현황 보고서 자료를 불러오지 못했습니다. 잠시 후 다시 시도해 주시기 바랍니다.');
       var list = ensureReports(), rep = null;
       list.forEach(function (r) { if (r.at === at && r.kind === kind) rep = r; });
-      if (!rep) return fail('NOT_FOUND', '그 회차 보고서를 찾지 못했어요. 새로고침해 주세요.');
+      if (!rep) return fail('NOT_FOUND', '그 시점 보고서를 찾지 못했습니다. 새로고침해 주시기 바랍니다.');
       var prev = reportPrev(rep);
       var pick = function (r) { return { at: r.at, kind: r.kind, total: r.total, summary: r.summary }; };
       var trend = list.filter(function (r) { return r.kind !== '수시' && r.at <= rep.at; }).sort(function (a, b) { return a.at < b.at ? -1 : 1; }).map(pick);

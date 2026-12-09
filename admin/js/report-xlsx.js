@@ -1,5 +1,5 @@
 /* 사전접수 현황 보고서 엑셀 (2026-12-07 고객사 승인 양식) — 관리자 화면 '현황 보고서' 카드가 쓴다.
-   서버 adminReportData 자료 → ExcelJS 통합문서 → .xlsx Blob. 시트 4개: 요약(A4 1장) · 프로그램 조합(2026-12-08 추가) · 신청자별 프로그램 · 회차별 추이.
+   서버 adminReportData 자료 → ExcelJS 통합문서 → .xlsx Blob. 시트 4개: 요약(A4 1장) · 프로그램 조합(2026-12-08 추가) · 신청자별 프로그램 · 시점별 추이.
    ExcelJS 는 내려받기를 누를 때 CDN 에서 한 번만 불러온다(관리자 화면 첫 로딩을 무겁게 하지 않으려고).
    window.RFWReport = { load(): Promise, build(data): Promise<{blob, name}> } */
 (function (global) {
@@ -26,8 +26,8 @@
     loading = new Promise(function (resolve, reject) {
       var s = document.createElement('script');
       s.src = EXCELJS_URL; s.async = true;
-      s.onload = function () { global.ExcelJS ? resolve(global.ExcelJS) : reject(new Error('엑셀 도구를 불러오지 못했어요.')); };
-      s.onerror = function () { loading = null; reject(new Error('엑셀 도구를 불러오지 못했어요. 인터넷 연결을 확인한 뒤 다시 눌러 주세요.')); };
+      s.onload = function () { global.ExcelJS ? resolve(global.ExcelJS) : reject(new Error('엑셀 도구를 불러오지 못했습니다.')); };
+      s.onerror = function () { loading = null; reject(new Error('엑셀 도구를 불러오지 못했습니다. 인터넷 연결을 확인한 뒤 다시 눌러 주시기 바랍니다.')); };
       document.head.appendChild(s);
     });
     return loading;
@@ -39,7 +39,7 @@
   function md(iso) { return iso.slice(5, 7) + '.' + iso.slice(8, 10) + '(' + wd(iso) + ') ' + iso.slice(11, 16); }
   function ymd(iso) { return iso.slice(0, 4) + '.' + md(iso); }
   function dtText(iso) { return iso ? iso.slice(0, 4) + '.' + iso.slice(5, 7) + '.' + iso.slice(8, 10) + ' ' + iso.slice(11, 16) : ''; }
-  function slotName(r) { if (r.kind === '수시') return '수시'; var h = r.at.slice(11, 16); return h === '10:00' ? '오전' : h === '17:00' ? '오후' : '회차'; }
+  function slotName(r) { if (r.kind === '수시') return '수시'; var h = r.at.slice(11, 16); return h === '10:00' ? '오전' : h === '17:00' ? '오후' : '시점'; }
   function colLetter(n) { var s = ''; while (n > 0) { var m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; }
 
   function build(data) {
@@ -70,7 +70,7 @@
       var fill = function (argb) { return { type: 'pattern', pattern: 'solid', fgColor: { argb: argb } }; };
       var f = function (o) { var x = { name: FONT, size: 10 }; Object.keys(o || {}).forEach(function (k) { x[k] = o[k]; }); return x; };
       var margins = { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 };
-      var basisText = ymd(rep.at) + (rep.kind === '수시' ? ' (수시)' : ' (' + slotName(rep) + ' 회차)');
+      var basisText = ymd(rep.at) + (rep.kind === '수시' ? ' (수시)' : ' (' + slotName(rep) + ' 시점)');
 
       var S = wb.addWorksheet('요약', { views: [{ showGridLines: false }] });   // 맨 앞 시트 — 내용은 아래에서
 
@@ -176,12 +176,12 @@
       var LR = function (col) { return "'신청자별 프로그램'!$" + col + '$' + R0 + ':$' + col + '$' + RN; };
       var Lf = function (formula, result) { return N ? { formula: formula, result: result } : 0; };   // 명단이 비면 수식 대신 0
 
-      /* ---- 시트 3: 회차별 추이 ---- */
-      var T = wb.addWorksheet('회차별 추이', { views: [{ state: 'frozen', ySplit: 3 }] });
-      var TCOLS = [['기준 시각', 20], ['회차', 7], ['유효 신청', 10]].concat(PROGS.map(function (p) { return [p.col, 14]; })).concat([['프로그램\n선택 안 함', 11]]);
+      /* ---- 시트 3: 시점별 추이 ---- */
+      var T = wb.addWorksheet('시점별 추이', { views: [{ state: 'frozen', ySplit: 3 }] });
+      var TCOLS = [['기준 시각', 20], ['시점', 7], ['유효 신청', 10]].concat(PROGS.map(function (p) { return [p.col, 14]; })).concat([['프로그램\n선택 안 함', 11]]);
       TCOLS.forEach(function (c, i) { T.getColumn(i + 1).width = c[1]; });
-      T.mergeCells(1, 1, 1, TCOLS.length); T.getCell(1, 1).value = '회차별 접수 추이 (매일 10:00 · 17:00)'; T.getCell(1, 1).font = f({ size: 14, bold: true, color: { argb: ACCENT } });
-      T.mergeCells(2, 1, 2, TCOLS.length); T.getCell(2, 1).value = '각 회차 시각의 유효 신청이에요. 그 뒤의 수정·취소는 변경이력으로 되돌려 계산했어요.'; T.getCell(2, 1).font = f({ color: { argb: SUB } });
+      T.mergeCells(1, 1, 1, TCOLS.length); T.getCell(1, 1).value = '시점별 접수 추이 (매일 10:00 · 17:00)'; T.getCell(1, 1).font = f({ size: 14, bold: true, color: { argb: ACCENT } });
+      T.mergeCells(2, 1, 2, TCOLS.length); T.getCell(2, 1).value = '각 시점의 유효 신청입니다. 그 뒤의 수정·취소는 변경이력으로 되돌려 계산했습니다.'; T.getCell(2, 1).font = f({ color: { argb: SUB } });
       var th = T.getRow(3); th.height = 50;
       TCOLS.forEach(function (c, i) {
         var cell = th.getCell(i + 1), isP = i >= 3 && i < 3 + PROGS.length;
@@ -198,7 +198,7 @@
       });
       if (trend.length) T.addConditionalFormatting({ ref: 'C4:C' + (3 + trend.length), rules: [{ type: 'dataBar', cfvo: [{ type: 'num', value: 0 }, { type: 'max' }], color: { argb: BAR }, gradient: false }] });
       T.pageSetup = { paperSize: 9, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '3:3', margins: margins };
-      var PREV = function (colIdx) { return "'회차별 추이'!" + colLetter(colIdx) + (4 + trend.length - 2); };
+      var PREV = function (colIdx) { return "'시점별 추이'!" + colLetter(colIdx) + (4 + trend.length - 2); };
 
       /* ---- 시트 1: 요약 (A4 1장) ---- */
       [11, 13, 30, 17, 10, 10, 10, 10].forEach(function (w, i) { S.getColumn(i + 1).width = w; });
@@ -232,16 +232,16 @@
       merge(y, 1, 8); S.getCell(y, 1).value = '2026 JBNU 리서치페어 위크 사전접수 현황 보고';
       S.getCell(y, 1).font = f({ size: 16, bold: true, color: { argb: ACCENT } }); S.getRow(y).height = 30; y++;
       merge(y, 1, 8);
-      S.getCell(y, 1).value = '기준 ' + basisText + '   │   직전 회차 ' + (prevRow ? md(prevRow.at) : '없음') + '   │   유효 신청 = 취소 제외';
+      S.getCell(y, 1).value = '기준 ' + basisText + '   │   직전 시점 ' + (prevRow ? md(prevRow.at) : '없음') + '   │   유효 신청 = 취소 제외';
       S.getCell(y, 1).font = f({ color: { argb: SUB } }); y++;
       for (var bi = 1; bi <= 8; bi++) S.getCell(y - 1, bi).border = { bottom: { style: 'medium', color: { argb: ACCENT } } };
 
-      // 오늘 신규·직전 회차 대비는 사람 기준(같은 번호로 취소 후 다시 신청한 사람은 새 사람으로 세지 않음, 2026-12-08) — 서버가 계산한 값.
+      // 오늘 신규·직전 시점 대비는 사람 기준(같은 번호로 취소 후 다시 신청한 사람은 새 사람으로 세지 않음, 2026-12-08) — 서버가 계산한 값.
       // 예전 서버 자료(stats 없음)면 건수 기준으로 계산한다
       var st = data.stats || null;
       var today = st ? st.todayNew : people.filter(function (p) { return p.at.slice(0, 10) === rep.at.slice(0, 10); }).length;
       section('전체 접수');
-      headRow([[1, 2, '유효 신청'], [3, 3, '직전 회차 대비'], [4, 4, '오늘 신규'], [5, 6, '12.22(화) 참석 예정'], [7, 8, '12.23(수) 참석 예정']]);
+      headRow([[1, 2, '유효 신청'], [3, 3, '직전 시점 대비'], [4, 4, '오늘 신규'], [5, 6, '12.22(화) 참석 예정'], [7, 8, '12.23(수) 참석 예정']]);
       var big = { size: 16, bold: true };
       var kpi = bodyRow([
         [1, 2, Lf('COUNTA(' + LR('B') + ')', N), { numFmt: NUM, font: { size: 16, bold: true, color: { argb: ACCENT } } }],
@@ -264,7 +264,7 @@
       ]);
 
       section('프로그램별 신청 인원');
-      headRow([[1, 1, '날짜'], [2, 2, '시간'], [3, 3, '프로그램'], [4, 4, '장소'], [5, 6, '신청 인원'], [7, 8, '직전 회차 대비']]);
+      headRow([[1, 1, '날짜'], [2, 2, '시간'], [3, 3, '프로그램'], [4, 4, '장소'], [5, 6, '신청 인원'], [7, 8, '직전 시점 대비']]);
       var p0 = y;
       PROGS.forEach(function (p, i) {
         var col = colLetter(P0 + i), cnt = cntProg(i);
@@ -287,7 +287,8 @@
       ranked.slice(0, top).forEach(function (x) {
         var picked = PROGS.filter(function (_, i) { return x[0][i] === '1'; });
         var label = picked.length ? picked.map(function (p) { return p.day.slice(0, 5) + ' ' + p.short; }).join('  +  ') : '선택 안 함 (참석일 미정 포함)';
-        bodyRow([[1, 4, label, { h: 'left' }], [5, 6, picked.length + '개'], [7, 8, x[1], { numFmt: NUM, font: { bold: true } }]]);
+        // 긴 조합(프로그램 3~4개)은 칸 폭을 넘어 두 줄이 되므로 줄 높이를 늘린다 — 겹쳐 보이지 않게(2026-12-09)
+        bodyRow([[1, 4, label, { h: 'left' }], [5, 6, picked.length + '개'], [7, 8, x[1], { numFmt: NUM, font: { bold: true } }]], { h: picked.length >= 3 ? 32 : 20 });
       });
       var rest = ranked.slice(top);
       if (rest.length) {
@@ -295,8 +296,8 @@
         bodyRow([[1, 4, '그 밖의 조합 ' + rest.length + '가지' + (same ? ' (각 ' + rest[0][1] + '명)' : ''), { h: 'left', font: { color: { argb: SUB } } }],
           [5, 6, '–', { font: { color: { argb: SUB } } }], [7, 8, rest.reduce(function (a, x) { return a + x[1]; }, 0), { numFmt: NUM, font: { color: { argb: SUB } } }]]);
       }
-      if (!ranked.length) bodyRow([[1, 8, '아직 신청이 없어요.', { font: { color: { argb: SUB } } }]]);
-      merge(y, 1, 8); S.getCell(y, 1).value = '※ 모든 조합의 선택 수와 인원은 「프로그램 조합」 시트에 있어요.';
+      if (!ranked.length) bodyRow([[1, 8, '아직 신청이 없습니다.', { font: { color: { argb: SUB } } }]]);
+      merge(y, 1, 8); S.getCell(y, 1).value = '※ 모든 조합의 선택 수와 인원은 「프로그램 조합」 시트에 있습니다.';
       S.getCell(y, 1).font = f({ size: 9, color: { argb: SUB } }); y++;
 
       section('참여자 유형별 인원 · 프로그램');
@@ -324,9 +325,9 @@
       y += 1;
       var entryAt = data.entry && data.entry.at ? dtText(data.entry.at) : '';
       [
-        '· 산정 기준: ' + ymd(rep.at) + ' 시점의 유효 신청(취소 제외)이에요. 그 뒤에 들어온 수정·취소는 변경이력으로 되돌려 계산했어요.',
-        '· 프로그램별 직전 회차 대비는 「회차별 추이」 시트의 바로 앞 회차와 비교한 증감이에요. 이름·소속은 내려받은 시각(' + entryAt + ')의 값이에요.',
-        '· 프로그램은 복수 선택이라 프로그램별 인원의 합은 유효 신청 수보다 클 수 있어요. 신청자별 내역은 「신청자별 프로그램」 시트에 있어요.'
+        '· 산정 기준: ' + ymd(rep.at) + ' 시점의 유효 신청(취소 제외)입니다. 그 뒤에 들어온 수정·취소는 변경이력으로 되돌려 계산했습니다.',
+        '· 프로그램별 직전 시점 대비는 「시점별 추이」 시트의 바로 앞 시점과 비교한 증감입니다. 이름·소속은 내려받은 시각(' + entryAt + ')의 값입니다.',
+        '· 프로그램은 복수 선택이라 프로그램별 인원의 합은 유효 신청 수보다 클 수 있습니다. 신청자별 내역은 「신청자별 프로그램」 시트에 있습니다.'
       ].forEach(function (t) {
         merge(y, 1, 8); var c = S.getCell(y, 1); c.value = t; c.font = f({ size: 8.5, color: { argb: SUB } }); c.alignment = { wrapText: true, vertical: 'top' }; S.getRow(y).height = 24; y++;
       });

@@ -32,20 +32,20 @@
     // 2026-11-25 고객사 피드백(소속·참여자 유형 분리, 혜택 안내, 참석일 선택 항목화) 반영본
     fields: [['이름', '성함을 입력해 주세요.'],
       ['소속', '전북대학교 · 외부기관 중 선택 / 세부 소속: 소속 학교·학과 또는 기관·부서명을 입력해 주세요. (예시) 컴퓨터공학과 · 예시) ○○연구원 연구기획팀)'],
-      ['참여자 유형', '목록 중 하나 선택 (목록은 위 ‘참여자 유형’ 설정에서 바꿔요)'],
+      ['참여자 유형', '목록 중 하나 선택 (목록은 위 ‘참여자 유형’ 설정에서 바꿉니다)'],
       ['휴대전화번호', '예시) 010-1234-5678'],
       ['이메일', '예시) name@example.com'],
       ['참석 프로그램', '참석하실 프로그램을 모두 골라 주세요. 하나 이상 골라야 신청할 수 있어요.']],
-    days: '12. 22.(화) · 12. 23.(수) — 고른 프로그램의 날짜로 정해져요(두 날 모두면 양일)'
+    days: '12. 22.(화) · 12. 23.(수) — 고른 프로그램의 날짜로 정해집니다(두 날 모두면 양일)'
   };
   // 설정 목록 편집기: 소속 · 참여자 유형 · 사전등록 혜택 (같은 부품을 쓴다)
   var LISTS = {
     affiliations: { el: 'affPanel', pre: 'af', newId: 'aff-', ids: true, min: 1, max: 20, koMax: 30, enMax: 60, noun: '소속', nounObj: '소속을', nounTop: '소속은', countKey: 'byAff',
-      koLabel: '이름 (국문)', enLabel: '이름 (영문)', koPh: '예) 전북대학교', enPh: 'e.g. Jeonbuk National University', koErr: '국문 이름을 입력해 주세요. (30자까지)' },
+      koLabel: '이름 (국문)', enLabel: '이름 (영문)', koPh: '예) 전북대학교', enPh: 'e.g. Jeonbuk National University', koErr: '국문 이름을 입력해 주시기 바랍니다. (30자까지)' },
     participantTypes: { el: 'typePanel', pre: 'ty', newId: 'type-', ids: true, min: 1, max: 20, koMax: 30, enMax: 60, noun: '참여자 유형', nounObj: '참여자 유형을', nounTop: '참여자 유형은', countKey: 'byType',
-      koLabel: '이름 (국문)', enLabel: '이름 (영문)', koPh: '예) 연구원', enPh: 'e.g. Researcher', koErr: '국문 이름을 입력해 주세요. (30자까지)' },
+      koLabel: '이름 (국문)', enLabel: '이름 (영문)', koPh: '예) 연구원', enPh: 'e.g. Researcher', koErr: '국문 이름을 입력해 주시기 바랍니다. (30자까지)' },
     benefits: { el: 'benPanel', pre: 'bn', ids: false, min: 0, max: 5, koMax: 80, enMax: 160, noun: '혜택 문구', nounObj: '혜택 문구를', nounTop: '혜택 문구는',
-      koLabel: '문구 (국문)', enLabel: '문구 (영문, 선택)', koPh: '예) 사전 등록 후 현장 참석자 대상 기념품 제공', enPh: 'e.g. Souvenirs for pre-registered attendees on site', koErr: '국문 문구를 입력해 주세요. (80자까지)' }
+      koLabel: '문구 (국문)', enLabel: '문구 (영문, 선택)', koPh: '예) 사전 등록 후 현장 참석자 대상 기념품 제공', enPh: 'e.g. Souvenirs for pre-registered attendees on site', koErr: '국문 문구를 입력해 주시기 바랍니다. (80자까지)' }
   };
 
   /* ---------- 상태 ---------- */
@@ -127,7 +127,7 @@
   function mailHtml(v, r) {
     var k = mailKind(v);
     if (k === 'sent') return '보냄 <span class="tnum">' + fmtDT(v, true) + '</span>';
-    if (k === 'err') return '<span class="tag tag--warn">실패</span> ' + esc(String(v).replace(/^ERR\s*/, '')) + ' <span class="muted">· 매시간 다시 보내요(신청 후 3일까지)</span>';
+    if (k === 'err') return '<span class="tag tag--warn">실패</span> ' + esc(String(v).replace(/^ERR\s*/, '')) + ' <span class="muted">· 매시간 다시 보냅니다(신청 후 3일까지)</span>';
     if (k === 'skip') return '<span class="muted">보내지 않음 (꺼져 있었거나 이메일 없음)</span>';
     return '<span class="muted">' + (r.status === 'canceled' ? '보내지 않음 (취소된 신청)' : !r.email ? '이메일 없음' : '아직 안 보냄') + '</span>';
   }
@@ -159,7 +159,7 @@
   }
 
   function busy(btn, on) { if (!btn) return; btn.classList.toggle('is-busy', on); btn.setAttribute('aria-busy', on ? 'true' : 'false'); }
-  function errMsg(e) { return (e && e.message) || '요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.'; }
+  function errMsg(e) { return (e && e.message) || '요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주시기 바랍니다.'; }
 
   /* ---------- 라우팅 (#/list?day=d22&both=1&status=active&q=…&sort=…) ---------- */
   var VIEWS = ['dashboard', 'list', 'export', 'settings'];
@@ -238,11 +238,11 @@
       return true;
     }).catch(function (e) {
       $('#kpis').removeAttribute('aria-busy');
-      var m = errMsg(e).replace(/^접수 현황을 불러오지 못했어요\.\s*/, '') || '잠시 후 다시 시도해 주세요.';
+      var m = errMsg(e).replace(/^접수 현황을 불러오지 못했습니다\.\s*/, '') || '잠시 후 다시 시도해 주시기 바랍니다.';
       $('#dashErrorMsg').textContent = m;
       $('#dashError').hidden = false;
-      if (!S.summary) { $('#kpis').hidden = true; $('#dashBody').hidden = true; $('#dashMeta').textContent = '집계를 불러오지 못했어요.'; }
-      else $('#dashErrorMsg').textContent = m + ' 아래 숫자는 ' + asOfText(S.summary.generatedAt) + ' 값이에요.';
+      if (!S.summary) { $('#kpis').hidden = true; $('#dashBody').hidden = true; $('#dashMeta').textContent = '집계를 불러오지 못했습니다.'; }
+      else $('#dashErrorMsg').textContent = m + ' 아래 숫자는 ' + asOfText(S.summary.generatedAt) + ' 값입니다.';
       return false;
     });
   }
@@ -287,7 +287,7 @@
     var caps = [['d22', '22일 (화)'], ['d23', '23일 (수)']];
     var anyCap = s.capacity.d22 != null || s.capacity.d23 != null;
     $('#capacity').innerHTML = !anyCap
-      ? '<p class="empty">정원이 정해지지 않았어요. <a href="#/settings">설정</a>에서 날짜별 정원을 넣으면 남은 자리가 표시되고, 차면 접수 페이지에서 그 날짜 선택지가 마감돼요.</p>'
+      ? '<p class="empty">정원이 정해지지 않았습니다. <a href="#/settings">설정</a>에서 날짜별 정원을 넣으면 남은 자리가 표시되고, 차면 접수 페이지에서 그 날짜 선택지가 마감됩니다.</p>'
       : '<div class="cap">' + caps.map(function (c) {
         var cap = s.capacity[c[0]], n = s.perDate[c[0]];
         if (cap == null) return '<div class="cap__row"><div class="cap__top"><span class="cap__name">' + c[1] + '</span><span class="cap__nums"><b class="tnum">' + fmtN(n) + '</b>명 · 정원 없음</span></div></div>';
@@ -298,7 +298,7 @@
           '<span class="cap__nums tnum"><b>' + fmtN(n) + '</b> / ' + fmtN(cap) + '명</span></div>' +
           '<div class="cap__track" role="progressbar" aria-label="' + c[1] + ' 정원 대비 예상 인원" aria-valuemin="0" aria-valuemax="' + cap + '" aria-valuenow="' + Math.min(n, cap) + '">' +
           '<div class="cap__fill is-' + st[0] + '" style="width:' + Math.min(100, r * 100) + '%"></div></div>' +
-          '<div class="cap__foot tnum"><span>' + Math.round(r * 100) + '% 찼어요</span><span>' + (left > 0 ? '남은 자리 ' + fmtN(left) + '석' : '초과 ' + fmtN(-left) + '명') + '</span></div></div>';
+          '<div class="cap__foot tnum"><span>' + Math.round(r * 100) + '% 찼습니다</span><span>' + (left > 0 ? '남은 자리 ' + fmtN(left) + '석' : '초과 ' + fmtN(-left) + '명') + '</span></div></div>';
       }).join('') + '</div>';
 
     renderConversion(s);
@@ -322,7 +322,7 @@
   function convText(c) { var p = convPct(c); return p == null ? '–' : p.toFixed(1) + '%'; }
   function visitsAsOf(s) {
     var at = s.visitsUpdatedAt;
-    if (!at) return '아직 반영된 방문이 없어요';
+    if (!at) return '아직 반영된 방문이 없습니다';
     var same = s.generatedAt && at.slice(0, 10) === s.generatedAt.slice(0, 10);
     return '마지막 반영 ' + (same ? '' : fmtDateKo(at.slice(0, 10)) + ' ') + at.slice(11, 16);
   }
@@ -340,11 +340,11 @@
     }).join('');
     $('#srcBreak').innerHTML =
       '<div class="table-wrap table-wrap--compact conv-wrap"><table class="data-table data-table--plain conv-table">' +
-      '<caption class="sr-only">유입 경로별 방문, 신청, 전환율. 방문은 브라우저 탭 단위로 한 번만 센 값, 신청은 취소 포함 접수 건수, 전환율은 신청 나누기 방문이에요.</caption>' +
+      '<caption class="sr-only">유입 경로별 방문, 신청, 전환율. 방문은 브라우저 탭 단위로 한 번만 센 값, 신청은 취소 포함 접수 건수, 전환율은 신청 나누기 방문입니다.</caption>' +
       '<thead><tr><th scope="col">경로</th><th scope="col" class="num">방문</th><th scope="col" class="num">신청</th><th scope="col" class="num">전환율</th></tr></thead>' +
       '<tbody>' + rows + '</tbody>' +
       '<tfoot><tr class="is-total"><th scope="row">합계</th>' + cells('total') + '</tr></tfoot></table></div>' +
-      '<p class="conv-note">방문은 브라우저 탭 단위로 한 번만 세고 개인을 식별하지 않아요 · 약 1분마다 반영 (' + visitsAsOf(s) + ')</p>';
+      '<p class="conv-note">방문은 브라우저 탭 단위로 한 번만 세고 개인을 식별하지 않습니다 · 약 1분마다 반영 (' + visitsAsOf(s) + ')</p>';
   }
 
   /* ---------- 일별 추이 차트 (손으로 그린 SVG, 공유 x축 2단: 막대=신청일 기준 신규, 선=유효 누적) ---------- */
@@ -425,11 +425,11 @@
     svg += '</svg>';
 
     box.innerHTML = svg + '<div class="tooltip" id="trendTip" hidden></div><p class="sr-only" id="trendLive" aria-live="polite"></p>' +
-      '<p class="panel__hint">▲ 표시는 홍보 문자 발송일이에요.</p>';
+      '<p class="panel__hint">▲ 표시는 홍보 문자 발송일입니다.</p>';
     box.setAttribute('tabindex', '0');
     box.setAttribute('role', 'group');
     box.setAttribute('aria-roledescription', '차트');
-    box.setAttribute('aria-label', '일별 신청 추이. 12월 1일부터 ' + (+last.date.slice(8, 10)) + '일까지 ' + n + '일. 신청일 기준 신규 합계 ' + fmtN(S.summary.createdTotal) + '건, 현재 유효 신청 ' + fmtN(last.cumulative) + '명. 왼쪽·오른쪽 화살표 키로 날짜별 값을 들을 수 있어요.');
+    box.setAttribute('aria-label', '일별 신청 추이. 12월 1일부터 ' + (+last.date.slice(8, 10)) + '일까지 ' + n + '일. 신청일 기준 신규 합계 ' + fmtN(S.summary.createdTotal) + '건, 현재 유효 신청 ' + fmtN(last.cumulative) + '명. 왼쪽·오른쪽 화살표 키로 날짜별 값을 들을 수 있습니다.');
     trend.geo = { cx: cx, y2: y2, W: W, top1: top1 };
     if (trend.active >= 0 && trend.active < n) setTrendActive(trend.active, false);
   }
@@ -516,7 +516,7 @@
 
   function renderListBreak(s, key) {
     var b = BREAK[key];
-    if (!s[b.by]) { $(b.box).innerHTML = '<p class="empty">' + b.noun + ' 집계가 아직 없어요. 서버를 새 버전으로 올린 뒤 새로고침해 주세요.</p>'; return; }
+    if (!s[b.by]) { $(b.box).innerHTML = '<p class="empty">' + b.noun + ' 집계가 아직 없습니다. 서버를 새 버전으로 올린 뒤 새로고침해 주시기 바랍니다.</p>'; return; }
     var rows = listRows(s, key), max = Math.max.apply(null, rows.map(function (r) { return r.n; }).concat([1]));
     $(b.box).innerHTML = '<ul class="hbars hbars--aff">' + rows.map(function (r) {
       var label = r.id ? '<a class="hbar__link" href="' + listHref(b.filter, r.id) + '">' + esc(r.label) + '</a>' : esc(r.label);
@@ -527,18 +527,18 @@
   /* ---------- 메일 발송 현황 (서버가 보낸다 — 관리자 화면은 보여 주기만) ---------- */
   function renderMail(s) {
     var m = s.mail, box = $('#mailBox');
-    if (!m) { box.innerHTML = '<p class="empty">메일 발송 현황이 아직 없어요. 서버를 새 버전으로 올린 뒤 새로고침해 주세요.</p>'; return; }
+    if (!m) { box.innerHTML = '<p class="empty">메일 발송 현황이 아직 없습니다. 서버를 새 버전으로 올린 뒤 새로고침해 주시기 바랍니다.</p>'; return; }
     var NA = '<span class="muted">아직 확인 전</span>';
     function n(v) { return v == null ? '–' : fmtN(v); }
     var failed = m.confirmFailed ? '<span class="tag tag--warn">' + fmtN(m.confirmFailed) + '</span>' : n(m.confirmFailed);
     var remindSub = m.reminderAt ? '예약 ' + fmtCloseAt(m.reminderAt) : '예약 없음';
-    var quota = m.quota == null ? NA : '<b class="tnum">' + fmtN(m.quota) + '</b>통' + (m.quota <= 0 ? ' <span class="tag tag--warn">한도를 다 썼어요 · 자리가 나는 대로 이어서 보내요</span>' : '') +
+    var quota = m.quota == null ? NA : '<b class="tnum">' + fmtN(m.quota) + '</b>통' + (m.quota <= 0 ? ' <span class="tag tag--warn">한도를 다 썼습니다 · 자리가 나는 대로 이어서 보냅니다</span>' : '') +
       (m.quotaCheckedAt ? ' <span class="muted">· ' + esc(fmtCloseAt(m.quotaCheckedAt)) + ' 확인</span>' : '');
     box.innerHTML =
       '<div class="table-wrap table-wrap--compact"><table class="data-table data-table--plain conv-table mail-table">' +
-      '<caption class="sr-only">메일 종류별 보낸 수, 실패 수, 대기 수. 유효 신청(취소 제외) 기준이에요.</caption>' +
+      '<caption class="sr-only">메일 종류별 보낸 수, 실패 수, 대기 수. 유효 신청(취소 제외) 기준입니다.</caption>' +
       '<thead><tr><th scope="col">메일</th><th scope="col" class="num">보냄</th><th scope="col" class="num">실패</th><th scope="col" class="num">대기</th></tr></thead><tbody>' +
-      '<tr><th scope="row">신청 확인 메일<small>' + (m.confirmMail ? '켜짐 · 신청 직후 보내요' : '꺼짐 · 새 신청에는 보내지 않아요') + '</small></th>' +
+      '<tr><th scope="row">신청 확인 메일<small>' + (m.confirmMail ? '켜짐 · 신청 직후 보냅니다' : '꺼짐 · 새 신청에는 보내지 않습니다') + '</small></th>' +
       '<td class="num">' + n(m.confirmSent) + '</td><td class="num">' + failed + '</td><td class="num">' + n(m.confirmPending) + '</td></tr>' +
       '<tr><th scope="row">리마인드 메일<small>' + esc(remindSub) + '</small></th>' +
       '<td class="num">' + n(m.reminderSent) + '</td><td class="num">–</td><td class="num">' + n(m.reminderPending) + '</td></tr>' +
@@ -547,31 +547,31 @@
       // 최근 24시간 기준 Gmail API 400통 + 넘치면 MailApp 50통 (api 프로젝트 2026-12-04)
       '<dt>남은 하루 한도</dt><dd>' + quota + ' <span class="muted">(최근 24시간 450통 기준)</span></dd>' +
       '<dt>마지막 발송 작업</dt><dd>' + (m.lastRunAt ? '<span class="tnum">' + esc(fmtCloseAt(m.lastRunAt)) + '</span>' : NA) + '</dd>' +
-      '<dt>행사 자료 링크</dt><dd>' + (m.materialsUrl ? '<a href="' + esc(m.materialsUrl) + '" target="_blank" rel="noopener">' + esc(m.materialsUrl) + '<span class="sr-only"> (새 창)</span></a>' : '<span class="muted">넣지 않음 · 리마인드 메일에 자료 링크가 빠져요</span>') + '</dd>' +
+      '<dt>행사 자료 링크</dt><dd>' + (m.materialsUrl ? '<a href="' + esc(m.materialsUrl) + '" target="_blank" rel="noopener">' + esc(m.materialsUrl) + '<span class="sr-only"> (새 창)</span></a>' : '<span class="muted">넣지 않음 · 리마인드 메일에 자료 링크가 빠집니다</span>') + '</dd>' +
       (m.lastError ? '<dt>최근 오류</dt><dd class="form-msg is-error">' + esc(m.lastError) + '</dd>' : '') +
       '</dl>' +
-      '<p class="conv-note">실패한 확인 메일은 신청 후 3일 동안 매시간 다시 보내요. 확인 메일 켜기·끄기, 리마인드 시각, 자료 링크는 <a href="#/settings">설정</a>에서 바꿔요.</p>';
+      '<p class="conv-note">실패한 확인 메일은 신청 후 3일 동안 매시간 다시 보냅니다. 확인 메일 켜기·끄기, 리마인드 시각, 자료 링크는 <a href="#/settings">설정</a>에서 바꿉니다.</p>';
   }
 
   function renderProgBreak(s) {
     var list = s.byProgram;
-    if (!list) { $('#progBreak').innerHTML = '<p class="empty">세부 프로그램 집계가 아직 없어요. 서버를 새 버전으로 올린 뒤 새로고침해 주세요.</p>'; return; }
+    if (!list) { $('#progBreak').innerHTML = '<p class="empty">세부 프로그램 집계가 아직 없습니다. 서버를 새 버전으로 올린 뒤 새로고침해 주시기 바랍니다.</p>'; return; }
     var per = { day1: s.perDate.d22, day2: s.perDate.d23 };
     var body = ['day1', 'day2'].map(function (dk) {
       var items = list.filter(function (p) { return p.day === dk; });
       var head = '<tr class="prog-group"><th scope="colgroup" colspan="3">' + esc(DAY_LABEL[dk]) + ' <small>예상 인원 ' + fmtN(per[dk]) + '명</small></th></tr>';
-      if (!items.length) return head + '<tr><td colspan="3" class="empty">이 날 세부 프로그램이 없어요.</td></tr>';
+      if (!items.length) return head + '<tr><td colspan="3" class="empty">이 날 세부 프로그램이 없습니다.</td></tr>';
       return head + items.map(function (p) {
         var r = per[dk] ? Math.round(p.count / per[dk] * 1000) / 10 : null;
         return '<tr><th scope="row"><a class="hbar__link" href="' + listHref('program', p.id) + '">' + esc(p.ko || p.id) + '</a>' +
-          (p.removed ? ' <span class="tag tag--muted" title="설정에서 지운 프로그램이에요. 이미 고른 신청만 남아 있어요.">삭제됨</span>' : '') + '</th>' +
+          (p.removed ? ' <span class="tag tag--muted" title="설정에서 지운 프로그램입니다. 이미 고른 신청만 남아 있습니다.">삭제됨</span>' : '') + '</th>' +
           '<td class="num">' + fmtN(p.count) + '명</td>' +
           '<td class="num"><span class="conv__rate">' + (r == null ? '' : '<span class="conv__bar" aria-hidden="true"><span style="width:' + Math.min(100, r) + '%"></span></span>') +
           '<span class="conv__pct">' + (r == null ? '–' : r.toFixed(1) + '%') + '</span></span></td></tr>';
       }).join('');
     }).join('');
     $('#progBreak').innerHTML = '<div class="table-wrap table-wrap--compact"><table class="data-table data-table--plain conv-table prog-table">' +
-      '<caption class="sr-only">세부 프로그램별 인원. 유효 신청 기준이고, 비율은 그날 예상 인원 대비예요.</caption>' +
+      '<caption class="sr-only">세부 프로그램별 인원. 유효 신청 기준이고, 비율은 그날 예상 인원 대비입니다.</caption>' +
       '<thead><tr><th scope="col">프로그램</th><th scope="col" class="num">인원</th><th scope="col" class="num">그날 대비</th></tr></thead>' +
       '<tbody>' + body + '</tbody></table></div>';
   }
@@ -659,7 +659,7 @@
   }
 
   function exportStats(kind, btn) {
-    if (kind === 'statsXlsx' && !window.XLSX) { toast('엑셀 도구를 불러오지 못했어요. 인터넷 연결을 확인하거나 통계 CSV로 내려받아 주세요.', true); return; }
+    if (kind === 'statsXlsx' && !window.XLSX) { toast('엑셀 도구를 불러오지 못했습니다. 인터넷 연결을 확인하거나 통계 CSV로 내려받아 주시기 바랍니다.', true); return; }
     busy(btn, true);
     var s;
     ensureRef().then(function () { return API.adminGetSummary(); }).then(function (sum) {
@@ -674,9 +674,9 @@
         XLSX.utils.book_append_sheet(wb, ws, '접수 통계');
         XLSX.writeFile(wb, 'RFW2026_접수통계_' + stamp() + '.xlsx');
       }
-      var msg = KIND_LABEL[kind] + '를 내려받았어요. 유효 ' + fmtN(s.total) + '명 · 취소 ' + fmtN(s.canceled) + '건 기준이에요.';
+      var msg = KIND_LABEL[kind] + '를 내려받았습니다. 유효 ' + fmtN(s.total) + '명 · 취소 ' + fmtN(s.canceled) + '건 기준입니다.';
       if (currentView() === 'export') { $('#exportNotice').textContent = msg; loadExportLog(); renderExport(); }
-      else { toast(msg + ' 내보내기 기록에 남겼어요.'); renderSummary(); }
+      else { toast(msg + ' 내보내기 기록에 남겼습니다.'); renderSummary(); }
     }).catch(function (e) { toast(errMsg(e), true); }).then(function () { busy(btn, false); });
   }
 
@@ -779,7 +779,7 @@
       renderList();
     }).catch(function (e) {
       if (req !== S.listReq) return;
-      $('#resultText').textContent = '목록을 불러오지 못했어요.';
+      $('#resultText').textContent = '목록을 불러오지 못했습니다.';
       $('#listBody').innerHTML = '<tr class="list-empty"><td colspan="8"><p>' + esc(errMsg(e)) + '</p><button type="button" class="btn btn--outline btn--sm" data-retry-list>다시 불러오기</button></td></tr>';
       $('#pager').innerHTML = '';
     }).then(function () { $('#listWrap').removeAttribute('aria-busy'); });
@@ -802,7 +802,7 @@
         '<td data-col="phone" class="tnum">' + esc(r.phoneMasked) + '</td>' +
         '<td data-col="day"><span class="day-chip' + (r.day === 'both' ? ' day-chip--both' : '') + '" title="' + esc(DAY_LABEL[r.day || ''] + (r.programs && r.programs.length ? ' — ' + progNames(r.programs) : '')) + '">' + DAY_SHORT[r.day || ''] + '</span></td>' +
         '<td data-col="status"><span class="st st--' + r.status + '">' + STATUS_LABEL[r.status] + '</span></td></tr>';
-    }).join('') : '<tr class="list-empty"><td colspan="8"><p>조건에 맞는 신청이 없어요. 검색어나 필터를 바꿔 보세요.</p>' +
+    }).join('') : '<tr class="list-empty"><td colspan="8"><p>조건에 맞는 신청이 없습니다. 검색어나 필터를 바꿔 보시기 바랍니다.</p>' +
       (isDefaultFilter() ? '' : '<button type="button" class="btn btn--outline btn--sm" data-reset-filter>필터 초기화</button>') + '</td></tr>';
 
     var pager = $('#pager');
@@ -927,7 +927,7 @@
     }).join('');
     // 소속·참여자 유형: 설정에 없는 값(빈 값·지워진 항목)이면 그 값을 첫 선택지로 남겨 '바뀌지 않음'으로 둔다
     function selOpts(key, cur) {
-      return (itemOf(key, cur) ? '' : '<option value="' + esc(cur || '') + '" selected>' + (cur ? esc(cur) + ' (설정에 없음)' : '선택해 주세요') + '</option>') +
+      return (itemOf(key, cur) ? '' : '<option value="' + esc(cur || '') + '" selected>' + (cur ? esc(cur) + ' (설정에 없음)' : '선택해 주시기 바랍니다') + '</option>') +
         refList(key).map(function (a) { return '<option value="' + esc(a.id) + '"' + (a.id === cur ? ' selected' : '') + '>' + esc(a.ko) + '</option>'; }).join('');
     }
     // 세부 프로그램: 날짜별 묶음, 고른 참석일의 묶음만 보인다 (선택 항목 — 안 골라도 된다)
@@ -939,8 +939,8 @@
         '<p class="prog-pick__day">' + esc(DAY_LABEL[dk]) + '</p>' +
         (items.length ? items.map(function (it) {
           return '<label class="radio"><input type="checkbox" name="d-prog" value="' + esc(it.id) + '"' + (mine.indexOf(it.id) >= 0 ? ' checked' : '') + dis + '>' + esc(it.ko || it.id) + '</label>';
-        }).join('') : '<p class="field__help">이 날 세부 프로그램이 없어요.</p>') +
-        (gone.length ? '<p class="field__help">설정에서 지운 프로그램: ' + esc(gone.join(', ')) + ' — 프로그램을 고쳐 저장하면 빠져요.</p>' : '') +
+        }).join('') : '<p class="field__help">이 날 세부 프로그램이 없습니다.</p>') +
+        (gone.length ? '<p class="field__help">설정에서 지운 프로그램: ' + esc(gone.join(', ')) + ' — 프로그램을 고쳐 저장하면 빠집니다.</p>' : '') +
         '</div>';
     }).join('');
     $('#drawerBody').innerHTML =
@@ -963,31 +963,31 @@
       '<dt>신청 화면</dt><dd>' + (r.lang === 'en' ? '영문' : '국문') + ' · 유입 ' + SRC_LABEL[r.src] + '</dd></dl></section>' +
 
       '<section aria-labelledby="dh-edit"><h3 id="dh-edit">신청 내용 수정</h3>' +
-      (canceled ? '<p class="lock-note">취소된 신청이에요. 아래에서 복원한 뒤 수정할 수 있어요.</p>' : '') +
+      (canceled ? '<p class="lock-note">취소된 신청입니다. 아래에서 복원한 뒤 수정할 수 있습니다.</p>' : '') +
       '<form class="form-stack" id="editForm" novalidate>' +
-      '<div class="field"><label for="d-name">이름</label><input id="d-name" type="text" maxlength="40" autocomplete="off" value="' + esc(r.name) + '"' + dis + ' aria-describedby="d-name-err"><p class="field__error" id="d-name-err" hidden>이름을 입력해 주세요.</p></div>' +
+      '<div class="field"><label for="d-name">이름</label><input id="d-name" type="text" maxlength="40" autocomplete="off" value="' + esc(r.name) + '"' + dis + ' aria-describedby="d-name-err"><p class="field__error" id="d-name-err" hidden>이름을 입력해 주시기 바랍니다.</p></div>' +
       '<div class="field-pair">' +
-      '<div class="field"><label for="d-aff">소속</label><select id="d-aff"' + dis + ' aria-describedby="d-aff-err">' + selOpts('affiliations', r.affiliation) + '</select><p class="field__error" id="d-aff-err" hidden>소속을 선택해 주세요.</p></div>' +
-      '<div class="field"><label for="d-org">세부 소속</label><input id="d-org" type="text" maxlength="60" autocomplete="off" value="' + esc(r.org) + '"' + dis + ' aria-describedby="d-org-err"><p class="field__error" id="d-org-err" hidden>세부 소속을 입력해 주세요.</p></div>' +
+      '<div class="field"><label for="d-aff">소속</label><select id="d-aff"' + dis + ' aria-describedby="d-aff-err">' + selOpts('affiliations', r.affiliation) + '</select><p class="field__error" id="d-aff-err" hidden>소속을 선택해 주시기 바랍니다.</p></div>' +
+      '<div class="field"><label for="d-org">세부 소속</label><input id="d-org" type="text" maxlength="60" autocomplete="off" value="' + esc(r.org) + '"' + dis + ' aria-describedby="d-org-err"><p class="field__error" id="d-org-err" hidden>세부 소속을 입력해 주시기 바랍니다.</p></div>' +
       '</div>' +
-      '<div class="field"><label for="d-type">참여자 유형</label><select id="d-type"' + dis + ' aria-describedby="d-type-err">' + selOpts('participantTypes', r.participantType) + '</select><p class="field__error" id="d-type-err" hidden>참여자 유형을 선택해 주세요.</p></div>' +
+      '<div class="field"><label for="d-type">참여자 유형</label><select id="d-type"' + dis + ' aria-describedby="d-type-err">' + selOpts('participantTypes', r.participantType) + '</select><p class="field__error" id="d-type-err" hidden>참여자 유형을 선택해 주시기 바랍니다.</p></div>' +
       '<div class="field"><label for="d-phone">휴대전화번호 (바꿀 때만 입력)</label><input id="d-phone" type="tel" inputmode="numeric" autocomplete="off" placeholder="현재 ' + esc(r.phoneMasked) + '"' + dis + ' aria-describedby="d-phone-help d-phone-err">' +
-      '<p class="field__help" id="d-phone-help">목록에서는 전체 번호를 보여 주지 않아요. 새 번호를 넣으면 바뀌어요.</p><p class="field__error" id="d-phone-err" hidden>휴대전화번호를 확인해 주세요.</p></div>' +
-      '<div class="field"><label for="d-email">이메일</label><input id="d-email" type="email" maxlength="100" autocomplete="off" placeholder="예시) name@example.com" value="' + esc(r.email || '') + '"' + dis + ' aria-describedby="d-email-err"><p class="field__error" id="d-email-err" hidden>이메일 주소를 확인해 주세요.</p></div>' +
-      '<fieldset class="radio-list" id="d-day" aria-describedby="d-day-err"><legend>참석일</legend>' + dayRadios + '<p class="field__error" id="d-day-err" hidden>참석일을 골라 주세요.</p></fieldset>' +
+      '<p class="field__help" id="d-phone-help">목록에서는 전체 번호를 보여 주지 않습니다. 새 번호를 넣으면 바뀝니다.</p><p class="field__error" id="d-phone-err" hidden>휴대전화번호를 확인해 주시기 바랍니다.</p></div>' +
+      '<div class="field"><label for="d-email">이메일</label><input id="d-email" type="email" maxlength="100" autocomplete="off" placeholder="예시) name@example.com" value="' + esc(r.email || '') + '"' + dis + ' aria-describedby="d-email-err"><p class="field__error" id="d-email-err" hidden>이메일 주소를 확인해 주시기 바랍니다.</p></div>' +
+      '<fieldset class="radio-list" id="d-day" aria-describedby="d-day-err"><legend>참석일</legend>' + dayRadios + '<p class="field__error" id="d-day-err" hidden>참석일을 골라 주시기 바랍니다.</p></fieldset>' +
       '<fieldset class="radio-list prog-fieldset" id="d-prog" aria-describedby="d-prog-help d-prog-err"><legend>세부 프로그램 (선택)</legend>' +
-      '<p class="field__help" id="d-prog-help">고른 참석일의 프로그램만 나와요.</p>' + progGroups +
-      '<p class="field__help" data-prog-none' + (curDay ? ' hidden' : '') + '>참석일을 고르면 그날 프로그램이 나와요.</p>' +
-      '<p class="field__error" id="d-prog-err" hidden>고른 참석일의 프로그램만 선택할 수 있어요.</p></fieldset>' +
+      '<p class="field__help" id="d-prog-help">고른 참석일의 프로그램만 나옵니다.</p>' + progGroups +
+      '<p class="field__help" data-prog-none' + (curDay ? ' hidden' : '') + '>참석일을 고르면 그날 프로그램이 나옵니다.</p>' +
+      '<p class="field__error" id="d-prog-err" hidden>고른 참석일의 프로그램만 선택할 수 있습니다.</p></fieldset>' +
       '<div class="form-actions"><button type="submit" class="btn btn--primary" id="btnEditSave" disabled' + (canceled ? ' hidden' : '') + '>수정 저장</button><p class="form-msg" id="editMsg" role="status"></p></div>' +
       '</form></section>' +
 
       '<section class="danger-zone" aria-labelledby="dh-status"><h3 id="dh-status">' + (canceled ? '신청 복원' : '신청 취소') + '</h3>' +
       (canceled
-        ? '<p class="panel__hint">복원하면 다시 집계에 들어가요. 정원이 찼으면 복원할 수 없어요.</p><button type="button" class="btn btn--outline" id="btnAskStatus" aria-expanded="false" aria-controls="confirmBox">신청 복원</button>' +
-        '<div class="confirm confirm--restore" id="confirmBox" hidden><p>' + esc(r.name) + ' 님의 신청을 복원할까요?</p><div class="form-actions"><button type="button" class="btn btn--ghost" id="btnCancelAsk">그대로 두기</button><button type="button" class="btn btn--outline" id="btnDoStatus">복원하기</button></div></div>'
-        : '<p class="panel__hint">취소한 신청은 집계·명단에서 빠지고, 이력에 남아요. 참가자에게 자동으로 문자가 가지는 않아요.</p><button type="button" class="btn btn--danger" id="btnAskStatus" aria-expanded="false" aria-controls="confirmBox">신청 취소</button>' +
-        '<div class="confirm" id="confirmBox" hidden><p><strong>' + esc(r.name) + '</strong> 님의 신청(' + esc(r.receiptNo) + ')을 취소할까요? 나중에 복원할 수 있어요.</p><div class="form-actions"><button type="button" class="btn btn--ghost" id="btnCancelAsk">취소 안 함</button><button type="button" class="btn btn--danger-solid" id="btnDoStatus">취소 처리</button></div></div>') +
+        ? '<p class="panel__hint">복원하면 다시 집계에 들어갑니다. 정원이 찼으면 복원할 수 없습니다.</p><button type="button" class="btn btn--outline" id="btnAskStatus" aria-expanded="false" aria-controls="confirmBox">신청 복원</button>' +
+        '<div class="confirm confirm--restore" id="confirmBox" hidden><p>' + esc(r.name) + ' 님의 신청을 복원하시겠습니까?</p><div class="form-actions"><button type="button" class="btn btn--ghost" id="btnCancelAsk">그대로 두기</button><button type="button" class="btn btn--outline" id="btnDoStatus">복원하기</button></div></div>'
+        : '<p class="panel__hint">취소한 신청은 집계·명단에서 빠지고, 이력에 남습니다. 참가자에게 자동으로 문자가 가지는 않습니다.</p><button type="button" class="btn btn--danger" id="btnAskStatus" aria-expanded="false" aria-controls="confirmBox">신청 취소</button>' +
+        '<div class="confirm" id="confirmBox" hidden><p><strong>' + esc(r.name) + '</strong> 님의 신청(' + esc(r.receiptNo) + ')을 취소하시겠습니까? 나중에 복원할 수 있습니다.</p><div class="form-actions"><button type="button" class="btn btn--ghost" id="btnCancelAsk">취소 안 함</button><button type="button" class="btn btn--danger-solid" id="btnDoStatus">취소 처리</button></div></div>') +
       '<p class="form-msg is-error" id="statusMsg" role="alert" hidden></p></section>' +
 
       '<section aria-labelledby="dh-hist"><h3 id="dh-hist">변경 이력</h3><div id="histBox"><p class="panel__hint">불러오는 중…</p></div></section>';
@@ -1035,7 +1035,7 @@
       }
       var dirty = Object.keys(editPatch()).length > 0;
       $('#btnEditSave').disabled = !dirty;
-      $('#editMsg').textContent = dirty ? '저장하지 않은 수정 내용이 있어요.' : '';
+      $('#editMsg').textContent = dirty ? '저장하지 않은 수정 내용이 있습니다.' : '';
       $('#editMsg').classList.remove('is-error');
       if (!dirty) $('#discardBox').hidden = true;
     }
@@ -1055,7 +1055,7 @@
       if (Object.keys(errs).length) return;
       var btn = $('#btnEditSave'); busy(btn, true);
       API.adminUpdate(S.drawer.receiptNo, p).then(function (row) {
-        afterChange(row, '수정 내용을 저장했어요.');
+        afterChange(row, '수정 내용을 저장했습니다.');
       }).catch(function (err) {
         if (err.fields) showFieldErrors(err.fields);
         var m = $('#editMsg'); m.textContent = errMsg(err); m.classList.add('is-error');
@@ -1069,7 +1069,7 @@
       var btn = this, canceled = S.drawer.status === 'canceled';
       busy(btn, true);
       (canceled ? API.adminRestore : API.adminCancel)(S.drawer.receiptNo).then(function (row) {
-        afterChange(row, canceled ? '신청을 복원했어요.' : '신청을 취소했어요.');
+        afterChange(row, canceled ? '신청을 복원했습니다.' : '신청을 취소했습니다.');
         $('#btnAskStatus') && $('#btnAskStatus').focus();
       }).catch(function (err) {
         busy(btn, false);
@@ -1131,7 +1131,7 @@
           return '<div class="timeline__diff">' + esc(HIST_FIELD[k] || k) + ': <del>' + esc(histVal(k, h.before[k])) + '</del> → ' + esc(histVal(k, h.after[k])) + '</div>';
         }).join('');
         return '<li><div><span class="timeline__kind">' + esc(h.kind) + '</span><span class="timeline__meta tnum">' + fmtDT(h.at, true) + ' · ' + esc(h.by) + '</span></div>' + diffs + '</li>';
-      }).join('') + created + '</ol>' + (list.length ? '' : '<p class="panel__hint">신청 후 바뀐 내용이 없어요.</p>');
+      }).join('') + created + '</ol>' + (list.length ? '' : '<p class="panel__hint">신청 후 바뀐 내용이 없습니다.</p>');
     }).catch(function (e) {
       if (S.drawer && S.drawer.receiptNo === no) $('#histBox').innerHTML = '<p class="form-msg is-error">' + esc(errMsg(e)) + '</p>';
     });
@@ -1198,7 +1198,7 @@
     if (f.program) tags.push('<span class="tag tag--warn">프로그램: ' + esc(progName(f.program)) + '</span>');
     if (f.q) tags.push('<span class="tag tag--warn">검색어: ' + esc(f.q) + '</span>');
     var stale = f.q || f.status !== 'active' || f.aff || f.ptype || f.program;
-    $('#filterSummary').innerHTML = tags.join('') + (stale ? '<span class="filter-summary__warn">검색어·상태·소속·참여자 유형·프로그램 조건이 남아 있어요. 필요 없으면 ‘조건 초기화’를 눌러 주세요.</span>' : '');
+    $('#filterSummary').innerHTML = tags.join('') + (stale ? '<span class="filter-summary__warn">검색어·상태·소속·참여자 유형·프로그램 조건이 남아 있습니다. 필요 없으면 ‘조건 초기화’를 눌러 주시기 바랍니다.</span>' : '');
     $('#btnResetFilter').disabled = isDefaultFilter() && f.includeBoth;
     $('#cols-xlsx').textContent = COLS.length + '개 열 — ' + COLS.join(' · ');   // 카드 본문은 시트 설명, 열 목록은 '열 이름 모두 보기' 안에
     ['xlsx', 'csv', 'badge', 'stats'].forEach(function (k) { $('#cnt-' + k).textContent = '세는 중…'; });
@@ -1207,22 +1207,22 @@
     API.adminList(apiFilter()).then(function (res) {
       if (req !== S.exportReq) return;
       $('#exportAsOf').textContent = asOfText(res.generatedAt);
-      var n = res.rows.length, bs = badgeSplit(res.rows), none = n ? '' : '현재 조건에 맞는 신청이 없어 내려받을 수 없어요. 조건을 바꾸거나 초기화해 주세요.';
+      var n = res.rows.length, bs = badgeSplit(res.rows), none = n ? '' : '현재 조건에 맞는 신청이 없어 내려받을 수 없습니다. 조건을 바꾸거나 초기화해 주시기 바랍니다.';
       setCard('xlsx', '<b>' + fmtN(n) + '</b>건', none);
       setCard('csv', '<b>' + fmtN(n) + '</b>건', none);
       setCard('badge', '<b>' + fmtN(bs.all.length) + '</b>명 <span class="export-card__sub">취소 제외 · ' + badgeSub(bs) + '</span>',
-        bs.all.length ? '' : (n ? '현재 조건의 ' + fmtN(n) + '건이 모두 취소 건이라 명찰에 넣을 사람이 없어요. 상태를 ‘신청’으로 바꿔 주세요.' : none));
+        bs.all.length ? '' : (n ? '현재 조건의 ' + fmtN(n) + '건이 모두 취소 건이라 명찰에 넣을 사람이 없습니다. 상태를 ‘신청’으로 바꿔 주시기 바랍니다.' : none));
     }).catch(function (e) {
       if (req !== S.exportReq) return;
-      ['xlsx', 'csv', 'badge'].forEach(function (k) { setCard(k, '-', '건수를 세지 못했어요. ' + errMsg(e)); });
+      ['xlsx', 'csv', 'badge'].forEach(function (k) { setCard(k, '-', '건수를 세지 못했습니다. ' + errMsg(e)); });
     });
     API.adminGetSummary().then(function (s) {
       if (req !== S.exportReq) return;
       S.summary = s;
-      setCard('stats', '유효 <b>' + fmtN(s.total) + '</b>명 <span class="export-card__sub">취소 ' + fmtN(s.canceled) + ' · 신청 합계 ' + fmtN(s.createdTotal) + '</span>', s.createdTotal ? '' : '아직 신청이 없어 통계를 만들 수 없어요.');
+      setCard('stats', '유효 <b>' + fmtN(s.total) + '</b>명 <span class="export-card__sub">취소 ' + fmtN(s.canceled) + ' · 신청 합계 ' + fmtN(s.createdTotal) + '</span>', s.createdTotal ? '' : '아직 신청이 없어 통계를 만들 수 없습니다.');
     }).catch(function (e) {
       if (req !== S.exportReq) return;
-      setCard('stats', '-', '집계를 불러오지 못했어요. ' + errMsg(e));
+      setCard('stats', '-', '집계를 불러오지 못했습니다. ' + errMsg(e));
     });
   }
 
@@ -1231,14 +1231,14 @@
       $('#exportLog').innerHTML = list.length ? list.map(function (l) {
         var stats = l.kind === 'stats' || l.kind === 'statsXlsx';
         return '<tr><td class="tnum">' + fmtDT(l.at, true) + '</td><td>' + esc(l.name) + ' <span class="timeline__meta">' + esc(l.email) + '</span></td><td>' + esc(KIND_LABEL[l.kind] || l.kind) + '</td><td>' + esc(l.filterText) + '</td><td class="num">' + (stats ? '-' : fmtN(l.count)) + '</td></tr>';
-      }).join('') : '<tr><td colspan="5" class="empty">아직 내보낸 기록이 없어요.</td></tr>';
+      }).join('') : '<tr><td colspan="5" class="empty">아직 내보낸 기록이 없습니다.</td></tr>';
     }).catch(function (e) { $('#exportLog').innerHTML = '<tr><td colspan="5" class="empty">' + esc(errMsg(e)) + '</td></tr>'; });
   }
 
   function doExport(kind, btn) {
     if (kind === 'stats' || kind === 'statsXlsx') { exportStats(kind, btn); return; }
     if ((kind === 'xlsx' || kind === 'badge') && !window.XLSX) {
-      toast('엑셀 도구를 불러오지 못했어요. 인터넷 연결을 확인하거나 CSV로 내려받아 주세요.', true); return;
+      toast('엑셀 도구를 불러오지 못했습니다. 인터넷 연결을 확인하거나 CSV로 내려받아 주시기 바랍니다.', true); return;
     }
     busy(btn, true);
     var f = apiFilter();
@@ -1271,18 +1271,18 @@
           XLSX.utils.book_append_sheet(wb2, sh, x[0] + ' 명찰');
         });
         var ws4 = XLSX.utils.aoa_to_sheet(meta.concat([['명단 인원', bs.all.length + '명 (취소 제외)'], ['22일 시트', bs.d22.length + '명 (22일만 + 양일)'], ['23일 시트', bs.d23.length + '명 (23일만 + 양일)'],
-          ['참고', '양일 신청자는 22일·23일 시트에 모두 들어 있어요.']]));
+          ['참고', '양일 신청자는 22일·23일 시트에 모두 들어 있습니다.']]));
         ws4['!cols'] = [{ wch: 12 }, { wch: 60 }];
         XLSX.utils.book_append_sheet(wb2, ws4, '내보내기 정보');
         XLSX.writeFile(wb2, 'RFW2026_명찰_' + stamp() + '.xlsx');
         done = fmtN(bs.all.length) + '명(' + badgeSub(bs) + ')';
       }
-      $('#exportNotice').textContent = KIND_LABEL[kind] + ' 파일로 ' + done + '을 내려받았어요. (' + fmtDT(res.entry.at, true) + ')';
+      $('#exportNotice').textContent = KIND_LABEL[kind] + ' 파일로 ' + done + '을 내려받았습니다. (' + fmtDT(res.entry.at, true) + ')';
       loadExportLog();
     }).catch(function (e) { toast(errMsg(e), true); }).then(function () { busy(btn, false); });
   }
 
-  /* ---------- 사전접수 현황 보고서 (매일 10:00·17:00 자동 회차, 엑셀은 js/report-xlsx.js) ---------- */
+  /* ---------- 사전접수 현황 보고서 (매일 10:00·17:00 자동 시점, 엑셀은 js/report-xlsx.js) ---------- */
   var REPORT_SHOW = 6;
   function loadReports() {
     API.adminReportList().then(function (list) { S.reports = list; renderReports(); }).catch(function (e) {
@@ -1295,24 +1295,24 @@
     $('#reportList').innerHTML = show.length ? show.map(function (r) {
       var kind = r.kind === '수시'
         ? '<span class="tag">수시</span> <span class="timeline__meta">' + esc(r.by) + '</span>'
-        : '정기' + (r.kind === '소급' ? ' <span class="tag tag--muted" title="이 기능을 켜기 전 회차라 변경이력으로 나중에 계산했어요. 숫자는 그 시각 기준이에요.">나중에 계산</span>' : '');
+        : '정기' + (r.kind === '소급' ? ' <span class="tag tag--muted" title="이 기능을 켜기 전 시점이라 변경이력으로 나중에 계산했습니다. 숫자는 그 시각 기준입니다.">나중에 계산</span>' : '');
       var diff = r.diff == null ? '<span class="muted">–</span>' : (r.diff > 0 ? '+' : '') + fmtN(r.diff) + '명';
-      return '<tr><td class="tnum">' + esc(r.label.replace(/ (회차|수시)$/, '')) + '</td><td>' + kind + '</td><td class="num tnum">' + fmtN(r.total) + '명</td>' +
+      return '<tr><td class="tnum">' + esc(r.label.replace(/ (시점|수시)$/, '')) + '</td><td>' + kind + '</td><td class="num tnum">' + fmtN(r.total) + '명</td>' +
         '<td class="num tnum">' + diff + '</td><td class="num"><button type="button" class="btn btn--outline btn--sm" data-report-at="' + esc(r.at) + '" data-report-kind="' + esc(r.kind) + '"' +
         ' aria-label="' + esc(r.label) + ' 보고서 엑셀 내려받기">엑셀<span class="report-dl-more"> 내려받기</span></button></td></tr>';
-    }).join('') : '<tr><td colspan="5" class="empty">아직 만든 보고서가 없어요. 매일 10:00 · 17:00에 자동으로 만들어져요.</td></tr>';
+    }).join('') : '<tr><td colspan="5" class="empty">아직 만든 보고서가 없습니다. 매일 10:00 · 17:00에 자동으로 만들어집니다.</td></tr>';
     var more = $('#btnReportMore');
     more.hidden = list.length <= REPORT_SHOW;
-    more.textContent = S.reportsAll ? '최근 ' + REPORT_SHOW + '개만 보기' : '이전 회차 모두 보기 (' + fmtN(list.length) + '개)';
+    more.textContent = S.reportsAll ? '최근 ' + REPORT_SHOW + '개만 보기' : '이전 시점 모두 보기 (' + fmtN(list.length) + '개)';
   }
   // 엑셀 도구를 먼저 불러온 뒤 자료를 받는다 — 자료를 받으면 내보내기 기록이 남으므로, 파일을 못 만드는 상황이면 기록부터 남기지 않게
   function downloadReport(at, kind, btn) {
-    if (!window.RFWReport) { toast('보고서 도구를 불러오지 못했어요. 새로고침해 주세요.', true); return Promise.resolve(); }
+    if (!window.RFWReport) { toast('보고서 도구를 불러오지 못했습니다. 새로고침해 주시기 바랍니다.', true); return Promise.resolve(); }
     busy(btn, true);
     return RFWReport.load().then(function () { return API.adminReportData(at, kind); }).then(function (data) {
       return RFWReport.build(data).then(function (out) {
         downloadBlob(out.blob, out.name);
-        $('#reportNotice').textContent = data.report.label + ' 보고서(유효 신청 ' + fmtN(data.report.total) + '명)를 엑셀로 내려받았어요.';
+        $('#reportNotice').textContent = data.report.label + ' 보고서(유효 신청 ' + fmtN(data.report.total) + '명)를 엑셀로 내려받았습니다.';
         loadExportLog();
       });
     }).catch(function (e) { toast(errMsg(e), true); }).then(function () { busy(btn, false); });
@@ -1336,7 +1336,7 @@
     $('#btnReportMore').addEventListener('click', function () { S.reportsAll = !S.reportsAll; renderReports(); });
     $all('[data-export]').forEach(function (b) { b.addEventListener('click', function () { doExport(b.getAttribute('data-export'), b); }); });
     radioGroup($('#exportDays'), 'data-xday', function (v) { setFilter({ day: v, includeBoth: true }); });
-    $('#btnResetFilter').addEventListener('click', function () { resetFilter(); toast('내보내기 조건을 초기화했어요. 상태 신청 · 참석일 전체예요.'); });
+    $('#btnResetFilter').addEventListener('click', function () { resetFilter(); toast('내보내기 조건을 초기화했습니다. 상태 신청 · 참석일 전체입니다.'); });
   }
 
   /* =========================================================
@@ -1348,7 +1348,7 @@
       S.config = normCfg(res[0]); S.draft = clone(S.config); setRef(res[0]);
       renderSettings(); updateDirty();
     }).catch(function (e) {
-      $('#settingsBody').innerHTML = '<div class="load-error" role="alert"><p><strong>설정을 불러오지 못했어요.</strong> ' + esc(errMsg(e)) + '</p><button type="button" class="btn btn--outline" id="btnRetryConfig">다시 불러오기</button></div>';
+      $('#settingsBody').innerHTML = '<div class="load-error" role="alert"><p><strong>설정을 불러오지 못했습니다.</strong> ' + esc(errMsg(e)) + '</p><button type="button" class="btn btn--outline" id="btnRetryConfig">다시 불러오기</button></div>';
       $('#btnRetryConfig').addEventListener('click', loadConfig);
     });
   }
@@ -1360,12 +1360,12 @@
       $('#cfgLog').innerHTML = list.length ? list.slice(0, 20).map(function (l) {
         return '<li><div class="log-list__meta"><span class="tnum">' + fmtDT(l.at, true) + '</span> · ' + who(l) + '</div><ul class="log-list__changes">' +
           (l.changes || []).map(function (c) { return '<li>' + esc(c) + '</li>'; }).join('') + '</ul></li>';
-      }).join('') : '<li class="log-list__empty">아직 바꾼 기록이 없어요.</li>';
+      }).join('') : '<li class="log-list__empty">아직 바꾼 기록이 없습니다.</li>';
     }).catch(function (e) { $('#cfgLog').innerHTML = '<li class="log-list__empty">' + esc(errMsg(e)) + '</li>'; });
     API.adminAccessLog().then(function (list) {
       $('#accessLog').innerHTML = list.length ? list.slice(0, 20).map(function (l) {
         return '<li><div class="log-list__meta"><span class="tnum">' + fmtDT(l.at, true) + '</span> · ' + who(l) + '</div></li>';
-      }).join('') : '<li class="log-list__empty">기록이 없어요.</li>';
+      }).join('') : '<li class="log-list__empty">기록이 없습니다.</li>';
     }).catch(function (e) { $('#accessLog').innerHTML = '<li class="log-list__empty">' + esc(errMsg(e)) + '</li>'; });
   }
 
@@ -1388,51 +1388,51 @@
     var c1 = dayCfg(d, 'day1').capacity, c2 = dayCfg(d, 'day2').capacity;
     var lines = d.tagline.ko || [];
     $('#settingsBody').innerHTML =
-      '<section class="set-section" aria-labelledby="sh-open"><header><h2 id="sh-open">접수 상태</h2><p>닫으면 접수 페이지의 폼 자리에 \'사전 접수가 끝났어요. 현장 등록은 행사 당일 가능합니다\' 안내가 나와요. 마감 일시가 지나도 자동으로 닫혀요.</p></header>' +
+      '<section class="set-section" aria-labelledby="sh-open"><header><h2 id="sh-open">접수 상태</h2><p>닫으면 접수 페이지의 폼 자리에 \'사전 접수가 끝났어요. 현장 등록은 행사 당일 가능합니다\' 안내가 나옵니다. 마감 일시가 지나도 자동으로 닫힙니다.</p></header>' +
       '<div class="set-row"><div class="field">' + sw('s-open', d.open, '<strong>접수 받기</strong> (켜면 접수 중)', 'open') + '</div>' +
       '<div class="field"><label for="s-close">사전 접수 마감 일시 (한국 시간)</label><input id="s-close" type="datetime-local" data-bind="closeAt" value="' + toLocalInput(d.closeAt) + '"><p class="field__help">지금 저장된 값: ' + esc(fmtCloseAt(S.config.closeAt)) + '</p></div></div></section>' +
 
-      '<section class="set-section" aria-labelledby="sh-cap"><header><h2 id="sh-cap">날짜별 정원</h2><p>비워 두면 정원 없음. 양일 신청자는 두 날짜 정원에 모두 들어가요. 남은 자리가 0이 되면 그 날짜가 포함된 선택지(양일 포함)가 마감돼요.</p></header>' +
+      '<section class="set-section" aria-labelledby="sh-cap"><header><h2 id="sh-cap">날짜별 정원</h2><p>비워 두면 정원 없음. 양일 신청자는 두 날짜 정원에 모두 들어갑니다. 남은 자리가 0이 되면 그 날짜가 포함된 선택지(양일 포함)가 마감됩니다.</p></header>' +
       '<div class="set-row">' +
       capField('s-cap1', '22일(화) 정원', c1, 'day1', s ? s.perDate.d22 : null) +
       capField('s-cap2', '23일(수) 정원', c2, 'day2', s ? s.perDate.d23 : null) + '</div></section>' +
 
-      '<section class="set-section" aria-labelledby="sh-aff"><header><h2 id="sh-aff">소속</h2><p>접수 페이지 \'소속\' 선택지예요. 위에서부터 이 순서로 나와요. 이름을 고쳐도 집계는 이어지지만, 항목을 지우면 이미 그 소속으로 신청한 분은 집계에서 \'' + AFF_OTHER + '\'(으)로 잡혀요.</p></header>' +
+      '<section class="set-section" aria-labelledby="sh-aff"><header><h2 id="sh-aff">소속</h2><p>접수 페이지 \'소속\' 선택지입니다. 위에서부터 이 순서로 나옵니다. 이름을 고쳐도 집계는 이어지지만, 항목을 지우면 이미 그 소속으로 신청한 분은 집계에서 \'' + AFF_OTHER + '\'(으)로 잡힙니다.</p></header>' +
       '<div id="affPanel"></div></section>' +
 
-      '<section class="set-section" aria-labelledby="sh-type"><header><h2 id="sh-type">참여자 유형</h2><p>접수 페이지 \'참여자 유형\' 선택지예요. 위에서부터 이 순서로 나와요. ID 는 저장값이라 바꿀 수 없고, 항목을 지우면 이미 그 유형으로 신청한 분은 집계에서 \'' + AFF_OTHER + '\'(으)로 잡혀요.</p></header>' +
+      '<section class="set-section" aria-labelledby="sh-type"><header><h2 id="sh-type">참여자 유형</h2><p>접수 페이지 \'참여자 유형\' 선택지입니다. 위에서부터 이 순서로 나옵니다. ID 는 저장값이라 바꿀 수 없고, 항목을 지우면 이미 그 유형으로 신청한 분은 집계에서 \'' + AFF_OTHER + '\'(으)로 잡힙니다.</p></header>' +
       '<div id="typePanel"></div></section>' +
 
-      '<section class="set-section" aria-labelledby="sh-ben"><header><h2 id="sh-ben">사전등록 혜택</h2><p>접수 페이지 신청서 위 \'사전등록 혜택\' 상자에 이 순서로 나와요. 문구마다 앞에 붙는 아이콘을 고를 수 있어요. 국문은 꼭 넣고, 영문을 비워 두면 영문 화면에는 국문이 나와요. 모두 지우면 혜택 상자가 숨겨져요.</p></header>' +
+      '<section class="set-section" aria-labelledby="sh-ben"><header><h2 id="sh-ben">사전등록 혜택</h2><p>접수 페이지 신청서 위 \'사전등록 혜택\' 상자에 이 순서로 나옵니다. 문구마다 앞에 붙는 아이콘을 고를 수 있습니다. 국문은 꼭 넣고, 영문을 비워 두면 영문 화면에는 국문이 나옵니다. 모두 지우면 혜택 상자가 숨겨집니다.</p></header>' +
       '<div id="benPanel"></div></section>' +
 
       mailSection(d) +
 
-      '<section class="set-section" aria-labelledby="sh-prog"><header><h2 id="sh-prog">세부 프로그램 안내</h2><p>접수 페이지의 주요 프로그램과 신청서 프로그램 선택에 그대로 나와요. 시간·장소·연사가 바뀌면 여기서 고쳐 주세요. 시간을 비워 두면 접수 페이지에 시간이 나오지 않아요. 강조한 항목은 굵은 글씨로 표시돼요.</p></header>' +
+      '<section class="set-section" aria-labelledby="sh-prog"><header><h2 id="sh-prog">세부 프로그램 안내</h2><p>접수 페이지의 주요 프로그램과 신청서 프로그램 선택에 그대로 나옵니다. 시간·장소·연사가 바뀌면 여기서 고쳐 주시기 바랍니다. 시간을 비워 두면 접수 페이지에 시간이 나오지 않습니다. 강조한 항목은 굵은 글씨로 표시됩니다.</p></header>' +
       '<div class="day-tabs" role="tablist" aria-label="프로그램 날짜">' +
       ['day1', 'day2'].map(function (k) { return '<button type="button" role="tab" id="pt-' + k + '" aria-controls="progPanel" aria-selected="' + (S.progDay === k) + '" tabindex="' + (S.progDay === k ? 0 : -1) + '" data-prog-day="' + k + '">' + esc(DAY_LABEL[k]) + '</button>'; }).join('') +
       '</div><div id="progPanel" role="tabpanel" aria-labelledby="pt-' + S.progDay + '"></div>' +
-      '<div class="set-row--switches set-row">' + sw('s-speakers', d.showSpeakers, '<strong>연사 이름 공개</strong> (끄면 연사 칸이 접수 페이지에 나오지 않아요)', 'showSpeakers') + '</div></section>' +
+      '<div class="set-row--switches set-row">' + sw('s-speakers', d.showSpeakers, '<strong>연사 이름 공개</strong> (끄면 연사 칸이 접수 페이지에 나오지 않습니다)', 'showSpeakers') + '</div></section>' +
 
-      '<section class="set-section" aria-labelledby="sh-tag"><header><h2 id="sh-tag">태그라인</h2><p>강조할 낱말은 대괄호로 감싸 주세요. 예) [성과]를 나누고, (영문도 같아요. 예) Share [Achievements],)</p></header>' +
+      '<section class="set-section" aria-labelledby="sh-tag"><header><h2 id="sh-tag">태그라인</h2><p>강조할 낱말은 대괄호로 감싸 주시기 바랍니다. 예) [성과]를 나누고, (영문도 같습니다. 예) Share [Achievements],)</p></header>' +
       '<div class="set-row">' +
       '<div class="field"><label for="s-tag1">국문 첫째 줄</label><input id="s-tag1" type="text" data-bind="tagline.ko.0" value="' + esc(taglineToText(lines[0])) + '"></div>' +
       '<div class="field"><label for="s-tag2">국문 둘째 줄</label><input id="s-tag2" type="text" data-bind="tagline.ko.1" value="' + esc(taglineToText(lines[1])) + '"></div>' +
       '<div class="field"><label for="s-tagen">영문 보조 문구</label><input id="s-tagen" type="text" data-bind="tagline.en" value="' + esc(d.tagline.en || '') + '"></div></div>' +
       '<div class="preview"><span class="field__label">미리보기 (접수 페이지와 같은 강조)</span><p class="preview-tagline" id="tagPreview"></p></div></section>' +
 
-      '<section class="set-section" aria-labelledby="sh-contact"><header><h2 id="sh-contact">문의처 (운영사무국)</h2><p>비어 있으면 접수 페이지 하단에 \'추후 안내\'로 나와요.</p></header>' +
+      '<section class="set-section" aria-labelledby="sh-contact"><header><h2 id="sh-contact">문의처 (운영사무국)</h2><p>비어 있으면 접수 페이지 하단에 \'추후 안내\'로 나옵니다.</p></header>' +
       '<div class="set-row"><div class="field"><label for="s-phone">전화</label><input id="s-phone" type="tel" data-bind="contact.phone" placeholder="예) 063-000-0000" value="' + esc(d.contact.phone || '') + '"></div>' +
-      '<div class="field"><label for="s-email">이메일</label><input id="s-email" type="email" data-bind="contact.email" placeholder="예) rfw@example.com" value="' + esc(d.contact.email || '') + '" aria-describedby="s-email-err"><p class="field__error" id="s-email-err" hidden>이메일 형식을 확인해 주세요.</p></div></div></section>' +
+      '<div class="field"><label for="s-email">이메일</label><input id="s-email" type="email" data-bind="contact.email" placeholder="예) rfw@example.com" value="' + esc(d.contact.email || '') + '" aria-describedby="s-email-err"><p class="field__error" id="s-email-err" hidden>이메일 형식을 확인해 주시기 바랍니다.</p></div></div></section>' +
 
       // 원문 (읽기 전용) — 카드 안 카드 대신 섹션 안의 평범한 정의 목록
       '<section class="set-section" aria-labelledby="sh-orig"><header><h2 id="sh-orig">소개 문단·신청서 문구</h2>' +
-      '<p class="lock-line"><span class="lock-badge"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>읽기 전용</span> 고객사 양식 원문이라 여기서 바꿀 수 없어요. 바꿔야 하면 운영사무국을 거쳐 고객사 승인을 받은 뒤 개발팀에 요청해 주세요.</p></header>' +
+      '<p class="lock-line"><span class="lock-badge"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>읽기 전용</span> 고객사 양식 원문이라 여기서 바꿀 수 없습니다. 바꿔야 하면 운영사무국을 거쳐 고객사 승인을 받은 뒤 개발팀에 요청해 주시기 바랍니다.</p></header>' +
       '<dl class="readonly-list">' +
       '<dt>제목</dt><dd>' + esc(ORIGINAL.title) + '</dd>' +
       '<dt>소개 문단</dt><dd>' + esc(ORIGINAL.intro) + '</dd>' +
       '<dt>일정·장소</dt><dd>' + esc(ORIGINAL.when) + '</dd>' +
-      '<dt>폼 안내</dt><dd>' + esc(ORIGINAL.lead) + '<br><span class="muted">그 아래 ‘사전등록 혜택’ 상자 문구는 위 ‘사전등록 혜택’ 설정에서 고쳐요.</span></dd>' +
+      '<dt>폼 안내</dt><dd>' + esc(ORIGINAL.lead) + '<br><span class="muted">그 아래 ‘사전등록 혜택’ 상자 문구는 위 ‘사전등록 혜택’ 설정에서 고칩니다.</span></dd>' +
       ORIGINAL.fields.map(function (f, i) { return '<dt>' + (i + 1) + '. ' + f[0] + '</dt><dd>' + esc(f[1]) + '</dd>'; }).join('') +
       '<dt>참석일 선택지</dt><dd>' + esc(ORIGINAL.days) + '</dd>' +
       '</dl></section>';
@@ -1463,7 +1463,7 @@
     $('#' + L.el).innerHTML = (n ? '<ol class="prog-list">' + items.map(function (a, i) {
       var p = key + '.' + i + '.', id = L.pre + '-' + i + '-', cnt = L.ids ? listCount(key, a.id) : null;
       var meta = !L.ids ? '' : '<p class="item-meta">ID <code>' + esc(a.id) + '</code>' +
-        (saved[a.id] ? (cnt != null ? ' · 지금 신청 ' + fmtN(cnt) + '명' : '') : ' · 새 항목 (저장하면 접수 페이지 선택지에 나와요)') + '</p>';
+        (saved[a.id] ? (cnt != null ? ' · 지금 신청 ' + fmtN(cnt) + '명' : '') : ' · 새 항목 (저장하면 접수 페이지 선택지에 나옵니다)') + '</p>';
       return '<li class="prog-item aff-item" aria-label="' + (i + 1) + '번째 ' + L.noun + '">' +
         '<span class="prog-item__idx tnum" aria-hidden="true">' + (i + 1) + '</span>' +
         '<div class="aff-item__fields">' +
@@ -1473,11 +1473,11 @@
         meta + '</div><div class="prog-item__actions">' +
         btn('up', i, '위로', 'M5 12l5-5 5 5', i === 0 ? ' disabled' : '') +
         btn('down', i, '아래로', 'M5 8l5 5 5-5', i === n - 1 ? ' disabled' : '') +
-        btn('del', i, '삭제', 'M5 6h10M8 6V4h4v2M6.5 6l.7 10h5.6l.7-10', n <= L.min ? ' disabled title="' + L.nounTop + ' ' + L.min + '개 이상 있어야 해요."' : '') +
+        btn('del', i, '삭제', 'M5 6h10M8 6V4h4v2M6.5 6l.7 10h5.6l.7-10', n <= L.min ? ' disabled title="' + L.nounTop + ' ' + L.min + '개 이상 있어야 합니다."' : '') +
         '</div></li>';
-    }).join('') + '</ol>' : '<p class="empty">' + (key === 'benefits' ? '혜택 문구가 없어요. 접수 페이지에 혜택 상자가 나오지 않아요.' : '항목이 없어요.') + '</p>') +
+    }).join('') + '</ol>' : '<p class="empty">' + (key === 'benefits' ? '혜택 문구가 없습니다. 접수 페이지에 혜택 상자가 나오지 않습니다.' : '항목이 없습니다.') + '</p>') +
       '<div class="prog-add"><button type="button" class="btn btn--ghost btn--sm"' + act + '"add"' + (n >= L.max ? ' disabled' : '') + '>' + L.noun + ' 추가</button>' +
-      '<span class="field__help">' + (n >= L.max ? '최대 ' + L.max + '개까지 둘 수 있어요.' : L.min + '~' + L.max + '개 · 국문은 ' + L.koMax + '자, 영문은 ' + L.enMax + '자까지예요.') + '</span></div>';
+      '<span class="field__help">' + (n >= L.max ? '최대 ' + L.max + '개까지 둘 수 있습니다.' : L.min + '~' + L.max + '개 · 국문은 ' + L.koMax + '자, 영문은 ' + L.enMax + '자까지입니다.') + '</span></div>';
     if (focusSel) { var el = $(focusSel); el && !el.disabled ? el.focus() : $('[data-list="' + key + '"][data-list-act="add"]').focus(); }
   }
   // 저장 전 확인: 국문 1~koMax자, 영문 enMax자까지. 틀린 칸 아래 오류 문구, 첫 칸 요소를 돌려준다
@@ -1505,7 +1505,7 @@
     if (a === 'del' && list.length > L.min) {
       var gone = list.splice(i, 1)[0], gn = L.ids ? listCount(key, gone.id) : 0;
       focus = list.length ? sel + '"del"][data-i="' + Math.min(i, list.length - 1) + '"]' : sel + '"add"]';
-      toast('‘' + (gone.ko || '빈 항목') + '’ ' + L.nounObj + ' 지웠어요.' + (gn ? ' 이미 신청한 ' + fmtN(gn) + '명은 집계에서 ‘' + AFF_OTHER + '’(으)로 잡혀요.' : '') + ' 저장 전에는 되돌리기로 복구할 수 있어요.');
+      toast('‘' + (gone.ko || '빈 항목') + '’ ' + L.nounObj + ' 지웠습니다.' + (gn ? ' 이미 신청한 ' + fmtN(gn) + '명은 집계에서 ‘' + AFF_OTHER + '’(으)로 잡힙니다.' : '') + ' 저장 전에는 되돌리기로 복구할 수 있습니다.');
     }
     if (a === 'up' && i > 0) { list.splice(i - 1, 0, list.splice(i, 1)[0]); focus = sel + '"up"][data-i="' + (i - 1) + '"]'; }
     if (a === 'down' && i < list.length - 1) { list.splice(i + 1, 0, list.splice(i, 1)[0]); focus = sel + '"down"][data-i="' + (i + 1) + '"]'; }
@@ -1515,18 +1515,18 @@
   /* ---------- 메일 설정 (메일은 접수 서버가 보낸다 — 여기서는 켜고 끄기·예약·링크만) ---------- */
   function mailSection(d) {
     var m = S.summary && S.summary.mail;
-    return '<section class="set-section" aria-labelledby="sh-mail"><header><h2 id="sh-mail">메일</h2><p>메일은 관리자 화면이 아니라 접수 서버가 보내요. 신청 확인 메일은 신청 직후, 리마인드 메일은 예약 시각이 지난 뒤 매시간 나눠 보내요. 보낸 현황과 남은 하루 한도는 ‘접수 현황’에서 볼 수 있어요.</p></header>' +
-      '<div class="set-row--switches set-row">' + sw('s-confirm', d.confirmMail, '<strong>신청 확인 메일 자동 발송</strong> (끄면 새 신청에 확인 메일을 보내지 않아요)', 'confirmMail') + '</div>' +
+    return '<section class="set-section" aria-labelledby="sh-mail"><header><h2 id="sh-mail">메일</h2><p>메일은 관리자 화면이 아니라 접수 서버가 보냅니다. 신청 확인 메일은 신청 직후, 리마인드 메일은 예약 시각이 지난 뒤 매시간 나눠 보냅니다. 보낸 현황과 남은 하루 한도는 ‘접수 현황’에서 볼 수 있습니다.</p></header>' +
+      '<div class="set-row--switches set-row">' + sw('s-confirm', d.confirmMail, '<strong>신청 확인 메일 자동 발송</strong> (끄면 새 신청에 확인 메일을 보내지 않습니다)', 'confirmMail') + '</div>' +
       '<div class="set-row">' +
       '<div class="field"><label for="s-remind">리마인드 메일 발송 시각 (한국 시간)</label>' +
       '<div class="input-clear"><input id="s-remind" type="datetime-local" data-bind="reminderAt" value="' + toLocalInput(d.reminderAt) + '" aria-describedby="s-remind-help s-remind-warn s-remind-err">' +
       '<button type="button" class="btn btn--ghost btn--sm" id="btnRemindClear"' + (d.reminderAt ? '' : ' disabled') + '>예약 지우기</button></div>' +
       '<p class="field__help" id="s-remind-help">지금 저장된 값: ' + esc(S.config.reminderAt ? fmtCloseAt(S.config.reminderAt) : '예약 없음') +
-      (m ? ' · 보냄 ' + fmtN(m.reminderSent) + '명 · 대기 ' + fmtN(m.reminderPending) + '명' : '') + '. 이메일이 있는 유효 신청자에게 한 번씩 보내고, 12월 23일(수) 18:00 이후에는 보내지 않아요.</p>' +
-      '<p class="field__warn" id="s-remind-warn" hidden></p><p class="field__error" id="s-remind-err" hidden>발송 시각을 확인해 주세요.</p></div>' +
+      (m ? ' · 보냄 ' + fmtN(m.reminderSent) + '명 · 대기 ' + fmtN(m.reminderPending) + '명' : '') + '. 이메일이 있는 유효 신청자에게 한 번씩 보내고, 12월 23일(수) 18:00 이후에는 보내지 않습니다.</p>' +
+      '<p class="field__warn" id="s-remind-warn" hidden></p><p class="field__error" id="s-remind-err" hidden>발송 시각을 확인해 주시기 바랍니다.</p></div>' +
       '<div class="field"><label for="s-materials">행사 자료 링크</label><input id="s-materials" type="text" inputmode="url" autocapitalize="off" spellcheck="false" maxlength="500" data-bind="materialsUrl" placeholder="https://" value="' + esc(d.materialsUrl || '') + '" aria-describedby="s-materials-help s-materials-err">' +
-      '<p class="field__help" id="s-materials-help">리마인드 메일에 ‘행사 자료 보기’ 링크로 들어가요. 비워 두면 링크 없이 보내요.</p>' +
-      '<p class="field__error" id="s-materials-err" hidden>https:// 로 시작하는 주소를 넣어 주세요. (500자까지, 띄어쓰기 없이)</p></div>' +
+      '<p class="field__help" id="s-materials-help">리마인드 메일에 ‘행사 자료 보기’ 링크로 들어갑니다. 비워 두면 링크 없이 보냅니다.</p>' +
+      '<p class="field__error" id="s-materials-err" hidden>https:// 로 시작하는 주소를 넣어 주시기 바랍니다. (500자까지, 띄어쓰기 없이)</p></div>' +
       '</div></section>';
   }
   function urlOk(u) { return !u || (u.length <= 500 && /^https:\/\/[^\s]+$/.test(u)); }
@@ -1535,8 +1535,8 @@
     if (!iso) return '';
     var t = Date.parse(iso);
     if (isNaN(t)) return '';
-    if (t >= Date.parse(EVENT_END)) return '행사가 끝난 뒤(12월 23일 18:00 이후)라 리마인드 메일이 나가지 않아요.';
-    if (t <= nowMs()) return '이미 지난 시각이에요. 저장하면 다음 매시간 작업(1시간 안)에 바로 보내기 시작해요.';
+    if (t >= Date.parse(EVENT_END)) return '행사가 끝난 뒤(12월 23일 18:00 이후)라 리마인드 메일이 나가지 않습니다.';
+    if (t <= nowMs()) return '이미 지난 시각입니다. 저장하면 다음 매시간 작업(1시간 안)에 바로 보내기 시작합니다.';
     return '';
   }
   function showRemindWarn() {
@@ -1586,13 +1586,13 @@
         f('placeEn', '장소 (영문)', 'e.g. Jinsudang', false) +
         f('speaker', '연사', '확정 후 입력', false) +
         '<div class="field">' + sw(id + 'hl', it.highlight, '강조 행', p + 'highlight') + '</div>' +
-        '<p class="item-meta">ID <code>' + esc(it.id || '저장하면 정해져요') + '</code>' + progMeta(it.id) + '</p>' +
+        '<p class="item-meta">ID <code>' + esc(it.id || '저장하면 정해집니다') + '</code>' + progMeta(it.id) + '</p>' +
         '</div><div class="prog-item__actions">' +
         '<button type="button" class="icon-btn" data-prog-act="up" data-i="' + i + '" aria-label="' + (i + 1) + '번째 항목 위로"' + (i === 0 ? ' disabled' : '') + '><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 12l5-5 5 5"/></svg></button>' +
         '<button type="button" class="icon-btn" data-prog-act="down" data-i="' + i + '" aria-label="' + (i + 1) + '번째 항목 아래로"' + (i === n - 1 ? ' disabled' : '') + '><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8l5 5 5-5"/></svg></button>' +
         '<button type="button" class="icon-btn" data-prog-act="del" data-i="' + i + '" aria-label="' + (i + 1) + '번째 항목 삭제"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 6h10M8 6V4h4v2M6.5 6l.7 10h5.6l.7-10"/></svg></button>' +
         '</div></li>';
-    }).join('') + '</ol>' + (n ? '' : '<p class="empty">항목이 없어요.</p>') +
+    }).join('') + '</ol>' + (n ? '' : '<p class="empty">항목이 없습니다.</p>') +
       '<div class="prog-add"><button type="button" class="btn btn--ghost btn--sm" data-prog-act="add">항목 추가</button></div>';
     if (focusSel) { var el = $(focusSel); el && !el.disabled ? el.focus() : $('[data-prog-act="add"]').focus(); }
   }
@@ -1601,7 +1601,7 @@
   function progMeta(id) {
     if (!id) return '';
     var saved = allProgIds(S.config)[id], cnt = progCount(id);
-    if (!saved) return ' · 새 항목 (저장하면 접수 페이지 선택지에 나와요)';
+    if (!saved) return ' · 새 항목 (저장하면 접수 페이지 선택지에 나옵니다)';
     return cnt != null ? ' · 지금 고른 신청 ' + fmtN(cnt) + '명' : '';
   }
 
@@ -1627,7 +1627,7 @@
       var cur = S.summary && (day === 'day1' ? S.summary.perDate.d22 : S.summary.perDate.d23);
       var warn = el.parentNode.querySelector('.field__warn'), cap = dayCfg(d, day).capacity;
       warn.hidden = !(cap != null && cur != null && cap <= cur);
-      warn.textContent = cap != null && cur != null && cap <= cur ? '현재 예상 인원(' + fmtN(cur) + '명)보다 적거나 같아요. 저장하면 이 날짜 선택지가 바로 마감돼요.' : '';
+      warn.textContent = cap != null && cur != null && cap <= cur ? '현재 예상 인원(' + fmtN(cur) + '명)보다 적거나 같습니다. 저장하면 이 날짜 선택지가 바로 마감됩니다.' : '';
     } else if (bind.indexOf('tagline.ko.') === 0) { d.tagline.ko[+bind.slice(11)] = textToTagline(el.value); renderTagPreview(); }
     else if (bind === 'tagline.en') { d.tagline.en = el.value; renderTagPreview(); }
     else if (el.type === 'checkbox') {
@@ -1665,24 +1665,24 @@
     var a = S.config, b = S.draft, out = [];
     var pastB = b.closeAt && Date.parse(b.closeAt) <= nowMs();
     if (a.open !== b.open) {
-      if (!b.open) out.push({ what: '접수 받기: 켜짐 → 꺼짐', effect: '접수 페이지가 바로 닫혀요. 폼 자리에 ‘사전 접수가 끝났어요’ 안내가 나와요.', warn: true });
-      else out.push({ what: '접수 받기: 꺼짐 → 켜짐', effect: pastB ? '마감 일시가 이미 지나 있어서 접수 페이지는 계속 닫혀 있어요. 다시 받으려면 마감 일시도 바꿔 주세요.' : '접수 페이지에 신청 폼이 다시 나와요.', warn: !!pastB });
+      if (!b.open) out.push({ what: '접수 받기: 켜짐 → 꺼짐', effect: '접수 페이지가 바로 닫힙니다. 폼 자리에 ‘사전 접수가 끝났어요’ 안내가 나옵니다.', warn: true });
+      else out.push({ what: '접수 받기: 꺼짐 → 켜짐', effect: pastB ? '마감 일시가 이미 지나 있어서 접수 페이지는 계속 닫혀 있습니다. 다시 받으려면 마감 일시도 바꿔 주시기 바랍니다.' : '접수 페이지에 신청 폼이 다시 나옵니다.', warn: !!pastB });
     }
     if (a.closeAt !== b.closeAt) {
       var what = '마감 일시: ' + fmtCloseAt(a.closeAt) + ' → ' + fmtCloseAt(b.closeAt);
-      if (!b.closeAt) out.push({ what: what, effect: '마감 일시가 없어져요. 직접 닫기 전까지 계속 접수해요.', warn: true });
-      else if (pastB) out.push({ what: what, effect: '마감 일시가 이미 지났어요 — 저장하면 접수 페이지가 바로 마감돼요.', warn: true });
-      else out.push({ what: what, effect: '접수 페이지의 마감 안내가 ' + fmtCloseAt(b.closeAt) + '(으)로 바뀌고, 그때 자동으로 닫혀요.', warn: false });
+      if (!b.closeAt) out.push({ what: what, effect: '마감 일시가 없어집니다. 직접 닫기 전까지 계속 접수합니다.', warn: true });
+      else if (pastB) out.push({ what: what, effect: '마감 일시가 이미 지났습니다 — 저장하면 접수 페이지가 바로 마감됩니다.', warn: true });
+      else out.push({ what: what, effect: '접수 페이지의 마감 안내가 ' + fmtCloseAt(b.closeAt) + '(으)로 바뀌고, 그때 자동으로 닫힙니다.', warn: false });
     }
     [['day1', '22일', 'd22'], ['day2', '23일', 'd23']].forEach(function (x) {
       var ca = dayCfg(a, x[0]).capacity, cb = dayCfg(b, x[0]).capacity;
       if (ca === cb) return;
       var cur = S.summary ? S.summary.perDate[x[2]] : null, what = x[1] + ' 정원: ' + capText(ca) + ' → ' + capText(cb), opts = x[1] + '·양일';
-      if (cb == null) out.push({ what: what, effect: '남은 자리 표시가 사라지고, ' + x[1] + '이 들어간 선택지는 인원 때문에 마감되지 않아요.', warn: false });
-      else if (cur == null) out.push({ what: what, effect: '현재 인원을 불러오지 못해 마감 여부를 미리 알 수 없어요. 저장 뒤 접수 현황에서 확인해 주세요.', warn: true });
-      else if (cb < cur) out.push({ what: what, effect: x[1] + ' 정원이 현재 인원(' + fmtN(cur) + '명)보다 적어요 — ' + opts + ' 선택지가 바로 마감돼요. 이미 신청한 사람은 그대로 남아요.', warn: true });
-      else if (cb === cur) out.push({ what: what, effect: x[1] + ' 정원이 현재 인원(' + fmtN(cur) + '명)과 같아요 — ' + opts + ' 선택지가 바로 마감돼요.', warn: true });
-      else out.push({ what: what, effect: '접수 페이지에 ' + x[1] + ' 남은 자리 ' + fmtN(cb - cur) + '석으로 나와요.' + (ca != null && ca <= cur ? ' 마감됐던 ' + opts + ' 선택지가 다시 열려요.' : ''), warn: false });
+      if (cb == null) out.push({ what: what, effect: '남은 자리 표시가 사라지고, ' + x[1] + '이 들어간 선택지는 인원 때문에 마감되지 않습니다.', warn: false });
+      else if (cur == null) out.push({ what: what, effect: '현재 인원을 불러오지 못해 마감 여부를 미리 알 수 없습니다. 저장 뒤 접수 현황에서 확인해 주시기 바랍니다.', warn: true });
+      else if (cb < cur) out.push({ what: what, effect: x[1] + ' 정원이 현재 인원(' + fmtN(cur) + '명)보다 적습니다 — ' + opts + ' 선택지가 바로 마감됩니다. 이미 신청한 사람은 그대로 남습니다.', warn: true });
+      else if (cb === cur) out.push({ what: what, effect: x[1] + ' 정원이 현재 인원(' + fmtN(cur) + '명)과 같습니다 — ' + opts + ' 선택지가 바로 마감됩니다.', warn: true });
+      else out.push({ what: what, effect: '접수 페이지에 ' + x[1] + ' 남은 자리 ' + fmtN(cb - cur) + '석으로 나옵니다.' + (ca != null && ca <= cur ? ' 마감됐던 ' + opts + ' 선택지가 다시 열립니다.' : ''), warn: false });
     });
     // 이미 신청이 있는 소속·참여자 유형·세부 프로그램을 지우면 집계가 갈라지므로 먼저 알린다
     ['affiliations', 'participantTypes'].forEach(function (key) {
@@ -1690,30 +1690,30 @@
       (a[key] || []).forEach(function (x) {
         var n = listCount(key, x.id);
         if (keep[x.id] || !n) return;
-        out.push({ what: LISTS[key].noun + ' 삭제: ' + x.ko, effect: '접수 페이지 선택지에서 빠져요. 이미 이 ' + LISTS[key].noun + '(으)로 신청한 ' + fmtN(n) + '명은 그대로 남고, 집계에서는 ‘' + AFF_OTHER + '’(으)로 잡혀요.', warn: true });
+        out.push({ what: LISTS[key].noun + ' 삭제: ' + x.ko, effect: '접수 페이지 선택지에서 빠집니다. 이미 이 ' + LISTS[key].noun + '(으)로 신청한 ' + fmtN(n) + '명은 그대로 남고, 집계에서는 ‘' + AFF_OTHER + '’(으)로 잡힙니다.', warn: true });
       });
     });
     if ((a.benefits || []).length && !(b.benefits || []).length) {
-      out.push({ what: '사전등록 혜택 문구: 모두 지움', effect: '접수 페이지 신청서 위의 ‘사전등록 혜택’ 상자가 사라져요.', warn: true });
+      out.push({ what: '사전등록 혜택 문구: 모두 지움', effect: '접수 페이지 신청서 위의 ‘사전등록 혜택’ 상자가 사라집니다.', warn: true });
     }
     // 메일: 관리자 화면이 아니라 서버가 보내지만, 저장하는 순간부터 동작이 바뀌므로 먼저 알린다
     if (a.confirmMail !== b.confirmMail) {
       out.push(b.confirmMail
-        ? { what: '신청 확인 메일: 꺼짐 → 켜짐', effect: '저장한 뒤 들어오는 신청부터 확인 메일을 보내요. 꺼져 있던 동안 들어온 신청에는 보내지 않아요.', warn: false }
-        : { what: '신청 확인 메일: 켜짐 → 꺼짐', effect: '저장한 뒤 들어오는 신청에는 확인 메일을 보내지 않아요. 완료 화면 안내도 ‘행사 전에 자료를 보내 드릴게요’로 바뀌어요.', warn: true });
+        ? { what: '신청 확인 메일: 꺼짐 → 켜짐', effect: '저장한 뒤 들어오는 신청부터 확인 메일을 보냅니다. 꺼져 있던 동안 들어온 신청에는 보내지 않습니다.', warn: false }
+        : { what: '신청 확인 메일: 켜짐 → 꺼짐', effect: '저장한 뒤 들어오는 신청에는 확인 메일을 보내지 않습니다. 완료 화면 안내도 ‘행사 전에 자료를 보내 드릴게요’로 바뀝니다.', warn: true });
     }
     if ((a.reminderAt || '') !== (b.reminderAt || '')) {
       var rw = '리마인드 메일 예약: ' + (a.reminderAt ? fmtCloseAt(a.reminderAt) : '없음') + ' → ' + (b.reminderAt ? fmtCloseAt(b.reminderAt) : '없음');
       var pend = S.summary && S.summary.mail ? S.summary.mail.reminderPending : null, late = remindWarn(b.reminderAt);
-      if (!b.reminderAt) out.push({ what: rw, effect: '예약이 없어져 리마인드 메일을 더 보내지 않아요. 이미 보낸 메일은 그대로예요.', warn: false });
-      else out.push({ what: rw, effect: (late || fmtCloseAt(b.reminderAt) + '부터 매시간 작업에서 보내요.') + ' 아직 받지 않은 유효 신청자' + (pend != null ? ' ' + fmtN(pend) + '명' : '') + '에게 한 번씩 가고, 이미 받은 사람에게는 다시 보내지 않아요.', warn: !!late });
+      if (!b.reminderAt) out.push({ what: rw, effect: '예약이 없어져 리마인드 메일을 더 보내지 않습니다. 이미 보낸 메일은 그대로입니다.', warn: false });
+      else out.push({ what: rw, effect: (late || fmtCloseAt(b.reminderAt) + '부터 매시간 작업에서 보냅니다.') + ' 아직 받지 않은 유효 신청자' + (pend != null ? ' ' + fmtN(pend) + '명' : '') + '에게 한 번씩 가고, 이미 받은 사람에게는 다시 보내지 않습니다.', warn: !!late });
     }
     var keepProg = allProgIds(b);
     ['day1', 'day2'].forEach(function (dk) {
       progItems(a, dk).forEach(function (it) {
         var n = progCount(it.id);
         if (!it.id || keepProg[it.id] || !n) return;
-        out.push({ what: '세부 프로그램 삭제: ' + DAY_SHORT[dk] + ' · ' + (it.ko || it.id), effect: '접수 페이지 프로그램 표와 선택지에서 빠져요. 이미 고른 ' + fmtN(n) + '명의 선택은 남고, 집계에는 ‘삭제됨’으로 표시돼요.', warn: true });
+        out.push({ what: '세부 프로그램 삭제: ' + DAY_SHORT[dk] + ' · ' + (it.ko || it.id), effect: '접수 페이지 프로그램 표와 선택지에서 빠집니다. 이미 고른 ' + fmtN(n) + '명의 선택은 남고, 집계에는 ‘삭제됨’으로 표시됩니다.', warn: true });
       });
     });
     return out;
@@ -1723,7 +1723,7 @@
   function updateDirty() {
     var dirty = isDirty(), secs = changedSections();
     $('#savebar').classList.toggle('is-dirty', dirty);
-    $('#saveState').textContent = dirty ? '저장하지 않은 변경: ' + (secs.length ? secs.join(' · ') : '설정') : '변경 사항 없음 · 저장된 설정과 같아요';
+    $('#saveState').textContent = dirty ? '저장하지 않은 변경: ' + (secs.length ? secs.join(' · ') : '설정') : '변경 사항 없음 · 저장된 설정과 같습니다';
     $('#btnSave').disabled = !dirty; $('#btnRevert').disabled = !dirty;
     $('#navDirty').hidden = !dirty;
     if (!$('#saveConfirm').hidden) hideConfirm(false); // 확인 중에 내용이 바뀌면 다시 확인받는다
@@ -1756,7 +1756,7 @@
         S.summary = s;
         if (currentView() === 'settings' && !isDirty()) Object.keys(LISTS).forEach(function (k) { renderListEditor(k); });
       }).catch(function () { S.summary = null; });
-      toast('설정을 저장했어요. 접수 페이지에 반영돼요.');
+      toast('설정을 저장했습니다. 접수 페이지에 반영됩니다.');
       loadSettingsLogs();
       btn.focus();
     }).catch(function (err) { toast(errMsg(err), true); }).then(function () { busy(btn, false); busy($('#btnConfirmSave'), false); });
@@ -1787,7 +1787,7 @@
       if (act === 'del') {
         var pgone = items.splice(i, 1)[0], pn = pgone.id ? progCount(pgone.id) : 0;
         focus = '[data-prog-act="del"][data-i="' + Math.min(i, items.length - 1) + '"]';
-        toast((i + 1) + '번째 항목을 지웠어요.' + (pn ? ' 이미 고른 ' + fmtN(pn) + '명은 집계에 ‘삭제됨’으로 남아요.' : '') + ' 저장 전에는 되돌리기로 복구할 수 있어요.');
+        toast((i + 1) + '번째 항목을 지웠습니다.' + (pn ? ' 이미 고른 ' + fmtN(pn) + '명은 집계에 ‘삭제됨’으로 남습니다.' : '') + ' 저장 전에는 되돌리기로 복구할 수 있습니다.');
       }
       if (act === 'up' && i > 0) { items.splice(i - 1, 0, items.splice(i, 1)[0]); focus = '[data-prog-act="up"][data-i="' + (i - 1) + '"]'; }
       if (act === 'down' && i < items.length - 1) { items.splice(i + 1, 0, items.splice(i, 1)[0]); focus = '[data-prog-act="down"][data-i="' + (i + 1) + '"]'; }
@@ -1799,7 +1799,7 @@
       var other = $all('[data-prog-day]').filter(function (t) { return t !== tab; })[0];
       other.click(); other.focus();
     });
-    $('#btnRevert').addEventListener('click', function () { S.draft = clone(S.config); hideConfirm(false); renderSettings(); updateDirty(); toast('저장된 설정으로 되돌렸어요.'); });
+    $('#btnRevert').addEventListener('click', function () { S.draft = clone(S.config); hideConfirm(false); renderSettings(); updateDirty(); toast('저장된 설정으로 되돌렸습니다.'); });
     $('#btnConfirmBack').addEventListener('click', function () { hideConfirm(true); });
     $('#btnConfirmSave').addEventListener('click', doSave);
     $('#saveConfirm').addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.preventDefault(); hideConfirm(true); } });
@@ -1833,11 +1833,11 @@
     bindTrend(); bindList(); bindDrawerShell(); bindSettings(); bindExport();
     $('#btnRefresh').addEventListener('click', function () {
       var b = this; busy(b, true);
-      loadSummary().then(function (ok) { busy(b, false); if (ok) toast('접수 현황을 새로 불러왔어요. ' + asOfText(S.summary.generatedAt)); });
+      loadSummary().then(function (ok) { busy(b, false); if (ok) toast('접수 현황을 새로 불러왔습니다. ' + asOfText(S.summary.generatedAt)); });
     });
     $('#btnRetry').addEventListener('click', function () {
       var b = this; busy(b, true);
-      loadSummary().then(function (ok) { busy(b, false); if (ok) { toast('접수 현황을 불러왔어요.'); $('#h-dashboard').focus(); } });
+      loadSummary().then(function (ok) { busy(b, false); if (ok) { toast('접수 현황을 불러왔습니다.'); $('#h-dashboard').focus(); } });
     });
     $('#btnStats').addEventListener('click', function () { exportStats('stats', this); });
     API.adminWhoAmI().then(function (me) { S.me = me; $('#whoami').textContent = me.name + ' · ' + me.email; }).catch(function () { $('#whoami').textContent = '계정 확인 실패'; });

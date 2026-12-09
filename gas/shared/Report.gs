@@ -1,6 +1,6 @@
 /* 사전접수 현황 보고 (2026-12-07) — docs/api.md '현황 보고'.
-   매일 10:00 · 17:00(KST) 회차마다 '그 시각'의 유효 신청 상태를 '현황보고' 탭에 한 줄로 남긴다.
-   - api 프로젝트 reportJobs(5분마다)가 지난 회차 중 아직 없는 것을 만든다. 정시에서 2시간 안이면 '정기', 늦게 만든 것은 '소급'.
+   매일 10:00 · 17:00(KST) 시점마다 '그 시각'의 유효 신청 상태를 '현황보고' 탭에 한 줄로 남긴다.
+   - api 프로젝트 reportJobs(5분마다)가 지난 시점 중 아직 없는 것을 만든다. 정시에서 2시간 안이면 '정기', 늦게 만든 것은 '소급'.
      그 시각의 상태는 지금 신청 행에서 그 시각 뒤의 변경이력(수정·취소·복원)을 거꾸로 되돌려 계산하므로, 몇 분 늦게 돌아도 정시 기준이다.
    - 관리자 화면 '지금 기준으로 만들기'는 같은 함수로 '수시' 줄을 남긴다(admin 프로젝트).
    - 줄에는 이름·연락처를 넣지 않는다: 접수번호 · 참석일 · 세부 프로그램 · 참여자 유형만(파기 뒤에도 남기는 통계 칸과 같은 범위).
@@ -9,9 +9,9 @@
 
 var REPORT_SHEET = '현황보고';
 var REPORT_HEADERS = ['기준시각', '구분', '만든시각', '만든사람', '유효신청', '집계', '명단1', '명단2', '명단3', '명단4'];
-var REPORT_HOURS = [10, 17];                                   // 회차 (KST 정시)
-var REPORT_FROM = '2026-12-01T17:00:00+09:00';                 // 첫 회차 (12/1 접수 오픈)
-var REPORT_UNTIL = '2026-12-23T17:00:00+09:00';                // 마지막 회차 (행사 마지막 날)
+var REPORT_HOURS = [10, 17];                                   // 시점 (KST 정시)
+var REPORT_FROM = '2026-12-01T17:00:00+09:00';                 // 첫 시점 (12/1 접수 오픈)
+var REPORT_UNTIL = '2026-12-23T17:00:00+09:00';                // 마지막 시점 (행사 마지막 날)
 var REPORT_ON_TIME_MS = 2 * 3600000;                           // 정시에서 이 안에 만들면 '정기', 넘으면 '소급'
 var REPORT_CHUNK = 45000;                                      // 시트 칸 한도 50,000자 아래
 var REPORT_MANUAL_GAP_MS = 60000;                              // '수시'는 1분 안에 다시 누르면 새로 만들지 않는다
@@ -28,7 +28,7 @@ function reportSheet_(ss) {
   return sh;
 }
 
-/** fromIso ~ toMs 사이(양끝 포함)의 회차 ISO 목록, 오래된 것 먼저 */
+/** fromIso ~ toMs 사이(양끝 포함)의 시점 ISO 목록, 오래된 것 먼저 */
 function reportSlots_(fromIso, toMs) {
   var out = [], from = Date.parse(fromIso), day = Date.parse(fromIso.slice(0, 10) + 'T00:00:00+09:00');
   for (var d = day; d <= toMs; d += 86400000) {
@@ -85,7 +85,7 @@ function reportEncode_(list) {
   var s = JSON.stringify(list.map(function (x) { return [x.receiptNo, x.day, x.programs.join('|'), x.participantType]; }));
   var parts = [];
   for (var i = 0; i < s.length; i += REPORT_CHUNK) parts.push(s.slice(i, i + REPORT_CHUNK));
-  if (parts.length > 4) throw new Error('현황보고 명단이 너무 커요(' + s.length + '자). 개발팀에 알려 주세요.');
+  if (parts.length > 4) throw new Error('현황보고 명단이 너무 큽니다(' + s.length + '자). 개발팀에 알려 주시기 바랍니다.');
   while (parts.length < 4) parts.push('');
   return parts;
 }
@@ -112,7 +112,7 @@ function readReportList_(ss, row) {
   return reportDecode_(cells);
 }
 
-/** 회차 줄들을 한 번에 붙인다. items: [{at, kind}] — regs·hist 는 지금 값. 만든 줄 [{at, kind, total, summary}] */
+/** 시점 줄들을 한 번에 붙인다. items: [{at, kind}] — regs·hist 는 지금 값. 만든 줄 [{at, kind, total, summary}] */
 function writeReports_(ss, items, by, regs, hist) {
   if (!items.length) return [];
   var sh = reportSheet_(ss), madeAt = kstIso_(), rows = [], out = [];
@@ -126,13 +126,13 @@ function writeReports_(ss, items, by, regs, hist) {
   return out;
 }
 
-/** 정기 회차 작업 (api 프로젝트 reportJobs 가 5분마다). 지난 회차 중 아직 없는 것을 모두 만든다 — 처음 켤 때는 12/1 부터 소급.
+/** 정기 시점 작업 (api 프로젝트 reportJobs 가 5분마다). 지난 시점 중 아직 없는 것을 모두 만든다 — 처음 켤 때는 12/1 부터 소급.
     nowMs: 테스트용. {made, slots} */
 function runReportJobs_(nowMs) {
   nowMs = nowMs == null ? Date.now() : nowMs;
   var slots = reportSlots_(REPORT_FROM, Math.min(nowMs, Date.parse(REPORT_UNTIL)));
   if (!slots.length) return { made: 0, slots: 0 };
-  // 5분마다 돈다 — 마지막 회차를 이미 만들었으면 시트를 열지 않고 끝낸다(트리거 하루 실행 시간 아끼기)
+  // 5분마다 돈다 — 마지막 시점을 이미 만들었으면 시트를 열지 않고 끝낸다(트리거 하루 실행 시간 아끼기)
   var props = PropertiesService.getScriptProperties(), latest = slots[slots.length - 1];
   if (props.getProperty('REPORT_DONE') === latest) return { made: 0, slots: slots.length };
   var ss = rfwSpreadsheet_();
@@ -141,7 +141,7 @@ function runReportJobs_(nowMs) {
   var missing = slots.filter(function (s) { return !have[s]; });
   if (!missing.length) { props.setProperty('REPORT_DONE', latest); return { made: 0, slots: slots.length }; }
   return withLock_(function () {
-    // 잠금 안에서 다시 확인(같은 회차 두 번 방지)
+    // 잠금 안에서 다시 확인(같은 시점 두 번 방지)
     var again = {};
     readReports_(ss).forEach(function (r) { if (r.kind !== '수시') again[r.at] = true; });
     var items = missing.filter(function (s) { return !again[s]; }).map(function (s) {
@@ -153,20 +153,20 @@ function runReportJobs_(nowMs) {
   }, 30000);
 }
 
-/** 직전 정기 회차(정기·소급 중 기준시각이 앞선 가장 가까운 것). 없으면 null */
+/** 직전 정기 시점(정기·소급 중 기준시각이 앞선 가장 가까운 것). 없으면 null */
 function reportPrev_(reports, rep) {
   var prev = null;
   reports.forEach(function (r) { if (r.kind !== '수시' && r.at < rep.at) prev = r; });
   return prev;
 }
-/** '12.08(화) 10:00 회차' · '12.08(화) 14:23 수시' */
+/** '12.08(화) 10:00 시점' · '12.08(화) 14:23 수시' */
 function reportLabel_(rep) {
   var d = new Date(Date.parse(rep.at) + RFW_KST_MS), wd = ['일', '월', '화', '수', '목', '금', '토'][d.getUTCDay()];
-  return rep.at.slice(5, 7) + '.' + rep.at.slice(8, 10) + '(' + wd + ') ' + rep.at.slice(11, 16) + (rep.kind === '수시' ? ' 수시' : ' 회차');
+  return rep.at.slice(5, 7) + '.' + rep.at.slice(8, 10) + '(' + wd + ') ' + rep.at.slice(11, 16) + (rep.kind === '수시' ? ' 수시' : ' 시점');
 }
 
 /* ---------- 사람 기준 신규·증감 (2026-12-08 고객 피드백) ----------
-   같은 휴대전화번호로 예전에 신청한 적이 있는 사람이 취소 후 다시 신청하면 '재신청' — 오늘 신규·직전 회차 대비에서 새 사람으로 세지 않는다.
+   같은 휴대전화번호로 예전에 신청한 적이 있는 사람이 취소 후 다시 신청하면 '재신청' — 오늘 신규·직전 시점 대비에서 새 사람으로 세지 않는다.
    유효 신청(건수)은 그대로. 번호 비교는 서버 안에서만 하고 밖으로 내보내지 않는다(파기로 번호가 빈 건은 각자 처음 신청으로 본다). */
 /** {phoneOf: {접수번호: 번호}, first: {접수번호: 그 번호의 첫 신청인지}} */
 function reportPeopleIndex_(regs) {
@@ -182,9 +182,9 @@ function reportPeopleIndex_(regs) {
   });
   return { phoneOf: phoneOf, first: first };
 }
-/** 회차 at 의 {todayNew, diff}. prevIso 가 없으면 diff = null.
+/** 시점 at 의 {todayNew, diff}. prevIso 가 없으면 diff = null.
     todayNew = 그 시각 유효 신청 중 그날 접수됐고 그 번호의 첫 신청인 건
-    diff = (직전 회차 뒤 처음 신청해 지금 유효한 사람) − (직전 회차에 유효했는데 지금은 그 번호로 유효 신청이 하나도 없는 사람) */
+    diff = (직전 시점 뒤 처음 신청해 지금 유효한 사람) − (직전 시점에 유효했는데 지금은 그 번호로 유효 신청이 하나도 없는 사람) */
 function reportPeopleStats_(idx, regs, hist, atIso, prevIso) {
   var now = regsAt_(regs, hist, atIso), day = atIso.slice(0, 10), nowNos = {}, nowPhones = {};
   now.forEach(function (s) { nowNos[s.receiptNo] = true; var ph = idx.phoneOf[s.receiptNo]; if (ph) nowPhones[ph] = true; });

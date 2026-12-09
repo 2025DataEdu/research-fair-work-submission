@@ -15,13 +15,13 @@
   var WRITES = { adminUpdate: 1, adminCancel: 1, adminRestore: 1, adminSaveConfig: 1, adminLogExport: 1, adminReportMake: 1, adminReportData: 1 };
   // 서버가 message 를 비워 보냈을 때 쓸 문구
   var DEFAULT_MSG = {
-    VALIDATION: '입력값을 확인해 주세요.',
-    DUPLICATE: '같은 휴대전화번호로 신청한 건이 이미 있어요.',
-    DAY_FULL: '참석일 정원이 가득 찼어요.',
-    CANCELED: '취소된 신청은 복원한 뒤 수정할 수 있어요.',
-    NOT_FOUND: '신청 건을 찾지 못했어요.',
-    FORBIDDEN: '관리자 명단에 없는 계정이에요. 운영팀에 권한을 요청해 주세요.',
-    SERVER: '요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.'
+    VALIDATION: '입력값을 확인해 주시기 바랍니다.',
+    DUPLICATE: '같은 휴대전화번호로 신청한 건이 이미 있습니다.',
+    DAY_FULL: '참석일 정원이 가득 찼습니다.',
+    CANCELED: '취소된 신청은 복원한 뒤 수정할 수 있습니다.',
+    NOT_FOUND: '신청 건을 찾지 못했습니다.',
+    FORBIDDEN: '관리자 명단에 없는 계정입니다. 운영팀에 권한을 요청해 주시기 바랍니다.',
+    SERVER: '요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주시기 바랍니다.'
   };
 
   function makeError(code, message, extra) {
@@ -35,11 +35,11 @@
   function failureError(name, err) {
     var raw = String((err && err.message) || err || '');
     var msg = /auth|permission|login|sign.?in|권한|로그인/i.test(raw)
-      ? '로그인이 만료됐거나 권한이 없어요. 페이지를 새로고침해 주세요.'
+      ? '로그인이 만료됐거나 권한이 없습니다. 페이지를 새로고침해 주시기 바랍니다.'
       : /network|connection|http 0|offline/i.test(raw)
-        ? '서버와 연결하지 못했어요. 인터넷 연결을 확인한 뒤 다시 시도해 주세요.'
+        ? '서버와 연결하지 못했습니다. 인터넷 연결을 확인한 뒤 다시 시도해 주시기 바랍니다.'
         : DEFAULT_MSG.SERVER;
-    if (WRITES[name]) msg += ' 처리됐는지 확인하려면 새로고침해 주세요.';
+    if (WRITES[name]) msg += ' 처리됐는지 확인하려면 새로고침해 주시기 바랍니다.';
     return makeError('SERVER', msg, { detail: raw });
   }
 
@@ -48,18 +48,18 @@
       var settled = false, timer;
       function settle(fn, v) { if (settled) return; settled = true; clearTimeout(timer); fn(v); }
       var gs = global.google && global.google.script;
-      if (!gs || !gs.run) { settle(reject, makeError('SERVER', 'Apps Script 환경이 아니에요. 배포된 관리자 주소로 열어 주세요.')); return; }
+      if (!gs || !gs.run) { settle(reject, makeError('SERVER', 'Apps Script 환경이 아닙니다. 배포된 관리자 주소로 열어 주시기 바랍니다.')); return; }
       timer = setTimeout(function () {
         settle(reject, makeError('SERVER', WRITES[name]
-          ? '서버 응답이 늦어요. 처리됐을 수도 있으니 새로고침해 확인해 주세요.'
-          : '서버 응답이 늦어요. 잠시 후 다시 시도해 주세요.', { timeout: true }));
+          ? '서버 응답이 늦습니다. 처리됐을 수도 있으니 새로고침해 확인해 주시기 바랍니다.'
+          : '서버 응답이 늦습니다. 잠시 후 다시 시도해 주시기 바랍니다.', { timeout: true }));
       }, TIMEOUT);
       try {
         var runner = gs.run
           .withSuccessHandler(function (res) {
             if (res && res.ok === true) settle(resolve, res.data);
             else if (res && res.ok === false) settle(reject, makeError(res.code || 'SERVER', res.message, res));
-            else settle(reject, makeError('SERVER', '서버 응답 형식이 올바르지 않아요. 개발팀에 알려 주세요.'));
+            else settle(reject, makeError('SERVER', '서버 응답 형식이 올바르지 않습니다. 개발팀에 알려 주시기 바랍니다.'));
           })
           .withFailureHandler(function (err) {
             if (global.console) console.warn('[AdminAPI] ' + name + ' 실패:', err);

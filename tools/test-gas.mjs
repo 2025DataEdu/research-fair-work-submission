@@ -361,7 +361,7 @@ check('admin setup 통과', admin.ctx.setup() === 'ok');
 {
   const p = admin.props.get('SHEET_ID'); admin.props.delete('SHEET_ID');
   let msg = ''; try { admin.ctx.setup(); } catch (e) { msg = e.message; }
-  check('admin setup: SHEET_ID 없으면 한국어 오류', /SHEET_ID 가 비어 있어요/.test(msg), msg);
+  check('admin setup: SHEET_ID 없으면 한국어 오류', /SHEET_ID 가 비어 있습니다/.test(msg), msg);
   admin.props.set('SHEET_ID', p);
 }
 
@@ -495,7 +495,7 @@ section('관리자 권한');
 {
   as('stranger@example.com');
   const g = admin.ctx.doGet();
-  check('명단 밖 doGet → 권한 없음 화면(관리자 화면 아님)', g.html && !g.file && g.title === '권한이 없어요' && g.html.includes('권한이 없어요'));
+  check('명단 밖 doGet → 권한 없음 화면(관리자 화면 아님)', g.html && !g.file && g.title === '권한이 없습니다' && g.html.includes('권한이 없습니다'));
   for (const fn of ['adminWhoAmI', 'adminGetSummary', 'adminList', 'adminUpdate', 'adminCancel', 'adminRestore', 'adminHistory', 'adminGetConfig', 'adminSaveConfig', 'adminLogExport', 'adminExportLog', 'adminConfigLog', 'adminAccessLog']) {
     const r = A(fn);
     check(`명단 밖 ${fn} → FORBIDDEN`, r.ok === false && r.code === 'FORBIDDEN' && /[가-힣]/.test(r.message), r);
@@ -1485,7 +1485,7 @@ section('현황 보고: 회차 · 그 시각 상태 · 정기/소급 · 목록 �
   const parts = plain(C.reportEncode_(big));
   check('명단 칸: 45,000자씩 나눠 4칸', parts.length === 4 && parts[0].length === 45000 && parts[1].length > 0 && parts.every((p) => p.length <= 45000));
   let tooBig = ''; try { C.reportEncode_(Array.from({ length: 5000 }, () => big[0])); } catch (e) { tooBig = e.message; }
-  check('명단 칸: 4칸 넘으면 알림', /너무 커요/.test(tooBig));
+  check('명단 칸: 4칸 넘으면 알림', /너무 큽니다/.test(tooBig));
   check('명단 칸: 되읽기 같음(신청일시 빼고)', deepEq(plain(C.reportDecode_(parts)), big.map(({ createdAt, ...x }) => x)));
 
   // 사람 기준 신규·증감 (2026-12-08): 같은 번호로 취소 후 다시 신청 = 재신청 → 새 사람 아님

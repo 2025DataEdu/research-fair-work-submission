@@ -34,7 +34,7 @@ function adminMe_() {
 function adminRun_(fn, failMessage) {
   try {
     var me = adminMe_();
-    if (!me) throw rfwError_('FORBIDDEN', '관리자 권한이 없어요. 허용된 구글 계정으로 다시 로그인해 주세요.');
+    if (!me) throw rfwError_('FORBIDDEN', '관리자 권한이 없습니다. 허용된 구글 계정으로 다시 로그인해 주시기 바랍니다.');
     var data = fn(me, rfwSpreadsheet_());
     return { ok: true, data: data === undefined ? null : JSON.parse(JSON.stringify(data)) };
   } catch (err) {
@@ -43,7 +43,7 @@ function adminRun_(fn, failMessage) {
 }
 function adminLock_(fn) {
   var lock = LockService.getScriptLock();
-  if (!lock.tryLock(15000)) throw rfwError_('SERVER', '다른 관리자의 작업을 처리하고 있어요. 잠시 후 다시 시도해 주세요.');
+  if (!lock.tryLock(15000)) throw rfwError_('SERVER', '다른 관리자의 작업을 처리하고 있습니다. 잠시 후 다시 시도해 주시기 바랍니다.');
   try { return fn(); } finally { lock.releaseLock(); }
 }
 function adminLog_(ss, me, action, detail) {
@@ -58,13 +58,13 @@ function doGet() {
   var me = adminMe_();
   if (!me) {
     var email = currentEmail_();
-    var who = email ? '지금 로그인한 계정(' + email.replace(/[&<>"']/g, '') + ')은 관리자 명단에 없어요.' : '로그인한 구글 계정을 확인하지 못했어요.';
+    var who = email ? '지금 로그인한 계정(' + email.replace(/[&<>"']/g, '') + ')은 관리자 명단에 없습니다.' : '로그인한 구글 계정을 확인하지 못했습니다.';
     return HtmlService.createHtmlOutput(
       '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
       '<body style="margin:0;background:#000;color:#fff;font-family:Pretendard,system-ui,sans-serif;padding:48px 20px;line-height:1.6">' +
-      '<h1 style="font-size:20px;margin:0 0 12px">권한이 없어요</h1>' +
-      '<p style="color:#cfcfcf;margin:0">' + who + ' 운영사무국에 관리자 등록을 요청해 주세요.</p></body>')
-      .setTitle('권한이 없어요')
+      '<h1 style="font-size:20px;margin:0 0 12px">권한이 없습니다</h1>' +
+      '<p style="color:#cfcfcf;margin:0">' + who + ' 운영사무국에 관리자 등록을 요청해 주시기 바랍니다.</p></body>')
+      .setTitle('권한이 없습니다')
       .addMetaTag('viewport', 'width=device-width, initial-scale=1');
   }
   try { adminLog_(rfwSpreadsheet_(), me, '로그인'); } catch (err) { console.error('로그인 기록 실패: ' + err); }
@@ -171,7 +171,7 @@ function adminGetSummary() {
       visits: vs.visits, visitSubmits: vs.submits, conversion: conversionOf_(vs.visits, vs.submits),
       visitsDaily: vs.daily, visitsUpdatedAt: vs.updatedAt
     };
-  }, '접수 현황을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.');
+  }, '접수 현황을 불러오지 못했습니다. 잠시 후 다시 시도해 주시기 바랍니다.');
 }
 
 /* {q, day: all|day1|day2|both|none(미정)|d22|d23, status: active|canceled|all, aff: 소속 id|'', ptype: 참여자 유형 id|'',
@@ -221,12 +221,12 @@ function adminList(f) {
   return adminRun_(function (me, ss) {
     var rows = adminFilter_(readRegs_(ss), f).map(publicRow_);
     return { rows: rows, total: rows.length, generatedAt: kstIso_() };
-  }, '신청자 목록을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.');
+  }, '신청자 목록을 불러오지 못했습니다. 잠시 후 다시 시도해 주시기 바랍니다.');
 }
 
 function adminFind_(regs, receiptNo) {
   var r = findReg_(regs, 'receiptNo', String(receiptNo || ''));
-  if (!r) throw rfwError_('NOT_FOUND', '신청 건을 찾지 못했어요.');
+  if (!r) throw rfwError_('NOT_FOUND', '신청 건을 찾지 못했습니다.');
   return r;
 }
 
@@ -247,7 +247,7 @@ function adminUpdate(receiptNo, patch) {
         if (!RFW_PHONE_RE.test(p)) fields.phone = true;
         else {
           if (regs.some(function (x) { return x !== r && x.phone === p && x.status === 'active'; })) {
-            throw rfwError_('DUPLICATE', '같은 휴대전화번호로 신청한 건이 이미 있어요.');
+            throw rfwError_('DUPLICATE', '같은 휴대전화번호로 신청한 건이 이미 있습니다.');
           }
           next.phone = p;
         }
@@ -269,8 +269,8 @@ function adminUpdate(receiptNo, patch) {
         var pr = cleanPrograms_('programs' in src ? src.programs : (r.programs || []).filter(function (id) { return fit[id] === true; }), nd, cfg);
         if (!pr) fields.programs = true; else next.programs = pr;
       }
-      if (Object.keys(fields).length) throw rfwError_('VALIDATION', '입력값을 확인해 주세요.', { fields: fields });
-      if (r.status === 'canceled') throw rfwError_('CANCELED', '취소된 신청은 복원한 뒤 수정할 수 있어요.');
+      if (Object.keys(fields).length) throw rfwError_('VALIDATION', '입력값을 확인해 주시기 바랍니다.', { fields: fields });
+      if (r.status === 'canceled') throw rfwError_('CANCELED', '취소된 신청은 복원한 뒤 수정할 수 있습니다.');
       var diff = diffReg_(r, next);
       if (!diff.changed) return publicRow_(r);
       Object.keys(next).forEach(function (k) { r[k] = next[k]; });
@@ -280,7 +280,7 @@ function adminUpdate(receiptNo, patch) {
       adminLog_(ss, me, '수정', { receiptNo: r.receiptNo });
       return publicRow_(r);
     });
-  }, '저장하지 못했어요. 잠시 후 다시 시도해 주세요.');
+  }, '저장하지 못했습니다. 잠시 후 다시 시도해 주시기 바랍니다.');
 }
 
 function adminCancel(receiptNo) {
@@ -295,7 +295,7 @@ function adminCancel(receiptNo) {
       adminLog_(ss, me, '수정', { receiptNo: r.receiptNo, detail: '취소' });
       return publicRow_(r);
     });
-  }, '취소 처리하지 못했어요. 잠시 후 다시 시도해 주세요.');
+  }, '취소 처리하지 못했습니다. 잠시 후 다시 시도해 주시기 바랍니다.');
 }
 
 function adminRestore(receiptNo) {
@@ -305,13 +305,13 @@ function adminRestore(receiptNo) {
       var r = adminFind_(regs, receiptNo);
       if (r.status === 'active') return publicRow_(r);
       if (regs.some(function (x) { return x !== r && x.phone === r.phone && x.status === 'active'; })) {
-        throw rfwError_('DUPLICATE', '같은 휴대전화번호로 신청한 다른 건이 있어 복원할 수 없어요.');
+        throw rfwError_('DUPLICATE', '같은 휴대전화번호로 신청한 다른 건이 있어 복원할 수 없습니다.');
       }
       var cfg = readConfig_(ss), c = countsOf_(regs);
       var c22 = cfg.days[0].capacity, c23 = cfg.days[1].capacity;
       var on22 = r.day === 'day1' || r.day === 'both', on23 = r.day === 'day2' || r.day === 'both';   // 미정은 정원과 무관
       if ((on22 && c22 != null && c.d22 >= c22) || (on23 && c23 != null && c.d23 >= c23)) {
-        throw rfwError_('DAY_FULL', '참석일 정원이 가득 차 복원할 수 없어요. 정원을 늘리거나 참석일을 바꿔 주세요.');
+        throw rfwError_('DAY_FULL', '참석일 정원이 가득 차 복원할 수 없습니다. 정원을 늘리거나 참석일을 바꿔 주시기 바랍니다.');
       }
       r.status = 'active';
       r.updatedAt = kstIso_();
@@ -320,20 +320,20 @@ function adminRestore(receiptNo) {
       adminLog_(ss, me, '수정', { receiptNo: r.receiptNo, detail: '복원' });
       return publicRow_(r);
     });
-  }, '복원하지 못했어요. 잠시 후 다시 시도해 주세요.');
+  }, '복원하지 못했습니다. 잠시 후 다시 시도해 주시기 바랍니다.');
 }
 
 function adminHistory(receiptNo) {
   return adminRun_(function (me, ss) {
     var no = String(receiptNo || '');
     return newestFirst_(readHistory_(ss).filter(function (h) { return h.receiptNo === no; }));
-  }, '변경 이력을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.');
+  }, '변경 이력을 불러오지 못했습니다. 잠시 후 다시 시도해 주시기 바랍니다.');
 }
 
 function adminGetConfig() {
   return adminRun_(function (me, ss) {
     return withRemaining_(readConfig_(ss), readRegs_(ss), true);
-  }, '설정을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.');
+  }, '설정을 불러오지 못했습니다. 잠시 후 다시 시도해 주시기 바랍니다.');
 }
 
 /* 설정 변경 요약 — admin/js/api.js configChanges 와 같은 문장 */
@@ -401,14 +401,14 @@ function affChanges_(aa, ab, label) {
 
 /** 화면에서 받은 설정을 저장할 형태로 정리. 형식이 틀리면 VALIDATION. */
 function cleanConfig_(cfg, cur) {
-  var bad = function () { return rfwError_('VALIDATION', '설정 형식이 올바르지 않아요.'); };
+  var bad = function () { return rfwError_('VALIDATION', '설정 형식이 올바르지 않습니다.'); };
   if (!cfg || typeof cfg !== 'object' || !Array.isArray(cfg.days) || !cfg.program || typeof cfg.program !== 'object') throw bad();
-  if (cfg.closeAt && isNaN(Date.parse(cfg.closeAt))) throw rfwError_('VALIDATION', '마감 일시 형식이 올바르지 않아요.', { fields: { closeAt: true } });
+  if (cfg.closeAt && isNaN(Date.parse(cfg.closeAt))) throw rfwError_('VALIDATION', '마감 일시 형식이 올바르지 않습니다.', { fields: { closeAt: true } });
   function capIn(v) {
     var d = cfg.days.filter(function (x) { return x && x.value === v; })[0];
     if (!d || d.capacity == null || d.capacity === '') return null;
     var n = Number(d.capacity);
-    if (!isFinite(n) || n < 0) throw rfwError_('VALIDATION', '정원은 0 이상의 숫자로 입력해 주세요.', { fields: { capacity: true } });
+    if (!isFinite(n) || n < 0) throw rfwError_('VALIDATION', '정원은 0 이상의 숫자로 입력해 주시기 바랍니다.', { fields: { capacity: true } });
     return Math.floor(n);
   }
   function str(v, max) { return String(v == null ? '' : v).slice(0, max || 200); }
@@ -420,8 +420,8 @@ function cleanConfig_(cfg, cur) {
       it = it || {};
       var id = String(it.id == null ? '' : it.id).trim();     // 빈 id 는 아래 fillProgramIds_ 가 채운다
       if (id) {
-        if (!RFW_PROG_ID_RE.test(id)) throw rfwError_('VALIDATION', '세부 프로그램 ID 형식이 올바르지 않아요.', { fields: { program: true } });
-        if (Object.prototype.hasOwnProperty.call(progIds, id)) throw rfwError_('VALIDATION', '세부 프로그램 ID가 겹쳐요. 새로고침한 뒤 다시 저장해 주세요.', { fields: { program: true } });
+        if (!RFW_PROG_ID_RE.test(id)) throw rfwError_('VALIDATION', '세부 프로그램 ID 형식이 올바르지 않습니다.', { fields: { program: true } });
+        if (Object.prototype.hasOwnProperty.call(progIds, id)) throw rfwError_('VALIDATION', '세부 프로그램 ID가 겹칩니다. 새로고침한 뒤 다시 저장해 주시기 바랍니다.', { fields: { program: true } });
         progIds[id] = true;
       }
       return { time: str(it.time, 40), ko: str(it.ko), en: str(it.en), place: str(it.place, 80), placeEn: str(it.placeEn, 80),
@@ -434,7 +434,7 @@ function cleanConfig_(cfg, cur) {
     if (cfg[key] == null) return clone_(cur[key]);
     var badList = function () {
       var f = {}; f[key] = true;
-      return rfwError_('VALIDATION', label + '을 확인해 주세요. 1~20개, 국문 이름은 1~30자, 영문 이름은 60자까지예요.', { fields: f });
+      return rfwError_('VALIDATION', label + '을 확인해 주시기 바랍니다. 1~20개, 국문 이름은 1~30자, 영문 이름은 60자까지입니다.', { fields: f });
     };
     var list = cfg[key];
     if (!Array.isArray(list) || list.length < 1 || list.length > 20) throw badList();
@@ -452,7 +452,7 @@ function cleanConfig_(cfg, cur) {
   function benefits() {
     if (cfg.benefits == null) return clone_(cur.benefits);
     var badB = function () {
-      return rfwError_('VALIDATION', '사전등록 혜택 문구를 확인해 주세요. 5개까지, 국문은 1~80자, 영문은 160자까지예요.', { fields: { benefits: true } });
+      return rfwError_('VALIDATION', '사전등록 혜택 문구를 확인해 주시기 바랍니다. 5개까지, 국문은 1~80자, 영문은 160자까지입니다.', { fields: { benefits: true } });
     };
     if (!Array.isArray(cfg.benefits) || cfg.benefits.length > 5) throw badB();
     return cfg.benefits.map(function (b) {
@@ -465,7 +465,7 @@ function cleanConfig_(cfg, cur) {
   }
   function confirmMail() {
     if (cfg.confirmMail == null) return !!cur.confirmMail;
-    if (typeof cfg.confirmMail !== 'boolean') throw rfwError_('VALIDATION', '신청 확인 메일 설정을 확인해 주세요.', { fields: { confirmMail: true } });
+    if (typeof cfg.confirmMail !== 'boolean') throw rfwError_('VALIDATION', '신청 확인 메일 설정을 확인해 주시기 바랍니다.', { fields: { confirmMail: true } });
     return cfg.confirmMail;
   }
   /* 리마인드 예약: '' 또는 날짜로 읽히는 값 → '+09:00' ISO 로 맞춰 저장 */
@@ -474,14 +474,14 @@ function cleanConfig_(cfg, cur) {
     var v = String(cfg.reminderAt).trim();
     if (!v) return '';
     var t = Date.parse(v);
-    if (isNaN(t)) throw rfwError_('VALIDATION', '리마인드 메일 발송 시각을 확인해 주세요.', { fields: { reminderAt: true } });
+    if (isNaN(t)) throw rfwError_('VALIDATION', '리마인드 메일 발송 시각을 확인해 주시기 바랍니다.', { fields: { reminderAt: true } });
     return kstIso_(t);
   }
   function materialsUrl() {
     if (cfg.materialsUrl == null) return cur.materialsUrl || '';
     var v = String(cfg.materialsUrl).trim();
     if (v && (!/^https:\/\//.test(v) || v.length > 500 || /\s/.test(v))) {
-      throw rfwError_('VALIDATION', '행사 자료 링크는 https:// 로 시작하는 주소(500자까지)로 넣어 주세요.', { fields: { materialsUrl: true } });
+      throw rfwError_('VALIDATION', '행사 자료 링크는 https:// 로 시작하는 주소(500자까지)로 넣어 주시기 바랍니다.', { fields: { materialsUrl: true } });
     }
     return v;
   }
@@ -524,7 +524,7 @@ function adminSaveConfig(cfg) {
       if (changes.length) adminLog_(ss, me, '설정변경', { changes: changes });
       return withRemaining_(next, readRegs_(ss), true);
     });
-  }, '설정을 저장하지 못했어요. 잠시 후 다시 시도해 주세요.');
+  }, '설정을 저장하지 못했습니다. 잠시 후 다시 시도해 주시기 바랍니다.');
 }
 
 /** kind: xlsx | csv | badge | stats | statsXlsx. 기록을 먼저 남기고, 남기지 못하면 파일용 행을 주지 않는다.
@@ -532,7 +532,7 @@ function adminSaveConfig(cfg) {
 function adminLogExport(kind, filter) {
   return adminRun_(function (me, ss) {
     var kinds = ['xlsx', 'csv', 'badge', 'stats', 'statsXlsx'];
-    if (kinds.indexOf(kind) < 0) throw rfwError_('VALIDATION', '내보내기 종류를 확인해 주세요.');
+    if (kinds.indexOf(kind) < 0) throw rfwError_('VALIDATION', '내보내기 종류를 확인해 주시기 바랍니다.');
     var isStats = kind === 'stats' || kind === 'statsXlsx';
     var rows = isStats ? [] : adminFilter_(readRegs_(ss), filter);
     if (kind === 'badge') rows = rows.filter(function (r) { return r.status === 'active'; });
@@ -541,21 +541,21 @@ function adminLogExport(kind, filter) {
       kind: kind, filterText: String((filter && filter.label) || (isStats ? '접수 통계' : '전체')).slice(0, 200), count: full.length
     });
     return { entry: entry, rows: full };
-  }, '내보내기 기록을 남기지 못해 파일을 만들지 않았어요. 잠시 후 다시 시도해 주세요.');
+  }, '내보내기 기록을 남기지 못해 파일을 만들지 않았습니다. 잠시 후 다시 시도해 주시기 바랍니다.');
 }
 
 function adminExportLog() {
-  return adminRun_(function (me, ss) { return readAdminLog_(ss, '내보내기'); }, '내보내기 기록을 불러오지 못했어요.');
+  return adminRun_(function (me, ss) { return readAdminLog_(ss, '내보내기'); }, '내보내기 기록을 불러오지 못했습니다.');
 }
 function adminConfigLog() {
-  return adminRun_(function (me, ss) { return readAdminLog_(ss, '설정변경'); }, '설정 변경 기록을 불러오지 못했어요.');
+  return adminRun_(function (me, ss) { return readAdminLog_(ss, '설정변경'); }, '설정 변경 기록을 불러오지 못했습니다.');
 }
 function adminAccessLog() {
-  return adminRun_(function (me, ss) { return readAdminLog_(ss, '로그인'); }, '로그인 기록을 불러오지 못했어요.');
+  return adminRun_(function (me, ss) { return readAdminLog_(ss, '로그인'); }, '로그인 기록을 불러오지 못했습니다.');
 }
 
 /* ================= 현황 보고 (2026-12-07) — gas/shared/Report.gs =================
-   회차 줄은 api 프로젝트 reportJobs 가 매일 10:00·17:00 에 남긴다. 관리자 화면은 목록·수시 만들기·내려받기 자료만 받고 엑셀은 브라우저가 만든다. */
+   시점 줄은 api 프로젝트 reportJobs 가 매일 10:00·17:00 에 남긴다. 관리자 화면은 목록·수시 만들기·내려받기 자료만 받고 엑셀은 브라우저가 만든다. */
 /** 목록 항목. ctx = {idx, regs, hist} — diff·todayNew 는 사람 기준(재신청은 새 사람으로 세지 않음, Report.gs) */
 function reportItem_(reports, r, ctx) {
   var p = reportPrev_(reports, r), st = reportPeopleStats_(ctx.idx, ctx.regs, ctx.hist, r.at, p ? p.at : '');
@@ -564,12 +564,12 @@ function reportItem_(reports, r, ctx) {
 }
 function reportCtx_(ss) { var regs = readRegs_(ss); return { regs: regs, hist: readHistory_(ss), idx: reportPeopleIndex_(regs) }; }
 
-/** 회차 목록 (최근 순) */
+/** 시점 목록 (최근 순) */
 function adminReportList() {
   return adminRun_(function (me, ss) {
     var reps = readReports_(ss), ctx = reportCtx_(ss);
     return reps.map(function (r) { return reportItem_(reps, r, ctx); }).reverse();
-  }, '현황 보고서 목록을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.');
+  }, '현황 보고서 목록을 불러오지 못했습니다. 잠시 후 다시 시도해 주시기 바랍니다.');
 }
 
 /** '지금 기준으로 만들기' — 지금 시각의 '수시' 줄. 1분 안에 다시 누르면 방금 만든 것을 돌려준다. */
@@ -585,7 +585,7 @@ function adminReportMake() {
       }
       return reportItem_(reps, last, reportCtx_(ss));
     });
-  }, '현황 보고서를 만들지 못했어요. 잠시 후 다시 시도해 주세요.');
+  }, '현황 보고서를 만들지 못했습니다. 잠시 후 다시 시도해 주시기 바랍니다.');
 }
 
 /** 내려받기 자료. 이름·소속은 지금 신청 행에서 붙인다. 내보내기 기록(kind 'report')을 남기고, 남기지 못하면 자료를 주지 않는다. */
@@ -593,7 +593,7 @@ function adminReportData(at, kind) {
   return adminRun_(function (me, ss) {
     var reps = readReports_(ss), rep = null;
     reps.forEach(function (r) { if (r.at === String(at || '') && r.kind === String(kind || '')) rep = r; });
-    if (!rep) throw rfwError_('NOT_FOUND', '그 회차 보고서를 찾지 못했어요. 새로고침해 주세요.');
+    if (!rep) throw rfwError_('NOT_FOUND', '그 시점 보고서를 찾지 못했습니다. 새로고침해 주시기 바랍니다.');
     var list = readReportList_(ss, rep._row), prev = reportPrev_(reps, rep);
     var pick = function (r) { return { at: r.at, kind: r.kind, total: r.total, summary: r.summary }; };
     var trend = reps.filter(function (r) { return r.kind !== '수시' && r.at <= rep.at; }).map(pick);
@@ -616,27 +616,27 @@ function adminReportData(at, kind) {
       stats: stats, trend: trend, people: people, programs: programs,
       participantTypes: (cfg.participantTypes || []).map(function (t) { return { id: t.id, ko: t.ko }; }),
       affiliations: (cfg.affiliations || []).map(function (a) { return { id: a.id, ko: a.ko }; }), entry: entry };
-  }, '현황 보고서 자료를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.');
+  }, '현황 보고서 자료를 불러오지 못했습니다. 잠시 후 다시 시도해 주시기 바랍니다.');
 }
 
 /* ================= 운영 (편집기에서 실행) ================= */
 /** 스크립트 속성을 확인만 한다. 문제가 있으면 한국어로 알려 주고 멈춘다. */
 function setup() {
   var problems = [];
-  if (!prop_('SHEET_ID')) problems.push('SHEET_ID 가 비어 있어요. 접수 DB 스프레드시트 주소의 /d/ 와 /edit 사이 값을 넣어 주세요.');
+  if (!prop_('SHEET_ID')) problems.push('SHEET_ID 가 비어 있습니다. 접수 DB 스프레드시트 주소의 /d/ 와 /edit 사이 값을 넣어 주시기 바랍니다.');
   var list = adminAllowlist_();
-  if (!Object.keys(list).length) problems.push('ADMIN_EMAILS 가 비어 있어요. 관리자 구글 계정을 쉼표로 구분해 넣어 주세요.');
+  if (!Object.keys(list).length) problems.push('ADMIN_EMAILS 가 비어 있습니다. 관리자 구글 계정을 쉼표로 구분해 넣어 주시기 바랍니다.');
   // 이 함수도 웹앱에서 google.script.run 으로 불릴 수 있으므로 명단이 있으면 명단 안 계정만 실행
-  else if (!adminMe_()) throw new Error('관리자 명단(ADMIN_EMAILS)에 있는 계정으로 실행해 주세요.');
+  else if (!adminMe_()) throw new Error('관리자 명단(ADMIN_EMAILS)에 있는 계정으로 실행해 주시기 바랍니다.');
   if (!problems.length) {
     var ss = rfwSpreadsheet_();
     Object.keys(RFW_HEADERS).forEach(function (name) {
-      if (!ss.getSheetByName(name)) problems.push("'" + name + "' 탭이 없어요. api 프로젝트에서 setup() 을 먼저 실행해 주세요.");
+      if (!ss.getSheetByName(name)) problems.push("'" + name + "' 탭이 없습니다. api 프로젝트에서 setup() 을 먼저 실행해 주시기 바랍니다.");
     });
   }
-  if (problems.length) throw new Error('설정을 확인해 주세요.\n- ' + problems.join('\n- '));
+  if (problems.length) throw new Error('설정을 확인해 주시기 바랍니다.\n- ' + problems.join('\n- '));
 
-  Logger.log('설정이 맞아요. 관리자 ' + Object.keys(list).length + '명: ' + Object.keys(list).join(', '));
+  Logger.log('설정이 맞습니다. 관리자 ' + Object.keys(list).length + '명: ' + Object.keys(list).join(', '));
   return 'ok';
 }
 
@@ -647,10 +647,10 @@ function setup() {
     백업 사본·드라이브 휴지통·내보낸 파일은 따로 지워야 한다. */
 function purgePersonalData() {
   var me = adminMe_();
-  if (!me) throw new Error('관리자 명단에 있는 계정으로 실행해 주세요.');
+  if (!me) throw new Error('관리자 명단에 있는 계정으로 실행해 주시기 바랍니다.');
   var props = PropertiesService.getScriptProperties();
   if (props.getProperty('PURGE_CONFIRM') !== 'YES') {
-    throw new Error('파기하려면 스크립트 속성 PURGE_CONFIRM 에 YES 를 넣고 다시 실행해 주세요. (되돌릴 수 없어요)');
+    throw new Error('파기하려면 스크립트 속성 PURGE_CONFIRM 에 YES 를 넣고 다시 실행해 주시기 바랍니다. (되돌릴 수 없습니다)');
   }
   props.deleteProperty('PURGE_CONFIRM');
   var ss = rfwSpreadsheet_();
@@ -679,6 +679,6 @@ function purgePersonalData() {
     return { rows: n, historyCells: hn };
   });
   adminLog_(ss, me, '파기', { count: result.rows, detail: '이름·세부 소속·휴대전화번호·이메일·토큰 파기, 변경이력 ' + result.historyCells + '칸 정리' });
-  Logger.log('파기했어요: 신청 ' + result.rows + '건, 변경이력 ' + result.historyCells + '칸');
+  Logger.log('파기했습니다: 신청 ' + result.rows + '건, 변경이력 ' + result.historyCells + '칸');
   return result;
 }
