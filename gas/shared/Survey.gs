@@ -40,10 +40,10 @@ var SURVEY_DEF = {
   }
 };
 var SURVEY_QUESTIONS = {
-  q1: { ko: '오늘 행사에 전반적으로 얼마나 만족하셨나요?', en: 'Overall, how satisfied were you with today\'s event?' },
-  q2: { ko: '참석하신 프로그램별 만족도를 선택해 주세요.', en: 'Please rate each program you attended.' },
+  q1: { ko: '오늘 행사에 전반적으로 얼마나 만족하셨습니까?', en: 'Overall, how satisfied were you with today\'s event?' },
+  q2: { ko: '참석하신 프로그램별 만족도를 선택해 주시기 바랍니다.', en: 'Please rate each program you attended.' },
   q3: { ko: '다음에도 이런 행사가 열리면 참여하시겠습니까?', en: 'Would you attend a similar event in the future?' },
-  q4: { ko: '좋았던 점이나 아쉬웠던 점을 한마디 남겨 주세요.', en: 'Please share what you liked or what could be improved.' }
+  q4: { ko: '좋았던 점이나 아쉬웠던 점을 한마디 남겨 주시기 바랍니다.', en: 'Please share what you liked or what could be improved.' }
 };
 var SURVEY_SCALE = {
   sat: { ko: ['매우 불만족', '불만족', '보통', '만족', '매우 만족'], en: ['Very dissatisfied', 'Dissatisfied', 'Neutral', 'Satisfied', 'Very satisfied'] },
@@ -62,14 +62,14 @@ function smsBytes_(text) {
 function smsType_(text) { return smsBytes_(text) <= 90 ? 'SMS' : 'LMS'; }
 var SMS_PRICE = { SMS: 18, LMS: 45 };       // 솔라피 2026-12 요금(원, 부가세 별도) — 화면 예상 비용용
 
-/* ---------- 문자 문구 (참가자에게 가는 문구라 참가자 화면과 같은 해요체) ---------- */
+/* ---------- 문자 문구 (합니다체 — 2026-12-10) ---------- */
 function siteUrl_() { return String(prop_('SITE_URL') || 'https://rfw2026.pages.dev').replace(/\/+$/, ''); }
 function surveyLink_(code) { return siteUrl_() + '/s/' + code; }
 /** 만족도 조사 문자: 단문(90바이트) 안에 들어가게 짧게 */
 function surveySmsText_(code, lang) {
   return lang === 'en'
     ? '[JBNU Research Fair Week] Please take our survey: ' + surveyLink_(code)
-    : '[2026 JBNU 리서치페어 위크] 만족도 조사에 참여해 주세요 ' + surveyLink_(code);
+    : '[2026 JBNU 리서치페어 위크] 만족도 조사에 참여 바랍니다 ' + surveyLink_(code);
 }
 /** 행사 안내 문자 (장문). programNames: 참석 프로그램 이름 배열, dayText: 참석일 문구 */
 function noticeSmsText_(r, dayText, programNames, editLink, contactPhone) {
@@ -79,7 +79,7 @@ function noticeSmsText_(r, dayText, programNames, editLink, contactPhone) {
       '- Your date: ' + dayText + '\n' + (programNames.length ? '- Programs: ' + programNames.join(', ') + '\n' : '') +
       'View, edit or cancel: ' + editLink + (contactPhone ? '\nContact: Secretariat ' + contactPhone : '');
   }
-  return '[2026 JBNU 리서치페어 위크]\n' + r.name + '님, 행사가 곧 열려요.\n' +
+  return '[2026 JBNU 리서치페어 위크]\n' + r.name + '님, 행사가 곧 열립니다.\n' +
     '- 일시: 2026년 12월 22일(화)~23일(수)\n- 장소: 전북대학교 진수당\n' +
     '- 참석일: ' + dayText + '\n' + (programNames.length ? '- 참석 프로그램: ' + programNames.join(', ') + '\n' : '') +
     '신청 내용 확인·수정·취소: ' + editLink + (contactPhone ? '\n문의: 운영사무국 ' + contactPhone : '');

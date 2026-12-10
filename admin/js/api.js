@@ -957,7 +957,7 @@
       return wait({
         day: day, title: day === 'day1' ? '1일차 만족도 조사 (12.22 토크콘서트 · BK21 브릿지 포럼)' : '2일차 만족도 조사 (12.23 R&I 컨퍼런스 · 대학원혁신 성과공유회)',
         date: day === 'day1' ? '2026-12-22' : '2026-12-23',
-        questions: { q1: '오늘 행사에 전반적으로 얼마나 만족하셨나요?', q2: '참석하신 프로그램별 만족도를 선택해 주세요.', q3: '다음에도 이런 행사가 열리면 참여하시겠습니까?', q4: '좋았던 점이나 아쉬웠던 점을 한마디 남겨 주세요.' },
+        questions: { q1: '오늘 행사에 전반적으로 얼마나 만족하셨습니까?', q2: '참석하신 프로그램별 만족도를 선택해 주시기 바랍니다.', q3: '다음에도 이런 행사가 열리면 참여하시겠습니까?', q4: '좋았던 점이나 아쉬웠던 점을 한마디 남겨 주시기 바랍니다.' },
         programs: SURVEY_PROGS[day].map(function (p) { return { id: p[0], label: p[1] }; }),
         scale: { sat: ['매우 불만족', '불만족', '보통', '만족', '매우 만족'], again: ['전혀 아니다', '아니다', '보통이다', '그렇다', '매우 그렇다'], na: '참석 안 함' },
         targets: st.targets, sent: st.sent, responded: st.responded, answers: day === 'day1' ? clone(sv.answers) : [], entry: entry

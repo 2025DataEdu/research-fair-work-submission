@@ -18,7 +18,7 @@ var API_MESSAGES = {
   CLOSED: '사전 접수가 마감됐어요.',
   RATE_LIMITED: '요청이 너무 많아요. 잠시 후 다시 시도해 주세요.',
   INVALID_TOKEN: '신청 정보를 찾지 못했어요. 문자로 받은 링크를 다시 확인해 주세요.',
-  DONE: '이미 응답했어요. 참여해 주셔서 감사해요.'   // 만족도 조사: 한 링크에 한 번
+  DONE: '이미 응답하셨습니다. 참여해 주셔서 감사합니다.'   // 만족도 조사: 한 링크에 한 번
 };
 
 /* ================= 진입점 ================= */
@@ -277,7 +277,7 @@ function confirmText_(r) {
     return '[2026 JBNU Research Fair Week] ' + r.name + ', your registration is confirmed. No. ' + r.receiptNo +
       ' / ' + API_DAY_TEXT.en[r.day] + '. Edit or cancel: ' + editLink_(r);
   }
-  return '[2026 JBNU 리서치페어 위크] ' + r.name + '님, 신청이 접수됐어요. 접수번호 ' + r.receiptNo +
+  return '[2026 JBNU 리서치페어 위크] ' + r.name + '님, 신청이 접수되었습니다. 접수번호 ' + r.receiptNo +
     ' / 참석일 ' + API_DAY_TEXT.ko[r.day] + '. 수정·취소: ' + editLink_(r);
 }
 function linkText_(r) {

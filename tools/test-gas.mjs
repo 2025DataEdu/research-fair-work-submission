@@ -1649,7 +1649,7 @@ section('문자(솔라피) · 행사 안내 문자 · 만족도 조사 · 재발
   const j1 = plain(C.runSmsJobs_(Date.now()));
   check('행사 안내 문자: 참석일 있는 유효 신청 전원(실패 1건 포함)', j1.notice.sent + j1.notice.failed === active.length && j1.notice.failed === 1 && S.sent.length - k1 === active.length - 1, j1.notice);
   const nm = S.sent[S.sent.length - 1];
-  check('안내 문자: 장문, 일시·장소·참석일·수정 링크', nm.type === 'LMS' && /행사가 곧 열려요/.test(nm.text) && /진수당/.test(nm.text) && /\?t=/.test(nm.text), nm.text);
+  check('안내 문자: 장문, 일시·장소·참석일·수정 링크', nm.type === 'LMS' && /행사가 곧 열립니다/.test(nm.text) && /진수당/.test(nm.text) && /\?t=/.test(nm.text), nm.text);
   check('안내 문자: 다시 돌려도 중복 없음(번호 실패 건도 다시 안 보냄)', (() => { const k = S.sent.length; const r = plain(C.runSmsJobs_(Date.now())); return S.sent.length === k && r.notice.sent === 0 && r.notice.failed === 0; })());
   S.failTo = null;
 

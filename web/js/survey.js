@@ -11,16 +11,16 @@
   var mock = new URLSearchParams(location.search).get('mock') || '';
   var T = {
     ko: {
-      eyebrow: '2026 JBNU 리서치페어 위크', lead: '참석해 주셔서 감사합니다. 1분이면 끝나요. 이름이나 연락처는 묻지 않아요.',
-      required: '(필수)', optional: '(선택)', submit: '제출하기', sending: '보내는 중…',
-      need: '답을 골라 주세요.', needProg: '프로그램마다 점수나 ‘참석 안 함’을 골라 주세요.', tooLong: '500자까지 쓸 수 있어요.',
-      fix: '빠진 답이 있어요. 표시된 문항을 확인해 주세요.', network: '보내지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.',
-      doneTitle: '응답해 주셔서 감사해요', doneBody: '소중한 의견은 다음 행사를 준비하는 데 쓰겠습니다.',
-      alreadyTitle: '이미 응답하셨어요', alreadyBody: '이 링크로는 한 번만 응답할 수 있어요. 참여해 주셔서 감사해요.',
-      closedTitle: '응답이 마감됐어요', closedBody: '만족도 조사 응답 기간이 끝났어요. 관심 가져 주셔서 감사해요.',
-      badTitle: '설문을 찾지 못했어요', badBody: '문자로 받은 링크 주소를 다시 확인해 주세요.',
-      errTitle: '설문을 불러오지 못했어요', errBody: '잠시 후 다시 열어 주세요.',
-      count: '{n} / 500자', note: '응답은 익명으로 저장돼요.', contact: '문의: 운영사무국 02-516-2130'
+      eyebrow: '2026 JBNU 리서치페어 위크', lead: '참석해 주셔서 감사합니다. 응답에는 1분 정도 걸립니다. 이름이나 연락처는 묻지 않습니다.',
+      required: '(필수)', optional: '(선택)', submit: '제출하기', sending: '제출하는 중…',
+      need: '답을 선택해 주시기 바랍니다.', needProg: '프로그램마다 점수나 ‘참석 안 함’을 선택해 주시기 바랍니다.', tooLong: '500자까지 입력할 수 있습니다.',
+      fix: '빠진 답이 있습니다. 표시된 문항을 확인해 주시기 바랍니다.', network: '제출하지 못했습니다. 인터넷 연결을 확인한 뒤 다시 눌러 주시기 바랍니다.',
+      doneTitle: '응답해 주셔서 감사합니다', doneBody: '소중한 의견은 다음 행사를 준비하는 데 쓰겠습니다.',
+      alreadyTitle: '이미 응답하셨습니다', alreadyBody: '이 링크로는 한 번만 응답할 수 있습니다. 참여해 주셔서 감사합니다.',
+      closedTitle: '응답이 마감되었습니다', closedBody: '만족도 조사 응답 기간이 끝났습니다. 관심 가져 주셔서 감사합니다.',
+      badTitle: '설문을 찾을 수 없습니다', badBody: '문자로 받으신 링크 주소를 다시 확인해 주시기 바랍니다.',
+      errTitle: '설문을 불러오지 못했습니다', errBody: '잠시 후 다시 열어 주시기 바랍니다.',
+      count: '{n} / 500자', note: '응답은 익명으로 저장됩니다.', contact: '문의: 운영사무국 02-516-2130'
     },
     en: {
       eyebrow: '2026 JBNU Research Fair Week', lead: 'Thank you for joining us. It takes about a minute. We do not ask for your name or contact details.',
@@ -57,7 +57,7 @@
       day: day2 ? 'day2' : 'day1', lang: en ? 'en' : 'ko', done: mock === 'done', closed: mock === 'closed', closeAt: '2026-12-26T23:59:00+09:00',
       title: en ? 'Day 1 Survey (Dec 22 · Talk Concert · BK21 BRIDGE FORUM)' : day2 ? '2일차 만족도 조사 (12.23 R&I 컨퍼런스 · 대학원혁신 성과공유회)' : '1일차 만족도 조사 (12.22 토크콘서트 · BK21 브릿지 포럼)',
       questions: en ? { q1: 'Overall, how satisfied were you with today\'s event?', q2: 'Please rate each program you attended.', q3: 'Would you attend a similar event in the future?', q4: 'Please share what you liked or what could be improved.' }
-        : { q1: '오늘 행사에 전반적으로 얼마나 만족하셨나요?', q2: '참석하신 프로그램별 만족도를 선택해 주세요.', q3: '다음에도 이런 행사가 열리면 참여하시겠습니까?', q4: '좋았던 점이나 아쉬웠던 점을 한마디 남겨 주세요.' },
+        : { q1: '오늘 행사에 전반적으로 얼마나 만족하셨습니까?', q2: '참석하신 프로그램별 만족도를 선택해 주시기 바랍니다.', q3: '다음에도 이런 행사가 열리면 참여하시겠습니까?', q4: '좋았던 점이나 아쉬웠던 점을 한마디 남겨 주시기 바랍니다.' },
       programs: day2 ? [{ id: 'd2-2', label: 'R&I 컨퍼런스' }, { id: 'd2-1', label: '대학원혁신 성과공유회' }, { id: 'lobby', label: '로비 프로그램(전시·이벤트존·포토존)' }]
         : en ? [{ id: 'd1-1', label: 'Talk Concert' }, { id: 'd1-2', label: 'BK21 BRIDGE FORUM' }] : [{ id: 'd1-1', label: '토크콘서트' }, { id: 'd1-2', label: 'BK21 브릿지 포럼' }],
       scale: en ? { sat: ['Very dissatisfied', 'Dissatisfied', 'Neutral', 'Satisfied', 'Very satisfied'], again: ['Definitely not', 'Probably not', 'Not sure', 'Probably yes', 'Definitely yes'], na: 'Did not attend' }

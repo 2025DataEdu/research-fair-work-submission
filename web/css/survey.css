@@ -1,7 +1,7 @@
 /* 만족도 조사 화면 (2026-12-09) — 색·글꼴은 tokens.css(신청 페이지와 같음) */
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
-body { margin: 0; background: var(--surface-2); color: var(--text); font-family: var(--font); font-size: 16px; line-height: 1.55; }
+body { margin: 0; background: var(--surface-2); color: var(--text); font-family: var(--font); font-size: 16px; line-height: 1.55; word-break: keep-all; overflow-wrap: break-word; }
 ::selection { background: var(--accent-select); }
 .sv-top { display: flex; justify-content: center; padding: 18px 16px 6px; }
 .sv-logo { display: block; height: 28px; width: auto; }
