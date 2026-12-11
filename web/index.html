@@ -26,8 +26,11 @@
        제목 글꼴은 첫 화면 큰 제목에 바로 쓰여서 미리 받는다 -->
   <link rel="preload" href="https://cdn.jsdelivr.net/gh/projectnoonnu/2408-3@1.0/Paperlogy-9Black.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/noto-sans-kr@5.2.10/index.css">
+  <!-- 삼성 인터넷: 폰 다크 모드에서 색을 강제로 바꾸므로 html.sbr 일 때 css/sbr-paint.css·js/sbr-paint.js 가 브랜드 영역을 캔버스로 다시 그린다 -->
+  <script>if(/SamsungBrowser/i.test(navigator.userAgent))document.documentElement.className+=' sbr';</script>
   <link rel="stylesheet" href="css/tokens.css">
   <link rel="stylesheet" href="css/app.css">
+  <link rel="stylesheet" href="css/sbr-paint.css">
 </head>
 <body>
   <a class="skip" href="#apply" data-i18n="skip">신청 폼으로 바로가기</a>
@@ -175,5 +178,6 @@
   <script src="js/config.js"></script>
   <script src="js/api.js"></script>
   <script src="js/app.js"></script>
+  <script src="js/sbr-paint.js"></script>
 </body>
 </html>
