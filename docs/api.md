@@ -25,7 +25,7 @@ Worker가 IP당 횟수 제한을 하고, Apps Script에는 Worker만 아는 비�
 - `phone`: 숫자만 저장(`01012345678`). 화면은 하이픈 자동 삽입. 검증: `^01[016789]\d{7,8}$`
 - `day`: `''`(미정 — 선택 항목) | `day1` | `day2` | `both`. 없거나 `null` 이면 `''`. 그 밖의 값만 `fields.day`. 미정은 어느 날 정원에도 걸리지 않는다
 - `affiliation`: 소속. 설정 `affiliations[].id` 중 하나(필수, 기본 `jbnu` 전북대학교 · `external` 외부기관). `org` 는 세부 소속 직접 기재(필수, 1~60자)
-- `participantType`: 참여자 유형. 설정 `participantTypes[].id` 중 하나(필수, 기본 `faculty` 교수·교원 · `researcher` 연구원 · `grad` 대학원생(석사·박사) · `postdoc` 박사후연구원 · `undergrad` 학부생 · `other` 기타)
+- `participantType`: 참여자 유형. 설정 `participantTypes[].id` 중 하나(필수, 기본 `faculty` 교수·직원 · `researcher` 연구원 · `grad` 대학원생(석사·박사) · `postdoc` 박사후연구원 · `undergrad` 학부생 · `other` 기타)
 - (피드백 2 의 `affType` 은 없어졌다. 보내도 무시하고 `affiliation`·`participantType` 이 없으면 `VALIDATION`)
 - `email`: 필수. 앞뒤 공백을 빼고 소문자로 저장. 100자 이내, `^[^\s@]+@[^\s@]+\.[^\s@]{2,}$`
 - `programs`: 고른 세부 프로그램 id 배열(`program.day1.items[].id` / `program.day2.items[].id`). **하나 이상 필수**(2026-12-07 고객 피드백 — 빈 배열이면 `fields.programs`. 설정에 프로그램이 하나도 없을 때만 빈 배열 허용. 날마다 최소 1개 규칙은 없음). 참석일은 화면이 고른 프로그램에서 정하므로 새 신청·본인 수정은 미정이 될 수 없고, 예전 미정 신청은 관리자 수정(`adminUpdate`, 이 규칙 없음)으로만 그대로 고칠 수 있다. 고른 참석일(day1 → 22일 항목, day2 → 23일 항목, both → 둘 다)에 속한 id 만 허용하고, 참석일이 미정(`''`)이면 빈 배열만. 정원 없이 인원 집계만. 중복을 빼고 설정 순서(22일 먼저, items 순)로 정렬해 저장

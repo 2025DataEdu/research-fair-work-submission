@@ -25,7 +25,7 @@ var RFW_DEFAULT_CONFIG = {
   ],
   // 참여자 유형. 소속과 같은 규칙(id 고정, 순서 = 화면 순서)
   participantTypes: [
-    { id: 'faculty', ko: '교수·교원', en: 'Faculty' },
+    { id: 'faculty', ko: '교수·직원', en: 'Faculty' },
     { id: 'researcher', ko: '연구원', en: 'Researcher' },
     { id: 'grad', ko: '대학원생(석사·박사)', en: 'Graduate Student (Master\'s/PhD)' },
     { id: 'postdoc', ko: '박사후연구원', en: 'Postdoctoral Researcher' },
